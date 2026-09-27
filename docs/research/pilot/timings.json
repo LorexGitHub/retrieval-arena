@@ -1,0 +1,38 @@
+{
+ "repliqa4/bm25": {
+  "index_and_search_s": 2.8
+ },
+ "mirage/bm25": {
+  "index_and_search_s": 6.6
+ },
+ "repliqa4/minilm-l6": {
+  "embed_corpus_s": 297.3,
+  "chunks": 15660,
+  "chunks_per_s": 52.7,
+  "max_seq_length": 256
+ },
+ "repliqa4/bge-small": {
+  "embed_corpus_s": 855.5,
+  "chunks": 15660,
+  "chunks_per_s": 18.3,
+  "max_seq_length": 512
+ },
+ "repliqa4/bge-base": {
+  "embed_corpus_s": 2977.1,
+  "chunks": 15660,
+  "chunks_per_s": 5.3,
+  "max_seq_length": 512
+ },
+ "mirage/minilm-l6": {
+  "embed_corpus_s": 753.2,
+  "chunks": 36864,
+  "chunks_per_s": 48.9,
+  "max_seq_length": 256
+ },
+ "mirage/bge-small": {
+  "embed_corpus_s": 1919.7,
+  "chunks": 36864,
+  "chunks_per_s": 19.2,
+  "max_seq_length": 512
+ }
+}
