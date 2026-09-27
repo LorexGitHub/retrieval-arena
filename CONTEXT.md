@@ -1,0 +1,80 @@
+# Retrieval Arena
+
+An experiment harness that tests how well retrieval metrics predict the quality of the answers a RAG pipeline generates. It backs the bachelor thesis "Prädiktive Validität von Retrieval-Metriken in RAG-Pipelines"; German thesis terms are given in parentheses.
+
+## Language
+
+### Conditions
+
+**Condition** (Bedingung):
+One way of supplying the generator with context for a query. Every condition is either a retriever condition or an anchor condition.
+_Avoid_: setup, variant, model
+
+**Retriever condition**:
+A condition whose context is the top-ranked chunks returned by a retriever: an embedding model (dense) or BM25 (lexical).
+
+**Embedding model** (Embedding-Modell):
+An open-source dense encoder under comparison; the choice of embedding model is the experiment's only independent variable.
+_Avoid_: model, encoder
+
+**BM25**:
+The lexical retriever condition: a reference point for the embedding models, not a candidate among them. (Lexikalischer Vergleichswert)
+
+**Anchor condition** (Kontrollbedingung):
+A condition that fixes one end of the answer quality scale instead of competing on it: Oracle or No-Context.
+_Avoid_: baseline, control
+
+**Oracle**:
+The anchor condition whose context is exactly the gold chunk; the upper bound of answer quality. (Obere Schranke)
+
+**No-Context**:
+The anchor condition that gives the generator no context at all; the lower bound of answer quality, reflecting what the generator already knows. (Untere Schranke)
+
+### Roles
+
+**Generator** (generierendes LLM):
+The single LLM that writes every answer, held constant across all conditions.
+_Avoid_: model, LLM
+
+**Judge** (Judge-LLM):
+The LLM that scores generated answers, validated against manual annotations.
+_Avoid_: model, grader, evaluator
+
+### Data
+
+**Dataset** (Datensatz):
+A ready-made annotated QA collection: queries, their reference answers, their gold chunks, and the corpus.
+_Avoid_: collection, benchmark
+
+**Corpus** (Korpus):
+The one shared set of chunks that every retriever condition searches, for every query.
+_Avoid_: dataset, documents, knowledge base
+
+**Gold chunk** (Gold-Chunk):
+A chunk annotated as answering a query; it is the Oracle's context and the relevance label for retrieval metrics. A query may have more than one.
+_Avoid_: ground truth, gold document, positive
+
+**Reference answer** (Referenzantwort):
+The annotated correct answer to a query, against which answer correctness is judged.
+_Avoid_: ground truth, gold answer, expected output
+
+### Measurement
+
+**Trial**:
+One query run under one condition: the retrieved chunks, the generated answer, and every score attached to them; the unit of analysis. For an embedding model this is the exposé's "Anfrage-Modell-Paar".
+_Avoid_: run, sample, query-model pair
+
+**Retrieval metric** (Retrieval-Metrik):
+A score of a trial's ranked chunks against the gold chunk, such as Hit Rate@k, MRR@k or NDCG@k.
+
+**Generation metric** (Generierungsmetrik):
+A score of a trial's generated answer, as opposed to its retrieved chunks.
+
+**Answer quality** (Antwortqualität):
+How good a generated answer is, as expressed by the generation metrics.
+
+**Headroom** (erreichbare Antwortqualität):
+Oracle answer quality minus No-Context answer quality over a set of queries: the part of answer quality that context can deliver at all.
+
+**Headroom share**:
+The fraction of the headroom a condition closes, measured from No-Context towards Oracle.
