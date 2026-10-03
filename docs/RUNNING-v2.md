@@ -1,0 +1,118 @@
+# Running retrieval-arena v2
+
+Everything runs on your PC (Windows, PowerShell, inside the `retrieval-arena` folder). Every
+command **resumes** where it stopped, so you can interrupt with Ctrl+C or reboot at any time.
+The spec is [spec-v2.md](spec-v2.md).
+
+## 0. One-time setup (≈ 20 min)
+
+```powershell
+cd C:\Users\David\Desktop\Development\UNI\Thesis\retrieval-arena
+py -3.12 -m venv .venv-v2
+.\.venv-v2\Scripts\Activate.ps1
+pip install -r requirements-v2.txt
+python -m pytest            # 51 tests, ~10 s, no downloads
+```
+
+Ollama (already installed for the pilot): pull both models once.
+
+```powershell
+ollama pull qwen3.5:9b      # generator
+ollama pull gemma4:12b      # judge
+python -m arena check       # all packages present, both models pulled
+```
+
+If a tag doesn't exist, use the one `ollama list` / ollama.com shows and set it for the session:
+`$env:ARENA_GENERATOR="qwen3.5:9b-q4_K_M"` (same for `ARENA_JUDGE`). The manifest records whatever ran.
+`check`, `generate` and `judge` refuse a judge from the generator's model family and a Llama-3.1-8B
+generator (spec §4).
+
+## 1. Smoke test (≈ 30–40 min)
+
+```powershell
+python -m arena smoke
+```
+
+20 RepLiQA queries, BM25 + MiniLM-L6 + bge-small, all 4+ conditions, through generation, judge
+and scoring, into `data/v2-smoke/`. The corpus vectors it computes are reused by the main run.
+At the end it prints Hit@5, judge correctness and token recall per condition: Oracle should be
+clearly above No-Context. If anything fails here, send me the output.
+
+## 2. Retrieval: RepLiQA (overnight, Ollama may be closed)
+
+```powershell
+python -m arena corpus   --dataset repliqa      # downloads repliqa_4, writes corpus + 700 queries
+python -m arena retrieve --dataset repliqa      # BM25, then 10 embedding models, one after another
+python -m arena status   --dataset repliqa
+```
+
+Embedding runs on the CPU: minutes for the small models, ~1 h for bge-base, a few hours each for
+bge-large, nomic and Qwen3. Progress and ETA are printed. **Don't run generation at the same
+time** (the pilot's server crashes came from memory pressure).
+
+If Qwen3-Embedding is unusably slow (ETA of many hours per thousand chunks) or fails, stop it and
+run the spec's fallback instead:
+
+```powershell
+python -m arena retrieve --dataset repliqa --models gte-base --skip-bm25
+```
+
+## 3. Pilot on 150 queries + judge validation (≈ 4 h compute + your annotation time)
+
+This validates the judge **before** spending ~14 h on judging.
+
+```powershell
+python -m arena generate --dataset repliqa --limit 150
+python -m arena judge    --dataset repliqa --limit 150
+python -m arena score    --dataset repliqa
+python -m arena annotate --dataset repliqa --make     # 30 dev + 120 validation trials, blind
+python -m arena annotate --dataset repliqa            # label in the terminal: 1 / 0 / s / q
+```
+
+(Or fill the `human_correct` column of `data/v2/repliqa/annotation.csv` in Excel. Don't open
+`annotation_key.csv` until you're done: it holds the conditions and the judge's verdicts.)
+Label against the reference answer: correct = states its essential information.
+
+```powershell
+python -m arena retest    --dataset repliqa      # judge re-scores the 150 items (test-retest)
+python -m arena agreement --dataset repliqa      # kappa on the validation set, CI, confusion matrix,
+                                                 # test-retest rate (test_retest_identical_val)
+```
+
+- **κ ≥ 0.667 on `val`:** the judge passes; continue.
+- **κ < 0.667:** look at the `dev` disagreements only, revise `JUDGE_SYSTEM` in
+  `arena/prompts.py` once, delete `judgments.jsonl` and `retest.jsonl`, re-judge, re-run `retest`, re-check
+  (`agreement` always uses the current verdicts; your labels in `annotation.csv` stay). If it still fails, tell me:
+  the spec's next step is the hosted judge.
+
+## 4. Main run: RepLiQA (≈ 9 h generation + ≈ 14 h judging)
+
+```powershell
+python -m arena generate   --dataset repliqa
+python -m arena judge      --dataset repliqa
+python -m arena similarity --dataset repliqa
+python -m arena score      --dataset repliqa      # data/v2/repliqa/trials.parquet + manifest.json
+```
+
+Then open `notebooks/analysis_v2.ipynb` (`jupyter lab`), leave `DATASET = "repliqa"`, run all.
+
+## 5. Replication: MIRAGE
+
+Same steps 2 and 4 with `--dataset mirage` (corpus is larger: ≈ 2.4× the embedding time).
+The judge validated on RepLiQA is used as is; if time allows, annotate a smaller MIRAGE set too.
+
+## Where things land
+
+```
+data/v2/<dataset>/
+  corpus.jsonl, queries.jsonl, corpus_info.json
+  runs/<condition>.jsonl (+ .meta.json)      top-100 ids and scores per query
+  generations.jsonl, judgments.jsonl, secondary.jsonl, similarity.jsonl
+  trials.parquet / trials.csv                one row per trial: the analysis input
+  manifest.json                              versions, model digests, prompts, seeds
+  annotation.csv, annotation_key.csv, retest.jsonl, judge_validation.json
+data/v2/cache/<dataset>/*.npy                corpus vectors per embedding model
+```
+
+Keep `data/v2/` out of git except `manifest.json`, `judge_validation.json` and the final
+`trials.parquet` (freeze it after the main run).

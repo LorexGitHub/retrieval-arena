@@ -1,0 +1,104 @@
+"""Stage `judge`: primary correctness verdict for every generation, and the secondary
+faithfulness/relevancy call on a 1-in-5 query subsample of trials with context (spec §6).
+
+A verdict that cannot be parsed is stored with status "parse_error", never as a missing value
+that looks like "not applicable".
+
+Writes data/v2/<dataset>/judgments.jsonl and secondary.jsonl, resumable.
+"""
+from __future__ import annotations
+
+import json
+import re
+
+from . import config, prompts
+from .datasets import Dataset
+from .io import Appender, read_jsonl, sha
+from .llm import LLM
+
+
+def parse_json(text: str) -> dict | None:
+    text = text.strip()
+    m = re.search(r"\{.*\}", text, re.DOTALL)
+    if m:
+        try:
+            v = json.loads(m.group(0))
+            if isinstance(v, dict):
+                return v
+        except json.JSONDecodeError:
+            pass
+    return None
+
+
+def parse_correct(text: str) -> bool | None:
+    v = parse_json(text)
+    if v is not None and isinstance(v.get("correct"), bool):
+        return v["correct"]
+    low = text.lower()
+    has_t = re.search(r"\btrue\b|\bcorrect\b", low) and not re.search(r"\bincorrect\b", low)
+    has_f = re.search(r"\bfalse\b|\bincorrect\b", low)
+    if has_t and not has_f:
+        return True
+    if has_f and not has_t:
+        return False
+    return None
+
+
+def in_secondary_sample(qid: str) -> bool:
+    """Query-level subsample, so every condition of a sampled query is scored (paired)."""
+    return int(sha(f"secondary|{qid}", 8), 16) % config.SECONDARY_EVERY == 0
+
+
+def judge_one(llm: LLM, query: str, refs: list[str], answer: str) -> dict:
+    system, user = prompts.judge_prompt(query, refs, answer)
+    res = llm.chat(system, user, options=config.JUDGE_OPTIONS, schema=prompts.JUDGE_SCHEMA)
+    verdict = parse_correct(res["text"])
+    return {"correct": None if verdict is None else int(verdict),
+            "status": "ok" if verdict is not None else "parse_error", "raw": res["text"][:300],
+            "judge": res["model"], "wall_s": res["wall_s"]}
+
+
+def run(ds: Dataset, llm: LLM, secondary: bool = True, limit: int | None = None, log=print) -> int:
+    d = config.dataset_dir(ds.name)
+    gens = list(read_jsonl(d / "generations.jsonl"))
+    if limit:
+        keep = {q["qid"] for q in ds.queries[:limit]}
+        gens = [g for g in gens if g["qid"] in keep]
+    qmap = {q["qid"]: q for q in ds.queries}
+    chunk_text = {c["id"]: c["text"] for c in ds.chunks}
+
+    out = d / "judgments.jsonl"
+    done = {(r["qid"], r["condition"]) for r in read_jsonl(out) if r.get("status") != "error"}
+    todo = [g for g in gens if (g["qid"], g["condition"]) not in done]
+    log(f"judge {ds.name}: {len(todo)} verdicts to go ({len(done)} done)")
+    n = 0
+    with Appender(out) as w:
+        for i, g in enumerate(todo):
+            q = qmap[g["qid"]]
+            r = judge_one(llm, q["query"], q["answers"], g["answer"])
+            w.write({"qid": g["qid"], "condition": g["condition"], **r, "prompt_hash": prompts.PROMPT_HASHES["judge"]})
+            n += 1
+            if (i + 1) % 50 == 0:
+                log(f"  {i + 1}/{len(todo)}")
+
+    if not secondary:
+        return n
+    out2 = d / "secondary.jsonl"
+    done2 = {(r["qid"], r["condition"]) for r in read_jsonl(out2)}
+    todo2 = [g for g in gens if g["context_ids"] and in_secondary_sample(g["qid"])
+             and (g["qid"], g["condition"]) not in done2]
+    log(f"secondary {ds.name}: {len(todo2)} to go")
+    with Appender(out2) as w:
+        for g in todo2:
+            q = qmap[g["qid"]]
+            system, user = prompts.secondary_prompt(q["query"], [chunk_text[c] for c in g["context_ids"]], g["answer"])
+            res = llm.chat(system, user, options=config.JUDGE_OPTIONS, schema=prompts.SECONDARY_SCHEMA)
+            v = parse_json(res["text"]) or {}
+            faithful = prompts.FAITHFUL_SCORE.get(str(v.get("faithful", "")).lower())
+            relevant = v.get("relevant") if isinstance(v.get("relevant"), bool) else None
+            ok = faithful is not None and relevant is not None
+            w.write({"qid": g["qid"], "condition": g["condition"], "faithfulness": faithful,
+                     "relevancy": None if relevant is None else int(relevant),
+                     "status": "ok" if ok else "parse_error", "raw": res["text"][:300], "judge": res["model"],
+                     "prompt_hash": prompts.PROMPT_HASHES["secondary"]})
+    return n

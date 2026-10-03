@@ -1,5 +1,10 @@
 # retrieval-arena
 
+> **v2 thesis harness:** `arena/` is the harness for the thesis run. Spec:
+> [docs/spec-v2.md](docs/spec-v2.md), how to run: [docs/RUNNING-v2.md](docs/RUNNING-v2.md),
+> analysis: `notebooks/analysis_v2.ipynb`. The Python app described below (`backend/`, `frontend/`)
+> is the old arena and is not used for thesis results.
+
 
 Evaluate and compare embedding models for retrieval-augmented generation across 10 metrics (4 retrieval + 6 generation). Results are accessible via a React dashboard, REST API, or an MCP server for LLM tool integration.
 

@@ -1,0 +1,160 @@
+"""Stage `retrieve`: rank the corpus for every query under every retriever condition (spec §2, §10).
+
+Embedding models: embed the corpus once per model (cached by model spec + corpus hash), then
+exact search by dot product over L2-normalised vectors. Ties: higher score first, then chunk id.
+BM25: bm25s in Lucene mode.
+
+Writes data/v2/<dataset>/runs/<condition>.jsonl  {"qid", "ids": [top N], "scores": [top N]}
+       data/v2/<dataset>/runs/<condition>.meta.json
+"""
+from __future__ import annotations
+
+import json
+import platform
+import time
+from pathlib import Path
+from typing import Protocol
+
+import numpy as np
+
+from . import config
+from .config import EmbeddingSpec
+from .datasets import Dataset
+from .io import sha, write_jsonl
+
+
+class Encoder(Protocol):
+    def encode(self, texts: list[str], *, is_query: bool) -> np.ndarray: ...
+
+
+class SentenceTransformerEncoder:
+    """The reference implementation for every roster entry."""
+
+    def __init__(self, spec: EmbeddingSpec, device: str = "cpu", batch_size: int = 32):
+        from sentence_transformers import SentenceTransformer
+        self.spec = spec
+        self.batch_size = batch_size
+        self.model = SentenceTransformer(spec.hf_id, device=device, trust_remote_code=spec.trust_remote_code)
+        if self.model.max_seq_length is None or self.model.max_seq_length > config.MAX_SEQ_LENGTH:
+            self.model.max_seq_length = config.MAX_SEQ_LENGTH
+
+    def info(self) -> dict:
+        return {"hf_id": self.spec.hf_id, "dimension": self.model.get_sentence_embedding_dimension(),
+                "max_seq_length": self.model.max_seq_length,
+                "n_parameters": sum(p.numel() for p in self.model.parameters())}
+
+    def encode(self, texts: list[str], *, is_query: bool) -> np.ndarray:
+        prompt = self.spec.query_prompt if is_query else self.spec.doc_prompt
+        return self.model.encode([prompt + t for t in texts], batch_size=self.batch_size,
+                                 normalize_embeddings=True, convert_to_numpy=True,
+                                 show_progress_bar=False).astype(np.float32)
+
+
+def rank_exact(query_vecs: np.ndarray, doc_vecs: np.ndarray, doc_ids: list[str], top_n: int,
+               block: int = 256) -> list[tuple[list[str], list[float]]]:
+    """Exact top-n by dot product; ties broken by chunk id (Lin & Yang, SIGIR 2019)."""
+    top_n = min(top_n, len(doc_ids))
+    id_order = np.argsort(np.array(doc_ids, dtype=object), kind="stable")  # position -> rank of id
+    id_rank = np.empty(len(doc_ids), dtype=np.int64)
+    id_rank[id_order] = np.arange(len(doc_ids))
+    out = []
+    for s in range(0, len(query_vecs), block):
+        scores = query_vecs[s:s + block] @ doc_vecs.T
+        for row in scores:
+            # candidate set: everything scoring >= the n-th best score (keeps all ties at the boundary)
+            if top_n < len(row):
+                thresh = np.partition(row, -top_n)[-top_n]
+                cand = np.nonzero(row >= thresh)[0]
+            else:
+                cand = np.arange(len(row))
+            order = np.lexsort((id_rank[cand], -row[cand]))[:top_n]
+            idx = cand[order]
+            out.append(([doc_ids[i] for i in idx], [float(row[i]) for i in idx]))
+    return out
+
+
+def corpus_embeddings(encoder: Encoder, spec: EmbeddingSpec, ds: Dataset, log=print) -> tuple[np.ndarray, dict]:
+    key = sha(spec.fingerprint() + "|" + ds.corpus_hash(), 20)
+    cache = config.CACHE_DIR / ds.name / f"{spec.key}-{key}.npy"
+    timing = cache.with_suffix(".timing.json")  # throughput of the run that filled the cache
+    if cache.exists():
+        log(f"  {spec.key}: corpus vectors from cache")
+        info = json.loads(timing.read_text()) if timing.exists() else {"embed_seconds": None}
+        return np.load(cache), {**info, "cache": str(cache), "from_cache": True}
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    texts = [c["text"] for c in ds.chunks]
+    t0, parts, step = time.time(), [], 1024
+    for s in range(0, len(texts), step):
+        parts.append(encoder.encode(texts[s:s + step], is_query=False))
+        done = s + len(parts[-1])
+        rate = done / max(1e-9, time.time() - t0)
+        log(f"  {spec.key}: {done}/{len(texts)} chunks, {rate:.1f}/s, eta {(len(texts) - done) / max(rate, 1e-9) / 60:.0f} min")
+    vecs = np.concatenate(parts).astype(np.float32)
+    secs = time.time() - t0
+    info = {"embed_seconds": round(secs, 1), "chunks_per_second": round(len(texts) / max(secs, 1e-9), 2),
+            "embed_host": platform.node()}
+    np.save(cache, vecs)
+    timing.write_text(json.dumps(info, indent=1))
+    return vecs, {**info, "cache": str(cache), "from_cache": False}
+
+
+def run_embedding(ds: Dataset, spec: EmbeddingSpec, encoder: Encoder | None = None, log=print) -> Path:
+    out = config.dataset_dir(ds.name) / "runs" / f"{spec.key}.jsonl"
+    if out.exists():
+        log(f"skip {spec.key} (done)")
+        return out
+    encoder = encoder or SentenceTransformerEncoder(spec)
+    doc_vecs, emb_info = corpus_embeddings(encoder, spec, ds, log)
+    qv = encoder.encode([q["query"] for q in ds.queries], is_query=True)
+    ranked = rank_exact(qv, doc_vecs, [c["id"] for c in ds.chunks], config.TOP_N)
+    write_jsonl(out, ({"qid": q["qid"], "ids": ids, "scores": [round(s, 6) for s in sc]}
+                      for q, (ids, sc) in zip(ds.queries, ranked)))
+    meta = {"condition": spec.key, "kind": "embedding", "spec": spec.fingerprint(), **emb_info,
+            "corpus_hash": ds.corpus_hash(), "host": platform.node()}
+    if hasattr(encoder, "info"):
+        meta.update(encoder.info())
+    out.with_suffix(".meta.json").write_text(json.dumps(meta, indent=1))
+    log(f"done {spec.key}")
+    return out
+
+
+def run_bm25(ds: Dataset, log=print) -> Path:
+    import bm25s
+    import Stemmer
+    out = config.dataset_dir(ds.name) / "runs" / f"{config.BM25_KEY}.jsonl"
+    if out.exists():
+        log("skip bm25 (done)")
+        return out
+    p = config.BM25
+    stem = Stemmer.Stemmer(p["stemmer"])
+    ids = [c["id"] for c in ds.chunks]
+    corpus_tok = bm25s.tokenize([c["text"] for c in ds.chunks], stopwords=p["stopwords"], stemmer=stem,
+                                show_progress=False)
+    model = bm25s.BM25(method=p["method"], k1=p["k1"], b=p["b"])
+    model.index(corpus_tok, show_progress=False)
+    q_tok = bm25s.tokenize([q["query"] for q in ds.queries], stopwords=p["stopwords"], stemmer=stem,
+                           show_progress=False)
+    n = min(config.TOP_N, len(ids))
+    # retrieve a little deeper, then re-sort so ties are broken by chunk id like the dense path
+    deep = min(len(ids), n + 50)
+    res, scores = model.retrieve(q_tok, k=deep, show_progress=False)
+    rows = []
+    for q, r, s in zip(ds.queries, res, scores):
+        pairs = sorted(((float(sc), ids[i]) for i, sc in zip(r, s)), key=lambda t: (-t[0], t[1]))[:n]
+        rows.append({"qid": q["qid"], "ids": [c for _, c in pairs], "scores": [round(sc, 6) for sc, _ in pairs]})
+    write_jsonl(out, rows)
+    out.with_suffix(".meta.json").write_text(json.dumps({"condition": "bm25", "kind": "bm25", **p,
+                                                         "bm25s_version": bm25s.__version__,
+                                                         "corpus_hash": ds.corpus_hash()}, indent=1))
+    log("done bm25")
+    return out
+
+
+def load_runs(dataset: str) -> dict[str, dict[str, dict]]:
+    """{condition: {qid: {"ids", "scores"}}} for every finished retriever condition."""
+    from .io import read_jsonl
+    runs_dir = config.dataset_dir(dataset) / "runs"
+    out = {}
+    for f in sorted(runs_dir.glob("*.jsonl")):
+        out[f.stem] = {r["qid"]: r for r in read_jsonl(f)}
+    return out

@@ -1,0 +1,61 @@
+"""manifest.json per dataset (spec §10): package versions, embedding model ids (from the
+retrieval-run metadata), Ollama model digests, prompts, seeds, k and the BM25 parameters."""
+from __future__ import annotations
+
+import importlib.metadata as md
+import json
+import platform
+import sys
+import time
+from pathlib import Path
+from collections.abc import Callable
+
+from . import config, prompts
+
+PACKAGES = ("numpy", "pandas", "scipy", "bm25s", "PyStemmer", "sentence-transformers", "torch", "transformers",
+            "datasets")
+
+
+def _version(pkg: str) -> str | None:
+    try:
+        return md.version(pkg)
+    except md.PackageNotFoundError:
+        return None
+
+
+def ollama_digest(model: str) -> str | None:
+    from .llm import OllamaLLM
+    return OllamaLLM(model).digest()
+
+
+def build(dataset: str, digest: Callable[[str], str | None] = ollama_digest) -> dict:
+    runs = config.dataset_dir(dataset) / "runs"
+    metas = {p.name.removesuffix(".meta.json"): json.loads(p.read_text())
+             for p in sorted(runs.glob("*.meta.json"))} if runs.exists() else {}
+    return {
+        "written": time.strftime("%Y-%m-%d %H:%M:%S"), "dataset": dataset,
+        "python": sys.version, "platform": platform.platform(),
+        "packages": {p: _version(p) for p in PACKAGES},
+        "k": config.K, "cutoffs": list(config.CUTOFFS), "top_n": config.TOP_N,
+        "n_queries": config.N_QUERIES, "chunk_words": config.CHUNK_WORDS,
+        "secondary_every": config.SECONDARY_EVERY, "bm25": config.BM25,
+        "seeds": {"query_sample": config.SAMPLE_SEED, "generator": config.GEN_OPTIONS["seed"],
+                  "judge": config.JUDGE_OPTIONS["seed"], "annotation": config.ANNOTATION_SEED,
+                  "analysis_bootstrap": config.ANALYSIS_SEED},
+        "generator": {"model": config.GENERATOR_MODEL, "digest": digest(config.GENERATOR_MODEL),
+                      "options": config.GEN_OPTIONS},
+        "judge": {"model": config.JUDGE_MODEL, "digest": digest(config.JUDGE_MODEL), "options": config.JUDGE_OPTIONS},
+        "prompts": {"generator_context": prompts.GEN_SYSTEM_CONTEXT,
+                    "generator_no_context": prompts.GEN_SYSTEM_NO_CONTEXT,
+                    "judge": prompts.JUDGE_SYSTEM, "secondary": prompts.SECONDARY_SYSTEM,
+                    "hashes": prompts.PROMPT_HASHES},
+        "similarity_model": config.SIMILARITY_MODEL,
+        "embedding_roster": {s.key: s.fingerprint() for s in config.ROSTER},
+        "retrieval_runs": metas,
+    }
+
+
+def write(dataset: str, digest: Callable[[str], str | None] = ollama_digest) -> Path:
+    path = config.dataset_dir(dataset) / "manifest.json"
+    path.write_text(json.dumps(build(dataset, digest), indent=1, default=str))
+    return path

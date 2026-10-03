@@ -1,0 +1,213 @@
+"""Command line: python -m arena <command> --dataset repliqa|mirage
+
+Order of a full run (one dataset):
+  check → corpus → retrieve → generate → judge → similarity → score
+  → annotate --make → annotate → retest → agreement
+Every command resumes where it stopped. Run `smoke` first on a new machine.
+"""
+from __future__ import annotations
+
+import argparse
+import importlib.metadata as md
+import json
+import platform
+import sys
+import time
+
+from . import config
+
+
+def log(*a):
+    print(time.strftime("%H:%M:%S"), *a, flush=True)
+
+
+def _models(arg: str | None):
+    return config.roster(arg.split(",") if arg else None)
+
+
+def cmd_check(a):
+    ok = True
+    for pkg in ("numpy", "pandas", "pyarrow", "scipy", "bm25s", "PyStemmer", "datasets", "sentence-transformers",
+                "torch", "transformers", "einops"):
+        try:
+            log(f"{pkg:22s} {md.version(pkg)}")
+        except md.PackageNotFoundError:
+            log(f"{pkg:22s} MISSING")
+            ok = False
+    from .llm import LLMError, OllamaLLM, check_model_pair
+    try:
+        check_model_pair(config.GENERATOR_MODEL, config.JUDGE_MODEL)
+        log(f"generator {config.GENERATOR_MODEL} / judge {config.JUDGE_MODEL}: different families")
+    except LLMError as e:
+        log(str(e))
+        ok = False
+    for m in (config.GENERATOR_MODEL, config.JUDGE_MODEL):
+        llm = OllamaLLM(m, log=log)
+        try:
+            llm.ping()
+            dg = llm.digest()
+            log(f"ollama {m:20s} {'digest ' + dg[:12] if dg else 'NOT PULLED -> ollama pull ' + m}")
+            ok &= dg is not None
+        except LLMError as e:
+            log(str(e))
+            ok = False
+    log("check passed" if ok else "check found problems (see above)")
+    return 0 if ok else 1
+
+
+def cmd_corpus(a):
+    from . import datasets
+    ds = datasets.load_hf(a.dataset)
+    info = datasets.save(ds, a.n_queries)
+    (config.dataset_dir(a.dataset) / "corpus_info.json").write_text(json.dumps(info, indent=1))
+    log(json.dumps(info, indent=1))
+
+
+def cmd_retrieve(a):
+    from . import datasets, retrieve
+    ds = datasets.load(a.dataset)
+    if not a.skip_bm25:
+        retrieve.run_bm25(ds, log=log)
+    if a.bm25_only:
+        return
+    for spec in _models(a.models):
+        try:
+            retrieve.run_embedding(ds, spec, log=log)
+        except Exception as e:  # one broken model must not stop the others
+            log(f"FAILED {spec.key}: {type(e).__name__}: {e}")
+            if spec.key in config.FALLBACKS:
+                fb = config.FALLBACKS[spec.key]
+                log(f"-> spec fallback: run `python -m arena retrieve --dataset {a.dataset} --models {fb.key} --skip-bm25`")
+
+
+def _llm(model):
+    from .llm import OllamaLLM, check_model_pair
+    check_model_pair(config.GENERATOR_MODEL, config.JUDGE_MODEL)
+    llm = OllamaLLM(model, log=log)
+    llm.ping()
+    return llm
+
+
+def cmd_generate(a):
+    from . import datasets, generate
+    ds = datasets.load(a.dataset)
+    generate.run(ds, _llm(config.GENERATOR_MODEL), a.conditions.split(",") if a.conditions else None, a.limit, log=log)
+
+
+def cmd_judge(a):
+    from . import datasets, judge
+    ds = datasets.load(a.dataset)
+    judge.run(ds, _llm(config.JUDGE_MODEL), secondary=not a.no_secondary, limit=a.limit, log=log)
+
+
+def cmd_similarity(a):
+    from . import datasets, score
+    score.run_similarity(datasets.load(a.dataset), log=log)
+
+
+def cmd_score(a):
+    from . import datasets, score
+    ds = datasets.load(a.dataset)
+    score.write_trials(ds, log=log)
+    cmd_manifest(a)
+
+
+def cmd_annotate(a):
+    from . import annotate, datasets
+    ds = datasets.load(a.dataset)
+    if a.make:
+        log("wrote", annotate.make(ds))
+    else:
+        annotate.interactive(ds)
+
+
+def cmd_retest(a):
+    from . import annotate, datasets
+    log("re-judged", annotate.retest(datasets.load(a.dataset), _llm(config.JUDGE_MODEL)))
+
+
+def cmd_agreement(a):
+    from . import annotate, datasets
+    res = annotate.agreement(datasets.load(a.dataset))
+    print(json.dumps(res, indent=1, default=str))
+    (config.dataset_dir(a.dataset) / "judge_validation.json").write_text(json.dumps(res, indent=1, default=str))
+
+
+def cmd_status(a):
+    from .io import read_jsonl
+    d = config.dataset_dir(a.dataset)
+    q = sum(1 for _ in read_jsonl(d / "queries.jsonl"))
+    runs = sorted(p.stem for p in (d / "runs").glob("*.jsonl")) if (d / "runs").exists() else []
+    conds = len(runs) + 2
+    gens = sum(1 for _ in read_jsonl(d / "generations.jsonl"))
+    jud = sum(1 for _ in read_jsonl(d / "judgments.jsonl"))
+    print(f"dataset {a.dataset}: {q} queries\nretrieval runs ({len(runs)}): {', '.join(runs)}\n"
+          f"generations {gens}/{q * conds}\njudgments {jud}/{gens}\n"
+          f"trials.parquet: {'yes' if (d / 'trials.parquet').exists() else 'no'}")
+
+
+def cmd_manifest(a):
+    from . import manifest
+    log("wrote", manifest.write(a.dataset))
+
+
+def cmd_smoke(a):
+    """End-to-end on 20 queries with two small embedding models, in data/v2-smoke."""
+    main_cache = config.CACHE_DIR  # share corpus vectors with the main run (same corpus hash)
+    config.DATA_DIR = config.ROOT / "data" / "v2-smoke"
+    config.CACHE_DIR = main_cache
+    a.n_queries, a.models, a.skip_bm25, a.bm25_only = 20, "minilm-l6,bge-small", False, False
+    a.conditions, a.limit, a.no_secondary, a.make = None, None, False, False
+    steps = [("check", cmd_check), ("corpus", cmd_corpus), ("retrieve", cmd_retrieve), ("generate", cmd_generate),
+             ("judge", cmd_judge), ("similarity", cmd_similarity), ("score", cmd_score)]
+    for name, fn in steps:
+        log(f"===== smoke: {name}")
+        if fn(a) not in (None, 0):
+            log("smoke stopped at", name)
+            return 1
+    import pandas as pd
+    df = pd.read_parquet(config.dataset_dir(a.dataset) / "trials.parquet")
+    log("\n" + df.groupby("condition")[["hit@5", "judge_correct", "token_recall"]].mean().round(3).to_string())
+    log(f"smoke OK: {len(df)} trials in {config.dataset_dir(a.dataset)}")
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(prog="python -m arena", description=__doc__,
+                                formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = p.add_subparsers(dest="cmd", required=True)
+
+    def add(name, fn, help_):
+        s = sub.add_parser(name, help=help_)
+        s.set_defaults(fn=fn)
+        if name != "check":
+            s.add_argument("--dataset", required=name != "smoke", default="repliqa", choices=["repliqa", "mirage"])
+        return s
+
+    add("check", cmd_check, "verify packages and Ollama models")
+    s = add("corpus", cmd_corpus, "build corpus + query sample from Hugging Face")
+    s.add_argument("--n-queries", type=int, default=config.N_QUERIES)
+    s = add("retrieve", cmd_retrieve, "BM25 + embedding-model rankings (embeds corpus once per model)")
+    s.add_argument("--models", help="comma-separated roster keys (default: whole roster)")
+    s.add_argument("--bm25-only", action="store_true")
+    s.add_argument("--skip-bm25", action="store_true")
+    s = add("generate", cmd_generate, "generator answers for every trial")
+    s.add_argument("--conditions")
+    s.add_argument("--limit", type=int, help="only the first N queries (pilot)")
+    s = add("judge", cmd_judge, "judge verdicts (+ secondary metrics on the subsample)")
+    s.add_argument("--no-secondary", action="store_true")
+    s.add_argument("--limit", type=int)
+    add("similarity", cmd_similarity, "semantic similarity answer vs reference")
+    add("score", cmd_score, "write trials.parquet + manifest.json")
+    s = add("annotate", cmd_annotate, "judge-validation sample: --make, then label")
+    s.add_argument("--make", action="store_true")
+    add("retest", cmd_retest, "judge re-scores the annotated items")
+    add("agreement", cmd_agreement, "Cohen's kappa judge vs human")
+    add("status", cmd_status, "progress of a dataset")
+    add("manifest", cmd_manifest, "write manifest.json")
+    s = add("smoke", cmd_smoke, "20-query end-to-end test in data/v2-smoke")
+    a = p.parse_args(argv)
+    return a.fn(a) or 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

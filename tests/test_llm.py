@@ -1,0 +1,53 @@
+import urllib.error
+
+import pytest
+
+from arena import llm
+
+
+@pytest.mark.parametrize("name,family", [
+    ("qwen3.5:9b", "qwen"), ("gemma4:12b", "gemma"), ("qwen3.5:9b-q4_K_M", "qwen"),
+    ("hf.co/bartowski/Llama-3.1-8B-Instruct-GGUF:Q4_K_M", "llama"), ("llama3.1:8b", "llama")])
+def test_model_family(name, family):
+    assert llm.model_family(name) == family
+
+
+def test_spec_model_pair_passes():
+    llm.check_model_pair("qwen3.5:9b", "gemma4:12b")
+
+
+def test_judge_from_generator_family_is_refused():
+    """Spec §4: the judge comes from a different family than the generator (self-preference)."""
+    with pytest.raises(llm.LLMError, match="same family"):
+        llm.check_model_pair("qwen3.5:9b", "qwen3:14b")
+
+
+def test_llama31_8b_generator_is_refused():
+    """Spec §4: MIRAGE filtered its queries with Llama-3.1-8B, so it cannot be the generator."""
+    with pytest.raises(llm.LLMError, match="Llama-3.1-8B"):
+        llm.check_model_pair("llama3.1:8b", "gemma4:12b")
+
+
+def test_retries_back_off_exponentially(monkeypatch):
+    waits = []
+    client = llm.OllamaLLM("m", retries=4, wait_s=5, max_wait_s=12, log=lambda *a: None, sleep=waits.append)
+
+    def boom(*a, **k):
+        raise urllib.error.URLError("connection refused")
+    monkeypatch.setattr(client, "_post", boom)
+    with pytest.raises(llm.LLMError, match="failed 4 times"):
+        client.chat("s", "u", options={})
+    assert waits == [5, 10, 12]  # no pointless wait after the last attempt
+
+
+def test_retry_recovers_after_a_crash(monkeypatch):
+    calls = []
+
+    def flaky(path, body, method="POST"):
+        calls.append(path)
+        if len(calls) == 1:
+            raise ConnectionError("server crashed")
+        return {"message": {"content": " ok "}, "model": "m"}
+    client = llm.OllamaLLM("m", log=lambda *a: None, sleep=lambda s: None)
+    monkeypatch.setattr(client, "_post", flaky)
+    assert client.chat("s", "u", options={})["text"] == "ok" and len(calls) == 2

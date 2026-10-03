@@ -1,0 +1,172 @@
+"""End-to-end on a synthetic dataset with fake encoders and a fake LLM."""
+import json
+import re
+
+import pandas as pd
+import pytest
+
+from arena import annotate, config, datasets, generate, judge, retrieve, score, stats
+from arena.config import EmbeddingSpec
+from arena.io import read_jsonl
+from arena.llm import FakeLLM
+
+from .conftest import HashEncoder, make_dataset
+
+
+def fake_generator(system, user):
+    """Answers with the first statue phrase it sees in the context; no context → guess."""
+    m = re.search(r"its (\w+ \w+ statue)", user)
+    return m.group(1) if m else "a bronze horse statue"
+
+
+def fake_judge(system, user):
+    if "Reference answer" in user:
+        ref = re.search(r"- (.+)", user).group(1).lower()
+        cand = user.rsplit("Candidate answer:", 1)[1].strip().lower()
+        return json.dumps({"correct": ref in cand})
+    return json.dumps({"faithful": "yes", "relevant": True})
+
+
+@pytest.fixture
+def run_all(tmp_data):
+    ds = make_dataset(40)
+    datasets.save(ds, n_queries=40)
+    ds = datasets.load("repliqa")
+    retrieve.run_bm25(ds, log=lambda *a: None)
+    for key, noise in (("good", 0.0), ("bad", 0.25)):
+        retrieve.run_embedding(ds, EmbeddingSpec(key, f"fake/{key}"), HashEncoder(noise=noise, seed=3),
+                               log=lambda *a: None)
+    gen = FakeLLM(fake_generator, "fake-gen")
+    jud = FakeLLM(fake_judge, "fake-judge")
+    generate.run(ds, gen, log=lambda *a: None)
+    judge.run(ds, jud, log=lambda *a: None)
+    score.run_similarity(ds, encoder=lambda t: HashEncoder().encode(t, is_query=False), log=lambda *a: None)
+    score.write_trials(ds, log=lambda *a: None)
+    return ds, gen, jud
+
+
+def test_trial_table_shape_and_anchors(run_all):
+    ds, gen, jud = run_all
+    df = pd.read_parquet(config.dataset_dir("repliqa") / "trials.parquet")
+    assert set(df.condition) == {"oracle", "no_context", "bm25", "good", "bad"}
+    assert len(df) == 40 * 5 and not df.duplicated(["query_id", "condition"]).any()
+    anchors = df[df.kind == "anchor"]
+    assert anchors["hit@5"].isna().all(), "anchors must not carry retrieval metrics"
+    assert (df.loc[df.condition == "oracle", "judge_correct"] == 1).all()
+    assert (df.loc[df.condition == "no_context", "judge_correct"] == 0).all()
+    assert df.loc[df.condition == "good", "hit@5"].mean() == 1.0
+    assert df.judge_status.eq("ok").all()
+    # secondary only on trials with context, and never on No-Context
+    assert df.loc[df.condition == "no_context", "faithfulness"].isna().all()
+    assert df.faithfulness.notna().sum() > 0
+
+
+def test_resume_does_no_duplicate_work(run_all):
+    ds, gen, jud = run_all
+    n_gen, n_jud = len(gen.calls), len(jud.calls)
+    assert generate.run(ds, gen, log=lambda *a: None) == 0
+    assert judge.run(ds, jud, log=lambda *a: None) == 0
+    assert len(gen.calls) == n_gen and len(jud.calls) == n_jud
+
+
+def test_generator_sees_k_chunks_in_rank_order(run_all):
+    ds, gen, _ = run_all
+    g = [r for r in read_jsonl(config.dataset_dir("repliqa") / "generations.jsonl") if r["condition"] == "bm25"][0]
+    run = retrieve.load_runs("repliqa")["bm25"][g["qid"]]
+    assert g["context_ids"] == run["ids"][:config.K]
+
+
+def test_corpus_embedding_is_cached(run_all, tmp_data):
+    ds, _, _ = run_all
+    files = list((config.CACHE_DIR / "repliqa").glob("*.npy"))
+    assert len(files) == 2
+
+
+def test_stats_run_on_trials(run_all):
+    df = pd.read_parquet(config.dataset_dir("repliqa") / "trials.parquet")
+    h = stats.headroom(df, n_boot=200)
+    assert h["headroom"] == pytest.approx(1.0) and h["share"]["good"] >= h["share"]["bad"]
+    pw = stats.pairwise(df, n_perm=500, n_boot=200)
+    assert len(pw) == 1
+    pv = stats.predictive_validity(df, "hit@5", n_boot=200)
+    assert pv["n_conditions"] == 3
+    sat = stats.saturation(df, n_boot=100)
+    assert sat.iloc[0]["level"] == 1
+
+
+def test_annotation_roundtrip(run_all):
+    ds, _, jud = run_all
+    d = config.dataset_dir("repliqa")
+    path = annotate.make(ds)
+    sheet = pd.read_csv(path)
+    assert {"condition", "judge_correct"}.isdisjoint(sheet.columns), "annotation sheet must be blind"
+    key = pd.read_csv(d / "annotation_key.csv")
+    sheet["human_correct"] = key.judge_correct.values  # perfect agreement
+    sheet.to_csv(path, index=False)
+    res = annotate.agreement(ds, n_boot=200)
+    assert res["val"]["percent_agreement"] == 1.0
+    annotate.retest(ds, jud)
+    assert annotate.agreement(ds, n_boot=50)["test_retest_identical"] == 1.0
+
+
+def test_mixed_prompt_hashes_are_refused(run_all):
+    d = config.dataset_dir("repliqa")
+    rows = list(read_jsonl(d / "judgments.jsonl"))
+    rows[0]["prompt_hash"] = "different"
+    from arena.io import write_jsonl
+    write_jsonl(d / "judgments.jsonl", rows)
+    with pytest.raises(ValueError, match="different prompts"):
+        score.build_trials(run_all[0])
+
+
+def test_throughput_is_kept_when_corpus_vectors_come_from_cache(tmp_data, monkeypatch):
+    """The smoke run and the main run share the vector cache; the cost tie-breaker (spec §2)
+    still needs chunks/s for a model whose vectors were cached by the earlier run."""
+    ds = make_dataset(10)
+    spec = EmbeddingSpec("good", "fake/good")
+    first = retrieve.run_embedding(ds, spec, HashEncoder(), log=lambda *a: None)
+    meta1 = json.loads(first.with_suffix(".meta.json").read_text())
+    monkeypatch.setattr(config, "DATA_DIR", tmp_data / "other-run")  # same cache dir
+    second = retrieve.run_embedding(ds, spec, HashEncoder(), log=lambda *a: None)
+    meta2 = json.loads(second.with_suffix(".meta.json").read_text())
+    assert meta1["chunks_per_second"] > 0
+    assert meta2["chunks_per_second"] == meta1["chunks_per_second"]
+    assert meta2["embed_seconds"] == meta1["embed_seconds"] and meta2["from_cache"] is True
+
+
+def test_test_retest_is_reported_on_the_validation_set(run_all):
+    """Spec §7: the judge re-scores the validation set; its identical-verdict rate is reported."""
+    ds, _, jud = run_all
+    d = config.dataset_dir("repliqa")
+    annotate.make(ds)
+    annotate.retest(ds, jud)
+    key = pd.read_csv(d / "annotation_key.csv")
+    dev = set(zip(key[key.set == "dev"].query_id, key[key.set == "dev"].condition))
+    rows = list(read_jsonl(d / "retest.jsonl"))
+    for r in rows:  # the judge flips every development verdict on the re-run
+        if (r["qid"], r["condition"]) in dev:
+            r["correct"] = 1 - r["correct"]
+    from arena.io import write_jsonl
+    write_jsonl(d / "retest.jsonl", rows)
+    res = annotate.agreement(ds, n_boot=20)
+    assert res["test_retest_identical_val"] == 1.0
+    assert res["test_retest_n_val"] == 120
+    assert res["test_retest_identical"] == pytest.approx(120 / 150)
+
+
+def test_agreement_uses_the_current_judge_verdicts_after_a_rejudge(run_all):
+    """Spec §7: after a prompt revision the judge re-judges; kappa must compare the human labels
+    with the NEW verdicts, not with the ones frozen into annotation_key.csv by `annotate --make`."""
+    ds, _, _ = run_all
+    d = config.dataset_dir("repliqa")
+    path = annotate.make(ds)
+    key = pd.read_csv(d / "annotation_key.csv")
+    sheet = pd.read_csv(path)
+    sheet["human_correct"] = key.judge_correct.values  # agrees with the first judge
+    sheet.to_csv(path, index=False)
+    from arena.io import write_jsonl
+    rows = list(read_jsonl(d / "judgments.jsonl"))
+    for r in rows:  # revised judge disagrees everywhere
+        r["correct"] = 1 - r["correct"]
+    write_jsonl(d / "judgments.jsonl", rows)
+    assert annotate.agreement(ds, n_boot=20)["val"]["percent_agreement"] == 0.0
