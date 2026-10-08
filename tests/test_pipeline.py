@@ -134,6 +134,20 @@ def test_throughput_is_kept_when_corpus_vectors_come_from_cache(tmp_data, monkey
     assert meta2["embed_seconds"] == meta1["embed_seconds"] and meta2["from_cache"] is True
 
 
+@pytest.mark.parametrize("native", [128, 256, 8192, None])
+def test_every_model_reads_chunks_at_the_spec_max_length(monkeypatch, native):
+    """Spec §2: max length 512 for every model, also for MiniLM, whose configs ship 128 or 256."""
+    import sentence_transformers
+
+    class Stub:
+        def __init__(self, *args, **kwargs):
+            self.max_seq_length = native
+
+    monkeypatch.setattr(sentence_transformers, "SentenceTransformer", Stub)
+    enc = retrieve.SentenceTransformerEncoder(EmbeddingSpec("m", "fake/m"))
+    assert enc.model.max_seq_length == config.MAX_SEQ_LENGTH == 512
+
+
 def test_test_retest_is_reported_on_the_validation_set(run_all):
     """Spec §7: the judge re-scores the validation set; its identical-verdict rate is reported."""
     ds, _, jud = run_all

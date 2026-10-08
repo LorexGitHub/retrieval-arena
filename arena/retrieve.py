@@ -35,8 +35,7 @@ class SentenceTransformerEncoder:
         self.spec = spec
         self.batch_size = batch_size
         self.model = SentenceTransformer(spec.hf_id, device=device, trust_remote_code=spec.trust_remote_code)
-        if self.model.max_seq_length is None or self.model.max_seq_length > config.MAX_SEQ_LENGTH:
-            self.model.max_seq_length = config.MAX_SEQ_LENGTH
+        self.model.max_seq_length = config.MAX_SEQ_LENGTH
 
     def info(self) -> dict:
         return {"hf_id": self.spec.hf_id, "dimension": self.model.get_sentence_embedding_dimension(),

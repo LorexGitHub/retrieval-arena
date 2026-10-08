@@ -43,7 +43,7 @@ class EmbeddingSpec:
     extra: dict = field(default_factory=dict)
 
     def fingerprint(self) -> str:
-        return f"{self.hf_id}|q={self.query_prompt!r}|d={self.doc_prompt!r}|len={MAX_SEQ_LENGTH}|norm"
+        return f"{self.hf_id}|q={self.query_prompt!r}|d={self.doc_prompt!r}|max_len={MAX_SEQ_LENGTH}|norm"
 
 
 ROSTER: list[EmbeddingSpec] = [
