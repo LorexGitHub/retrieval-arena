@@ -42,6 +42,14 @@ def test_answer_metrics():
     assert not metrics.is_abstention("Paris")
 
 
+def test_abstention_catches_refusals_that_point_at_the_context():
+    for answer in ("The provided text does not mention anyone named John Stevens or his specific beliefs.",
+                   'The provided text does not contain information about the "Grandview Players".',
+                   "The context doesn't specify which high court ruling."):
+        assert metrics.is_abstention(answer), answer
+    assert not metrics.is_abstention("The ruling does not mention costs; it protected Willow Park.")
+
+
 def test_rank_exact_ties_broken_by_chunk_id():
     docs = np.array([[1.0, 0], [1.0, 0], [0, 1.0], [1.0, 0]], np.float32)
     ids = ["c", "a", "z", "b"]

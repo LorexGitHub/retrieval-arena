@@ -12,7 +12,8 @@ import string
 
 ABSTAIN_RE = re.compile(
     r"\b(i (do not|don't|cannot|can't) (know|answer|find|determine)|not (mentioned|provided|stated|found|specified)"
-    r"|no (information|mention)|cannot be determined|unknown|unable to (answer|determine|find))\b",
+    r"|no (information|mention)|cannot be determined|unknown|unable to (answer|determine|find)"
+    r"|(text|context|document|passage)s? (does not|doesn't|do not|don't) (mention|contain|provide|specify|state|say|include))\b",
     re.IGNORECASE,
 )
 
