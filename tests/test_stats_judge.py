@@ -91,3 +91,15 @@ def test_annotation_sample_is_stratified_and_spread():
     s = stratified_sample(df, 120, 1)
     assert len(s) == 120 and s.query_id.is_unique
     assert s.condition.value_counts().max() - s.condition.value_counts().min() <= 1
+
+
+def test_complete_logs_how_many_queries_it_drops(caplog):
+    w = pd.DataFrame({"a": [1.0, None, 0.0, 1.0], "b": [1.0, 1.0, None, 0.0]}, index=["q1", "q2", "q3", "q4"])
+    with caplog.at_level("WARNING", logger="arena.stats"):
+        out = stats.complete(w)
+    assert list(out.index) == ["q1", "q4"]
+    assert "dropped 2 of 4 queries" in caplog.text
+    caplog.clear()
+    with caplog.at_level("WARNING", logger="arena.stats"):
+        stats.complete(out)
+    assert caplog.text == ""

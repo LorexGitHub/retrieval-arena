@@ -45,7 +45,8 @@ def test_answer_metrics():
 def test_abstention_catches_refusals_that_point_at_the_context():
     for answer in ("The provided text does not mention anyone named John Stevens or his specific beliefs.",
                    'The provided text does not contain information about the "Grandview Players".',
-                   "The context doesn't specify which high court ruling."):
+                   "The context doesn't specify which high court ruling.",
+                   "The provided text does not mention Dr. Henry Kim"):
         assert metrics.is_abstention(answer), answer
     assert not metrics.is_abstention("The ruling does not mention costs; it protected Willow Park.")
 

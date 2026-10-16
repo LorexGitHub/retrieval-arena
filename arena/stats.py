@@ -11,6 +11,7 @@ control; percentile is used throughout here for the clustered case).
 """
 from __future__ import annotations
 
+import logging
 from itertools import combinations
 
 import numpy as np
@@ -19,6 +20,7 @@ from scipy import stats as sps
 
 PRIMARY = "judge_correct"
 SESOI = 0.05
+logger = logging.getLogger(__name__)
 
 
 # --------------------------------------------------------------------------- helpers
@@ -32,7 +34,10 @@ def wide(df: pd.DataFrame, col: str, conditions: list[str] | None = None) -> pd.
 
 def complete(w: pd.DataFrame) -> pd.DataFrame:
     """Queries with a value under every condition (paired analyses need complete rows)."""
-    return w.dropna(axis=0, how="any")
+    out = w.dropna(axis=0, how="any")
+    if len(out) < len(w):
+        logger.warning("dropped %d of %d queries with an incomplete trial", len(w) - len(out), len(w))
+    return out
 
 
 def retriever_conditions(df: pd.DataFrame) -> list[str]:

@@ -170,3 +170,32 @@ def test_agreement_uses_the_current_judge_verdicts_after_a_rejudge(run_all):
         r["correct"] = 1 - r["correct"]
     write_jsonl(d / "judgments.jsonl", rows)
     assert annotate.agreement(ds, n_boot=20)["val"]["percent_agreement"] == 0.0
+
+
+def test_rejudge_retries_parse_errors_only(run_all):
+    """Board step 5: a verdict is invalid only after one retry, so a second judge run asks again
+    for every parse_error verdict and leaves the ok ones alone."""
+    ds, _, _ = run_all
+    d = config.dataset_dir("repliqa")
+    for p in (d / "judgments.jsonl", d / "secondary.jsonl"):
+        p.unlink()
+    first_run = True
+
+    def flaky_judge(system, user):
+        if first_run and "Zorblat0 " in user:
+            return "I cannot tell."
+        return fake_judge(system, user)
+
+    jud = FakeLLM(flaky_judge, "fake-judge")
+    judge.run(ds, jud, secondary=False, log=lambda *a: None)
+    first = score.build_trials(ds)
+    bad = first[first.judge_status == "parse_error"]
+    assert len(bad) == 5 and set(bad.query_id) == {"q000"}
+
+    first_run = False
+    n_calls = len(jud.calls)
+    assert judge.run(ds, jud, secondary=False, log=lambda *a: None) == 5
+    assert all("Zorblat0 " in u for _, u in jud.calls[n_calls:]), "ok verdicts must not be asked again"
+    second = score.build_trials(ds)
+    assert second.judge_status.eq("ok").all()
+    assert judge.run(ds, jud, secondary=False, log=lambda *a: None) == 0

@@ -2,7 +2,8 @@
 faithfulness/relevancy call on a 1-in-5 query subsample of trials with context (spec §6).
 
 A verdict that cannot be parsed is stored with status "parse_error", never as a missing value
-that looks like "not applicable".
+that looks like "not applicable". A rerun asks again for every primary verdict that is not "ok"; the new
+line supersedes the old one, since readers keep the last line per key.
 
 Writes data/v2/<dataset>/judgments.jsonl and secondary.jsonl, resumable.
 """
@@ -68,7 +69,8 @@ def run(ds: Dataset, llm: LLM, secondary: bool = True, limit: int | None = None,
     chunk_text = {c["id"]: c["text"] for c in ds.chunks}
 
     out = d / "judgments.jsonl"
-    done = {(r["qid"], r["condition"]) for r in read_jsonl(out) if r.get("status") != "error"}
+    latest = {(r["qid"], r["condition"]): r.get("status") for r in read_jsonl(out)}
+    done = {k for k, status in latest.items() if status == "ok"}
     todo = [g for g in gens if (g["qid"], g["condition"]) not in done]
     log(f"judge {ds.name}: {len(todo)} verdicts to go ({len(done)} done)")
     n = 0
