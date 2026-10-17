@@ -1,7 +1,7 @@
 """Per-trial metrics. Pure functions, no models loaded.
 
 Retrieval metrics take the ranked chunk ids, the gold set and the cutoff k; they handle any
-number of gold chunks (RepLiQA averages 1.7). Answer metrics compare an answer with one or
+number of gold chunks (RepLiQA averages 1.05). Answer metrics compare an answer with one or
 more reference answers and take the best match.
 """
 from __future__ import annotations

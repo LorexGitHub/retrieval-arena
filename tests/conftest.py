@@ -43,7 +43,8 @@ def make_dataset(n=40) -> Dataset:
         chunks.append({"id": f"d{i}#0", "text": f"{name} is a town known for its {color} {animal} statue and river."})
         chunks.append({"id": f"d{i}#1", "text": f"The mayor of {name} collects stamps and plays chess on Sundays."})
         queries.append({"qid": f"q{i:03d}", "query": f"What statue is {name} known for?",
-                        "answers": [f"{color} {animal} statue"], "gold": [f"d{i}#0"]})
+                        "answers": [f"{color} {animal} statue"],
+                        "gold": [f"d{i}#0"], "gold_annotated": [f"d{i}#0"], "gold_t06": [f"d{i}#0"]})
     return Dataset("repliqa", chunks, queries)
 
 

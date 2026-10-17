@@ -16,11 +16,15 @@ resolution comment and close the ticket.
 - **Replication dataset: MIRAGE** (Park et al., Findings of NAACL 2025).
 - **RepLiQA corpus:** every distinct `document_extracted` of the split, cut into fixed
   250-word windows without overlap (≈15.7k chunks). Chunk id = `<document_id>#<window>`.
-  **Gold chunks:** windows of the query's own document covering ≥ 50 % of the `long_answer`
-  tokens, or the single best-covering window if none reaches 50 % (pilot: 1.7 per query).
+  **Annotated chunks:** windows of the query's own document covering ≥ 50 % of the `long_answer`
+  tokens, or the single best-covering window if none reaches 50 % (1.21 per query on the first 700).
   Reference answer = `answer`.
-- **MIRAGE corpus:** the dataset's own chunks, deduplicated by text (≈36.9k). Gold chunks =
-  pool chunks with `support = 1`. Reference answers = the `answer` list.
+- **MIRAGE corpus:** the dataset's own chunks, deduplicated by text (≈36.9k). Annotated
+  chunks = pool chunks with `support = 1`. Reference answers = the `answer` list.
+- **Gold chunks, both datasets:** the annotated chunks whose content-word recall of a reference
+  answer is ≥ 0.5 (31-word stoplist), or the single best one if none reaches it (review board
+  pre-run step 8). RepLiQA: 1.05 per query on the first 700. The corpus stage stores the annotated
+  chunks as `gold_annotated` and the gold at θ = 0.6 as `gold_t06`.
 - Unanswerable queries are dropped (RepLiQA: `long_answer` empty/`NA`, answer "The answer is
   not found in the document.", or an answer starting "The document does not").
 - Both datasets and every embedding model load at a fixed Hugging Face commit (`config.py`),
@@ -110,9 +114,10 @@ standing cut order drops Pinecone first. Out of scope for v2.
 
 ## 8. Which relevance labels do the retrieval metrics use? (#20)
 
-The **annotated gold chunks** are primary. Counting chunks that contain a reference answer as
-relevant is a **sensitivity analysis on MIRAGE** only (short answers make containment
-meaningful; Salemi & Zamani, SIGIR 2024).
+**Answer containment** is primary: the gold chunks of §1. The annotated chunks
+(`gold_annotated`) and the gold at θ = 0.6 (`gold_t06`) are sensitivity analyses. The review
+board's blind check found containment right more often than coverage (10 of 15); eRAG's
+containment labels likewise beat provenance labels (Salemi & Zamani, SIGIR 2024).
 
 ## 9. What is the analysis plan? (#18)
 
