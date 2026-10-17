@@ -31,7 +31,7 @@ def test_manifest_pins_every_dataset_and_model_revision(tmp_data):
     m = manifest.build("repliqa", digest=lambda model: None)
     assert m["datasets"] == {name: {"hf_id": d.hf_id, "split": d.split, "revision": d.revision}
                              for name, d in config.DATASETS.items()}
-    specs = config.ROSTER + list(config.FALLBACKS.values())
+    specs = config.roster() + list(config.FALLBACKS.values())  # roster, sensitivity conditions, fallbacks
     assert set(m["embedding_roster"]) == {s.key for s in specs}
     for s in specs:
         assert len(s.revision) == 40 and m["embedding_roster"][s.key]["revision"] == s.revision

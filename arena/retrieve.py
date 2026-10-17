@@ -24,6 +24,8 @@ from .io import read_jsonl, sha, write_jsonl
 
 
 class Encoder(Protocol):
+    max_seq_length: int  # tokens the model reads; part of the cache key
+
     def encode(self, texts: list[str], *, is_query: bool) -> np.ndarray: ...
 
 
@@ -50,8 +52,14 @@ class SentenceTransformerEncoder:
         self.spec = spec
         self.batch_size = batch_size
         self.model = load_sentence_transformer(spec, device)
-        if self.model.max_seq_length is None or self.model.max_seq_length > config.MAX_SEQ_LENGTH:
+        if spec.max_len:
+            self.model.max_seq_length = spec.max_len
+        elif self.model.max_seq_length is None or self.model.max_seq_length > config.MAX_SEQ_LENGTH:
             self.model.max_seq_length = config.MAX_SEQ_LENGTH
+
+    @property
+    def max_seq_length(self) -> int:
+        return self.model.max_seq_length
 
     def info(self) -> dict:
         return {"hf_id": self.spec.hf_id, "revision": self.spec.revision,
@@ -89,7 +97,7 @@ def rank_exact(query_vecs: np.ndarray, doc_vecs: np.ndarray, doc_ids: list[str],
 
 
 def corpus_embeddings(encoder: Encoder, spec: EmbeddingSpec, ds: Dataset, log=print) -> tuple[np.ndarray, dict]:
-    key = sha(spec.fingerprint() + "|" + ds.corpus_hash(), 20)
+    key = sha(spec.fingerprint(encoder.max_seq_length) + "|" + ds.corpus_hash(), 20)
     cache = config.CACHE_DIR / ds.name / f"{spec.key}-{key}.npy"
     timing = cache.with_suffix(".timing.json")  # throughput of the run that filled the cache
     if cache.exists():
@@ -129,7 +137,8 @@ def run_embedding(ds: Dataset, spec: EmbeddingSpec, encoder: Encoder | None = No
     ranked = rank_exact(qv, doc_vecs, [c["id"] for c in ds.chunks], config.TOP_N)
     write_jsonl(out, ({"qid": q["qid"], "ids": ids, "scores": [round(s, 6) for s in sc]}
                       for q, (ids, sc) in zip(ds.queries, ranked)))
-    meta = {"condition": spec.key, "kind": "embedding", "spec": spec.fingerprint(), **emb_info,
+    meta = {"condition": spec.key, "kind": config.condition_kind(spec.key),
+            "spec": spec.fingerprint(encoder.max_seq_length), **emb_info,
             "corpus_hash": ds.corpus_hash(), "host": platform.node()}
     if hasattr(encoder, "info"):
         meta.update(encoder.info())

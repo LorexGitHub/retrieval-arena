@@ -53,8 +53,8 @@ def build(dataset: str, digest: Callable[[str], str | None] = ollama_digest) -> 
         "datasets": {name: asdict(src) for name, src in config.DATASETS.items()},
         "similarity_model": {"hf_id": config.SIMILARITY_MODEL, "revision": config.SIMILARITY_REVISION},
         "embedding_roster": {s.key: {"revision": s.revision, "code_revision": s.code_revision,
-                                     "fingerprint": s.fingerprint()}
-                             for s in [*config.ROSTER, *config.FALLBACKS.values()]},
+                                     "fingerprint": s.fingerprint(s.max_len)}
+                             for s in [*config.roster(), *config.FALLBACKS.values()]},
         "retrieval_runs": metas,
     }
 

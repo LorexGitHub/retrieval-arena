@@ -33,7 +33,7 @@ resolution comment and close the ticket.
 
 Ten embedding models, weak to strong, run through **sentence-transformers** (the reference
 implementation, so no fidelity gate is needed), each with its own query/document prompts,
-L2-normalised, cosine similarity, max length 512:
+L2-normalised, cosine similarity, each at its own maximum length, capped at 512:
 
 | key | Hugging Face id | query prompt | document prompt |
 |---|---|---|---|

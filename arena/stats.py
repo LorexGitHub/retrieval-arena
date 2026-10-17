@@ -4,6 +4,7 @@ Ground rules implemented here:
 - the query is the resampling unit (cluster bootstrap over queries; Field & Welsh, JRSS B 2007);
 - Oracle and No-Context enter only the headroom analysis; correlations use the 11 retriever
   conditions (embedding models + BM25);
+- a sensitivity condition (config.SENSITIVITY) enters no analysis but `sensitivity`;
 - every analysis runs per dataset and per outcome.
 
 Intervals are bootstrap percentile intervals (the plan names BCa as standard with percentile as
@@ -18,8 +19,11 @@ import numpy as np
 import pandas as pd
 from scipy import stats as sps
 
+from . import config
+
 PRIMARY = "judge_correct"
 SESOI = 0.05
+RETRIEVER_KINDS = ("embedding", "bm25")
 logger = logging.getLogger(__name__)
 
 
@@ -41,7 +45,7 @@ def complete(w: pd.DataFrame) -> pd.DataFrame:
 
 
 def retriever_conditions(df: pd.DataFrame) -> list[str]:
-    return sorted(df.loc[df.kind != "anchor", "condition"].unique())
+    return sorted(df.loc[df.kind.isin(RETRIEVER_KINDS), "condition"].unique())
 
 
 def embedding_conditions(df: pd.DataFrame) -> list[str]:
@@ -186,6 +190,28 @@ def pairwise(df: pd.DataFrame, outcome: str = PRIMARY, sesoi: float = SESOI, n_p
     return out
 
 
+# --------------------------------------------------------------------------- sensitivity conditions
+
+def sensitivity(df: pd.DataFrame, metrics: tuple[str, ...] = ("hit@5", PRIMARY), n_boot: int = 2000,
+                seed: int = 0) -> pd.DataFrame:
+    """One line per sensitivity condition, next to the roster model it re-runs: the mean of each
+    metric under both, and the paired difference with its query-bootstrap 95% CI."""
+    rows = []
+    for base, spec in config.SENSITIVITY.items():
+        ws = [wide(df, m, [base, spec.key]) for m in metrics]
+        if any(w.shape[1] < 2 for w in ws):
+            continue
+        idx = complete(pd.concat(ws, axis=1)).index
+        B = boot_indices(len(idx), n_boot, seed)
+        row = {"condition": spec.key, "base": base, "n_queries": len(idx)}
+        for m, w in zip(metrics, ws):
+            x, x0 = w.loc[idx, spec.key].to_numpy(float), w.loc[idx, base].to_numpy(float)
+            d = x - x0
+            row |= {f"{m}_base": x0.mean(), m: x.mean(), f"{m}_diff": d.mean(), f"{m}_diff_ci95": ci(d[B].mean(axis=1))}
+        rows.append(row)
+    return pd.DataFrame(rows)
+
+
 # --------------------------------------------------------------------------- HF: predictive validity
 
 def _centered(X: np.ndarray, Y: np.ndarray):
@@ -288,7 +314,7 @@ def saturation(df: pd.DataFrame, outcome: str = PRIMARY, k: int = 5, sesoi: floa
                n_boot: int = 2000, seed: int = 0) -> pd.DataFrame:
     """Query-adjusted answer quality per rank of the first gold chunk (1..k, 'miss'), the isotonic
     curve, and a TOST of every level against rank 1 (evaluation-design.md §5.3)."""
-    t = df[df.kind != "anchor"].dropna(subset=[outcome]).copy()
+    t = df[df.kind.isin(RETRIEVER_KINDS)].dropna(subset=[outcome]).copy()
     t["level"] = t.first_gold_rank.where(t.first_gold_rank <= k).fillna(k + 1).astype(int)  # k+1 = miss
     grand = t[outcome].mean()
     t["y_adj"] = t[outcome] - t.groupby("query_id")[outcome].transform("mean") + grand
