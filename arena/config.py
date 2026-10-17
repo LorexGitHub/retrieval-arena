@@ -127,3 +127,10 @@ def dataset_dir(dataset: str) -> Path:
     d = DATA_DIR / dataset
     d.mkdir(parents=True, exist_ok=True)
     return d
+
+
+def labels_dir() -> Path:
+    """The label sample spans both datasets (spec amendments §3.2), so it lives beside them."""
+    d = DATA_DIR / "labels"
+    d.mkdir(parents=True, exist_ok=True)
+    return d

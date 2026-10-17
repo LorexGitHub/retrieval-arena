@@ -1,25 +1,39 @@
 """Stages `annotate` and `agreement`: blind manual labels for judge validation (spec §7).
 
-`annotate --make`  draws 30 development + 120 validation trials, stratified across conditions,
-                   in shuffled order, and writes annotation.csv WITHOUT condition or judge verdict.
-`annotate`         interactive labelling in the terminal (resumable), or fill the `human_correct`
-                   column of annotation.csv in Excel with 1 / 0.
-`agreement`        Cohen's kappa (validation set) with a query-bootstrap CI, percent agreement,
-                   confusion matrix, and the judge's test-retest rate if `retest` was run.
+`annotate --make`        draws the label sample of spec amendments §3.2 from the exploration queries of
+                         both datasets into data/v2/labels/annotation.csv; condition, generator and
+                         dataset go only into annotation_key.csv. Needs no verdict.
+`annotate --make-rater`  writes annotation_<NAME>.csv: the same items in an order of the rater's own (§3.3).
+`annotate`               interactive labelling in the terminal (resumable), or fill the `human_correct`
+                         column of a sheet in Excel with 1 / 0. Raters follow docs/labelling-rule.md.
+`make`                   the pilot's per-dataset sample of 30 dev + 120 val trials, the one `agreement`
+                         reads for now.
+`agreement`              Cohen's kappa (validation set) with a query-bootstrap CI, percent agreement,
+                         confusion matrix, and the judge's test-retest rate if `retest` was run.
 """
 from __future__ import annotations
 
 import random
+import re
+from collections import Counter
+from fractions import Fraction
+from pathlib import Path
 from typing import Any
 
 import numpy as np
 import pandas as pd
 
-from . import config
+from . import config, datasets
 from .datasets import Dataset
 from .io import Appender, read_jsonl, trial_key
 
 DEV_N, VAL_N = 30, 120
+PER_GENERATOR = {"repliqa": 35, "mirage": 15}  # label-sample trials per generator and dataset (§3.2)
+DEV_PER_GENERATOR = 10                         # of each generator's 50; the other 40 are val
+NO_CONTEXT_WEIGHT = 2                          # No-Context sets the floor of every headroom share
+SHEET = ["item", "set", "question", "reference", "answer", "human_correct"]
+KEY = ["item", "set", "dataset", "query_id", "condition", "generator"]
+RATER_NAME = re.compile(r"[A-Za-z0-9_-]+")
 
 
 def stratified_sample(trials: pd.DataFrame, n: int, seed: int, exclude: frozenset | set = frozenset()) -> pd.DataFrame:
@@ -72,8 +86,108 @@ def make(ds: Dataset, seed: int = config.ANNOTATION_SEED) -> str:
     return str(path)
 
 
-def interactive(ds: Dataset) -> None:
-    path = config.dataset_dir(ds.name) / "annotation.csv"
+def block_0() -> set[str]:
+    """The conditions of block 0: anchors, BM25 and the roster, without the sensitivity condition."""
+    return {*config.ANCHORS, config.BM25_KEY, *(s.key for s in config.ROSTER),
+            *(s.key for s in config.FALLBACKS.values())}
+
+
+def allocate(n: int, conditions: list[str], used: Counter, rng: random.Random) -> dict[str, int]:
+    """n trials over the conditions, No-Context weighted twice, by largest remainder. Ties go to the
+    conditions least used so far, so the whole sample stays as even as the counts allow."""
+    weights = {c: NO_CONTEXT_WEIGHT if c == "no_context" else 1 for c in conditions}
+    quota = {c: Fraction(n * w, sum(weights.values())) for c, w in weights.items()}
+    counts = {c: int(q) for c, q in quota.items()}
+    ties = sorted(conditions, key=lambda c: (counts[c] - quota[c], used[c], rng.random()))
+    for c in ties[:n - sum(counts.values())]:
+        counts[c] += 1
+    return counts
+
+
+def draw(pool: pd.DataFrame, seed: int) -> pd.DataFrame:
+    """The label sample of spec amendments §3.2 from a pool of trials (dataset, query_id, condition,
+    generator, ...): PER_GENERATOR trials per generator and dataset, spread over the conditions by
+    `allocate`, each query at most once while the pool allows, and DEV_PER_GENERATOR dev trials per
+    generator split at random within the dataset strata. Adds the column `set`."""
+    rng = random.Random(seed)
+    pool = pool.sort_values(["dataset", "generator", "condition", "query_id"])
+    used_conditions: Counter = Counter()
+    used_queries: set = set()
+    picked: list[dict] = []
+    for g in config.GENERATORS:
+        for name, n in PER_GENERATOR.items():
+            rows = pool[(pool.generator == g) & (pool.dataset == name)].to_dict("records")
+            if not rows:
+                raise ValueError(f"no exploration trials of {g} on {name}: generate them first")
+            rng.shuffle(rows)
+            n_dev = Fraction(DEV_PER_GENERATOR * n, sum(PER_GENERATOR.values()))
+            assert n_dev.denominator == 1, "the dev trials must split evenly over the datasets"
+            stratum: list[dict] = []
+            for c, k in allocate(n, sorted({r["condition"] for r in rows}), used_conditions, rng).items():
+                cell = sorted((r for r in rows if r["condition"] == c),
+                              key=lambda r: (name, r["query_id"]) in used_queries)  # stable: unused queries first
+                if len(cell) < k:
+                    raise ValueError(f"{name}: {g} has {len(cell)} trials of {c}, the sample needs {k}")
+                stratum += cell[:k]
+                used_queries |= {(name, r["query_id"]) for r in cell[:k]}
+                used_conditions[c] += k
+            dev = set(rng.sample(range(n), int(n_dev)))
+            picked += [{**r, "set": "dev" if i in dev else "val"} for i, r in enumerate(stratum)]
+    return pd.DataFrame(picked)
+
+
+def dev_first(sets: pd.Series, rng: random.Random) -> list[int]:
+    """Row positions in shuffled order, dev items first: raters calibrate on them (§3.3)."""
+    dev = [i for i, s in enumerate(sets) if s == "dev"]
+    val = [i for i, s in enumerate(sets) if s != "dev"]
+    rng.shuffle(dev)
+    rng.shuffle(val)
+    return dev + val
+
+
+def make_sample(seed: int = config.ANALYSIS_SEED) -> Path:
+    """Draws the §3.2 sample from the exploration generations of both datasets."""
+    d = config.labels_dir()
+    sheet_path, key_path = d / "annotation.csv", d / "annotation_key.csv"
+    for p in (sheet_path, key_path):
+        if p.exists():
+            raise FileExistsError(f"{p} exists; delete it deliberately to redraw the sample")
+    conditions, queries, pool = block_0(), {}, []
+    for name in PER_GENERATOR:
+        queries[name] = {q["qid"]: q for q in datasets.load(name, "exploration").queries}
+        gens = {trial_key(r): r for r in read_jsonl(config.dataset_dir(name) / "generations.jsonl")}  # later lines win
+        pool += [{"dataset": name, "query_id": qid, "condition": c, "generator": g, "answer": r["answer"]}
+                 for (qid, c, g), r in gens.items()
+                 if qid in queries[name] and c in conditions and g in config.GENERATORS]
+    sample = draw(pd.DataFrame(pool, columns=["dataset", "query_id", "condition", "generator", "answer"]), seed)
+    sample = sample.iloc[dev_first(sample.set, random.Random(seed))].reset_index(drop=True)
+    sample["item"] = range(1, len(sample) + 1)
+    q = [queries[name][qid] for name, qid in zip(sample.dataset, sample.query_id)]
+    sample["question"] = [x["query"] for x in q]
+    sample["reference"] = [" | ".join(x["answers"]) for x in q]
+    sample["human_correct"] = ""
+    sample[KEY].to_csv(key_path, index=False)  # no rater opens it
+    sample[SHEET].to_csv(sheet_path, index=False)
+    return sheet_path
+
+
+def make_rater(name: str, seed: int = config.ANALYSIS_SEED) -> Path:
+    """annotation_<name>.csv: the items of annotation.csv in an order of the rater's own (§3.3)."""
+    if not RATER_NAME.fullmatch(name) or name == "key":
+        raise ValueError(f"rater name {name!r}: use letters, digits, - and _, and not 'key'")
+    d = config.labels_dir()
+    path = d / f"annotation_{name}.csv"
+    if path.exists():
+        raise FileExistsError(f"{path} exists and may hold labels; delete it deliberately to redo it")
+    sheet = pd.read_csv(d / "annotation.csv")
+    sheet = sheet.iloc[dev_first(sheet.set, random.Random(f"{seed}:{name}"))]
+    sheet["human_correct"] = ""
+    sheet.to_csv(path, index=False)
+    return path
+
+
+def interactive(sheet: str = "annotation.csv") -> None:
+    path = config.labels_dir() / sheet
     sheet = pd.read_csv(path, dtype={"human_correct": "object"})
     todo = sheet[sheet.human_correct.isna() | (sheet.human_correct.astype(str).str.strip() == "")]
     print(f"{len(todo)} of {len(sheet)} items left. Answer 1 = correct, 0 = incorrect, s = skip, q = quit.\n")
