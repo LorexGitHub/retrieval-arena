@@ -15,7 +15,7 @@ import re
 
 from . import config, prompts
 from .datasets import Dataset
-from .io import Appender, read_jsonl, sha, trial_key, verdict_key
+from .io import Appender, generator_of, read_jsonl, sha, trial_key, verdict_key
 from .llm import LLM
 
 
@@ -77,7 +77,7 @@ def run(ds: Dataset, llm: LLM, secondary: bool = True, limit: int | None = None,
         for i, g in enumerate(todo):
             q = qmap[g["qid"]]
             r = judge_one(llm, q["query"], q["answers"], g["answer"])
-            w.write({"qid": g["qid"], "condition": g["condition"], "generator": trial_key(g)[2], **r,
+            w.write({"qid": g["qid"], "condition": g["condition"], "generator": generator_of(g), **r,
                      "prompt_hash": prompts.PROMPT_HASHES["judge"]})
             n += 1
             if (i + 1) % 50 == 0:
@@ -98,7 +98,7 @@ def run(ds: Dataset, llm: LLM, secondary: bool = True, limit: int | None = None,
             faithful = prompts.FAITHFUL_SCORE.get(str(v.get("faithful", "")).lower())
             relevant = v.get("relevant") if isinstance(v.get("relevant"), bool) else None
             ok = faithful is not None and relevant is not None
-            w.write({"qid": g["qid"], "condition": g["condition"], "generator": trial_key(g)[2],
+            w.write({"qid": g["qid"], "condition": g["condition"], "generator": generator_of(g),
                      "faithfulness": faithful,
                      "relevancy": None if relevant is None else int(relevant),
                      "status": "ok" if ok else "parse_error", "raw": res["text"][:300], "judge": llm.model,

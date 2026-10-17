@@ -59,10 +59,14 @@ def sha(text: str, n: int = 16) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()[:n]
 
 
+def generator_of(row: dict) -> str:
+    """A row without a generator predates spec amendments §0 and came from LEGACY_GENERATOR."""
+    return row.get("generator") or config.LEGACY_GENERATOR
+
+
 def trial_key(row: dict) -> tuple[str, str, str]:
-    """(qid, condition, generator) of a generation, similarity, secondary or verdict row (spec
-    amendments §0). A row without a generator predates the key and came from LEGACY_GENERATOR."""
-    return row["qid"], row["condition"], row.get("generator") or config.LEGACY_GENERATOR
+    """(qid, condition, generator) of a generation, similarity, secondary or verdict row (spec amendments §0)."""
+    return row["qid"], row["condition"], generator_of(row)
 
 
 def verdict_key(row: dict) -> tuple[str, str, str, str]:

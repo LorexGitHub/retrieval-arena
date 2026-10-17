@@ -13,7 +13,7 @@ import pandas as pd
 from . import config, metrics
 from .config import condition_kind
 from .datasets import Dataset
-from .io import Appender, read_jsonl, trial_key
+from .io import Appender, generator_of, read_jsonl, trial_key
 from .retrieve import load_runs
 
 
@@ -40,7 +40,7 @@ def run_similarity(ds: Dataset, encoder=None, log=print) -> int:
             batch = gens[s:s + 256]
             av = encoder([g["answer"] or " " for g in batch])
             for g, v in zip(batch, av):
-                w.write({"qid": g["qid"], "condition": g["condition"], "generator": trial_key(g)[2],
+                w.write({"qid": g["qid"], "condition": g["condition"], "generator": generator_of(g),
                          "semantic_similarity": float(np.max(ref_vecs[g["qid"]] @ v))})
     return len(gens)
 

@@ -168,8 +168,8 @@ def test_judge_validation_keeps_the_generators_apart(ds):
     assert annotate.agreement(ds, n_boot=20)["test_retest_identical"] == 1.0
 
 
-def test_an_annotation_key_without_a_generator_reads_as_qwen(ds):
-    """The pilot's key was drawn before spec amendments §0."""
+def test_an_annotation_key_and_retest_without_a_generator_read_as_qwen(ds):
+    """The pilot's key and retest were made before spec amendments §0."""
     generate.run(ds, FakeLLM(fake_generator, "qwen3.5:9b"), **QUIET)
     jud = FakeLLM(fake_judge, "judge-x")
     judge.run(ds, jud, secondary=False, **QUIET)
@@ -183,4 +183,7 @@ def test_an_annotation_key_without_a_generator_reads_as_qwen(ds):
     sheet.to_csv(path, index=False)
     assert annotate.agreement(ds, n_boot=20)["val"]["percent_agreement"] == 1.0
     assert annotate.retest(ds, jud) == len(key)
+    retest = d / "retest.jsonl"
+    write_jsonl(retest, [{k: v for k, v in r.items() if k != "generator"} for r in read_jsonl(retest)])
     assert annotate.agreement(ds, n_boot=20)["test_retest_identical"] == 1.0
+    assert annotate.retest(ds, jud) == 0
