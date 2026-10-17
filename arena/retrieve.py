@@ -20,7 +20,7 @@ import numpy as np
 from . import config
 from .config import EmbeddingSpec
 from .datasets import Dataset
-from .io import sha, write_jsonl
+from .io import read_jsonl, sha, write_jsonl
 
 
 class Encoder(Protocol):
@@ -113,9 +113,14 @@ def corpus_embeddings(encoder: Encoder, spec: EmbeddingSpec, ds: Dataset, log=pr
     return vecs, {**info, "cache": str(cache), "from_cache": False}
 
 
+def ranks_every_query(out: Path, ds: Dataset) -> bool:
+    """A run file is done only if it ranks the whole sample, which may have grown since (spec amendments §7.1)."""
+    return out.exists() and {r["qid"] for r in read_jsonl(out)} >= {q["qid"] for q in ds.queries}
+
+
 def run_embedding(ds: Dataset, spec: EmbeddingSpec, encoder: Encoder | None = None, log=print) -> Path:
     out = config.dataset_dir(ds.name) / "runs" / f"{spec.key}.jsonl"
-    if out.exists():
+    if ranks_every_query(out, ds):
         log(f"skip {spec.key} (done)")
         return out
     encoder = encoder or SentenceTransformerEncoder(spec)
@@ -137,7 +142,7 @@ def run_bm25(ds: Dataset, log=print) -> Path:
     import bm25s
     import Stemmer
     out = config.dataset_dir(ds.name) / "runs" / f"{config.BM25_KEY}.jsonl"
-    if out.exists():
+    if ranks_every_query(out, ds):
         log("skip bm25 (done)")
         return out
     p = config.BM25
@@ -167,7 +172,6 @@ def run_bm25(ds: Dataset, log=print) -> Path:
 
 def load_runs(dataset: str) -> dict[str, dict[str, dict]]:
     """{condition: {qid: {"ids", "scores"}}} for every finished retriever condition."""
-    from .io import read_jsonl
     runs_dir = config.dataset_dir(dataset) / "runs"
     out = {}
     for f in sorted(runs_dir.glob("*.jsonl")):

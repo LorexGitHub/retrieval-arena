@@ -4,6 +4,8 @@ Order of a full run (one dataset):
   check → corpus → retrieve → generate → judge → similarity → score
   → annotate --make → annotate → retest → agreement
 Every command resumes where it stopped. Run `smoke` first on a new machine.
+generate, judge and similarity take `--set exploration | confirmation` (spec amendments §7.1); retrieve
+and score always cover every query, and trials.parquet carries the `exploration` flag.
 """
 from __future__ import annotations
 
@@ -58,7 +60,7 @@ def cmd_check(a):
 def cmd_corpus(a):
     from . import datasets
     ds = datasets.load_hf(a.dataset)
-    info = datasets.save(ds, a.n_queries)
+    info = datasets.save(ds, datasets.first_sample(a.dataset))
     (config.dataset_dir(a.dataset) / "corpus_info.json").write_text(json.dumps(info, indent=1))
     log(json.dumps(info, indent=1))
 
@@ -90,19 +92,19 @@ def _llm(model):
 
 def cmd_generate(a):
     from . import datasets, generate
-    ds = datasets.load(a.dataset)
+    ds = datasets.load(a.dataset, a.query_set)
     generate.run(ds, _llm(config.GENERATOR_MODEL), a.conditions.split(",") if a.conditions else None, a.limit, log=log)
 
 
 def cmd_judge(a):
     from . import datasets, judge
-    ds = datasets.load(a.dataset)
+    ds = datasets.load(a.dataset, a.query_set)
     judge.run(ds, _llm(config.JUDGE_MODEL), secondary=not a.no_secondary, limit=a.limit, log=log)
 
 
 def cmd_similarity(a):
     from . import datasets, score
-    score.run_similarity(datasets.load(a.dataset), log=log)
+    score.run_similarity(datasets.load(a.dataset, a.query_set), log=log)
 
 
 def cmd_score(a):
@@ -152,12 +154,12 @@ def cmd_manifest(a):
 
 
 def cmd_smoke(a):
-    """End-to-end on 20 queries with two small embedding models, in data/v2-smoke."""
+    """End-to-end with two small embedding models, generating and judging 20 queries, in data/v2-smoke."""
     main_cache = config.CACHE_DIR  # share corpus vectors with the main run (same corpus hash)
     config.DATA_DIR = config.ROOT / "data" / "v2-smoke"
     config.CACHE_DIR = main_cache
-    a.n_queries, a.models, a.skip_bm25, a.bm25_only = 20, "minilm-l6,bge-small", False, False
-    a.conditions, a.limit, a.no_secondary, a.make = None, None, False, False
+    a.models, a.skip_bm25, a.bm25_only = "minilm-l6,bge-small", False, False
+    a.query_set, a.conditions, a.limit, a.no_secondary, a.make = None, None, 20, False, False
     steps = [("check", cmd_check), ("corpus", cmd_corpus), ("retrieve", cmd_retrieve), ("generate", cmd_generate),
              ("judge", cmd_judge), ("similarity", cmd_similarity), ("score", cmd_score)]
     for name, fn in steps:
@@ -183,20 +185,24 @@ def main(argv=None):
             s.add_argument("--dataset", required=name != "smoke", default="repliqa", choices=["repliqa", "mirage"])
         return s
 
+    def add_set(s):
+        s.add_argument("--set", dest="query_set", choices=["exploration", "confirmation"],
+                       help="only the exploration or only the confirmation queries (default: all)")
+        return s
+
     add("check", cmd_check, "verify packages and Ollama models")
-    s = add("corpus", cmd_corpus, "build corpus + query sample from Hugging Face")
-    s.add_argument("--n-queries", type=int, default=config.N_QUERIES)
+    add("corpus", cmd_corpus, "build corpus + query sample from Hugging Face")
     s = add("retrieve", cmd_retrieve, "BM25 + embedding-model rankings (embeds corpus once per model)")
     s.add_argument("--models", help="comma-separated roster keys (default: whole roster)")
     s.add_argument("--bm25-only", action="store_true")
     s.add_argument("--skip-bm25", action="store_true")
-    s = add("generate", cmd_generate, "generator answers for every trial")
+    s = add_set(add("generate", cmd_generate, "generator answers for every trial"))
     s.add_argument("--conditions")
-    s.add_argument("--limit", type=int, help="only the first N queries (pilot)")
-    s = add("judge", cmd_judge, "judge verdicts (+ secondary metrics on the subsample)")
+    s.add_argument("--limit", type=int, help="only the first N queries (smoke tests)")
+    s = add_set(add("judge", cmd_judge, "judge verdicts (+ secondary metrics on the subsample)"))
     s.add_argument("--no-secondary", action="store_true")
     s.add_argument("--limit", type=int)
-    add("similarity", cmd_similarity, "semantic similarity answer vs reference")
+    add_set(add("similarity", cmd_similarity, "semantic similarity answer vs reference"))
     add("score", cmd_score, "write trials.parquet + manifest.json")
     s = add("annotate", cmd_annotate, "judge-validation sample: --make, then label")
     s.add_argument("--make", action="store_true")

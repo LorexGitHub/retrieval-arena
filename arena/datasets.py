@@ -1,19 +1,24 @@
 """Stage `corpus`: build the corpus and the query sample for a dataset (spec §1).
 
 Writes  data/v2/<dataset>/corpus.jsonl   {"id", "text"}
-        data/v2/<dataset>/queries.jsonl  {"qid", "query", "answers", "gold", ...}
+        data/v2/<dataset>/queries.jsonl  {"qid", "query", "answers", "gold", "exploration", ...}
+
+The sample is the 700 queries of spec §1 (stored in first_sample/) plus 700 drawn on their own;
+the first 150 of the 700 by qid are the exploration set (spec amendments §7.1).
 """
 from __future__ import annotations
 
 import random
 import re
 from dataclasses import dataclass
+from pathlib import Path
 
 from . import config
 from .io import read_jsonl, sha, write_jsonl
 
 UNANSWERABLE = "The answer is not found in the document."
 UNANSWERABLE_PREFIX = "The document does not"  # e.g. "The document does not provide the specific name ..."
+FIRST_SAMPLE_DIR = Path(__file__).parent / "first_sample"
 
 
 @dataclass
@@ -115,22 +120,49 @@ def sample_queries(queries: list[dict], n: int, seed: int = config.SAMPLE_SEED) 
     return sorted(random.Random(seed).sample(ordered, n), key=lambda q: q["qid"])
 
 
-def save(ds: Dataset, n_queries: int = config.N_QUERIES) -> dict:
+def first_sample(name: str) -> list[str]:
+    """qids of the 700-query sample of spec §1, the trial run's sample."""
+    lines = (FIRST_SAMPLE_DIR / f"{name}.txt").read_text(encoding="utf-8").splitlines()
+    return [line for line in lines if line and not line.startswith("#")]
+
+
+def extend_sample(queries: list[dict], first: list[str], n: int = config.N_QUERIES,
+                  n_exploration: int = config.N_EXPLORATION, seed: int = config.SECOND_DRAW_SEED) -> list[dict]:
+    """The first sample, minus queries no longer answerable, plus a draw from the other queries up to n.
+    The first `n_exploration` of the first sample by qid get `exploration: true`; the draw never takes a
+    query that shares a document with them."""
+    by_qid = {q["qid"]: q for q in queries}
+    kept = sorted((by_qid[qid] for qid in first if qid in by_qid), key=lambda q: q["qid"])
+    taken = {q["qid"] for q in kept}
+    exploration = {q["qid"] for q in kept[:n_exploration]}
+    explored_docs = {q["document_id"] for q in kept[:n_exploration] if "document_id" in q}  # RepLiQA only
+    rest = [q for q in queries if q["qid"] not in taken and q.get("document_id") not in explored_docs]
+    sample = kept + sample_queries(rest, n - len(kept), seed)
+    return sorted(({**q, "exploration": q["qid"] in exploration} for q in sample), key=lambda q: q["qid"])
+
+
+def save(ds: Dataset, first: list[str], n: int = config.N_QUERIES) -> dict:
     d = config.dataset_dir(ds.name)
-    sample = sample_queries(ds.queries, n_queries)
+    sample = extend_sample(ds.queries, first, n)
     write_jsonl(d / "corpus.jsonl", ds.chunks)
     write_jsonl(d / "queries.jsonl", sample)
     n_gold = [len(q["gold"]) for q in sample]
+    answerable = {q["qid"] for q in ds.queries}
     info = {"dataset": ds.name, "chunks": len(ds.chunks), "answerable_queries": len(ds.queries),
-            "sampled_queries": len(sample), "mean_gold_per_query": round(sum(n_gold) / max(1, len(n_gold)), 3),
-            "corpus_hash": ds.corpus_hash()}
+            "sampled_queries": len(sample), "exploration_queries": sum(q["exploration"] for q in sample),
+            "first_sample_not_answerable": [qid for qid in first if qid not in answerable],
+            "mean_gold_per_query": round(sum(n_gold) / max(1, len(n_gold)), 3), "corpus_hash": ds.corpus_hash()}
     return info
 
 
-def load(name: str) -> Dataset:
+def load(name: str, query_set: str | None = None) -> Dataset:
+    """query_set "exploration" or "confirmation" keeps only that set (spec amendments §7.1); None keeps all."""
     d = config.dataset_dir(name)
     chunks = list(read_jsonl(d / "corpus.jsonl"))
     queries = list(read_jsonl(d / "queries.jsonl"))
     if not chunks or not queries:
         raise FileNotFoundError(f"run `python -m arena corpus --dataset {name}` first")
+    if query_set is not None:
+        flag = {"exploration": True, "confirmation": False}[query_set]
+        queries = [q for q in queries if q["exploration"] is flag]
     return Dataset(name, chunks, queries)
