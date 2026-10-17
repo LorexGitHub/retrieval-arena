@@ -19,7 +19,7 @@ def two_sets(tmp_data, monkeypatch):
     relabel.run("repliqa")
     retrieve.run_bm25(datasets.load("repliqa"), log=lambda *a: None)
     gen, jud = FakeLLM(fake_generator, "fake-gen"), FakeLLM(fake_judge, "fake-judge")
-    monkeypatch.setattr(cli, "_llm", lambda model: gen if model == config.GENERATOR_MODEL else jud)
+    monkeypatch.setattr(cli, "_llm", lambda model: gen if model in config.GENERATORS else jud)
     return gen, jud
 
 

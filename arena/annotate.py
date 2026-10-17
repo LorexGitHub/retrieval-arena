@@ -25,7 +25,7 @@ def stratified_sample(trials: pd.DataFrame, n: int, seed: int, exclude: frozense
     """Round-robin over conditions so every condition is (nearly) equally represented;
     at most one trial per query per set, to spread over queries."""
     rng = random.Random(seed)
-    pool = trials[~trials.apply(lambda r: (r.query_id, r.condition) in exclude, axis=1)]
+    pool = trials[~trials.apply(lambda r: (r.query_id, r.condition, r.generator) in exclude, axis=1)]
     by_cond = {c: g.sample(frac=1, random_state=rng.randrange(1 << 30)).to_dict("records")
                for c, g in pool.groupby("condition")}
     conds = sorted(by_cond)
@@ -53,14 +53,14 @@ def make(ds: Dataset, seed: int = config.ANNOTATION_SEED) -> str:
     trials = pd.read_parquet(d / "trials.parquet")
     trials = trials[trials.judge_status == "ok"]
     dev = stratified_sample(trials, DEV_N, seed)
-    val = stratified_sample(trials, VAL_N, seed + 1, exclude=set(zip(dev.query_id, dev.condition)))
+    val = stratified_sample(trials, VAL_N, seed + 1, exclude=set(zip(dev.query_id, dev.condition, dev.generator)))
     dev["set"], val["set"] = "dev", "val"
     both = pd.concat([dev, val]).sample(frac=1, random_state=seed).reset_index(drop=True)
     qmap = {q["qid"]: q for q in ds.queries}
     both["item"] = range(1, len(both) + 1)
     both["question"] = both.query_id.map(lambda q: qmap[q]["query"])
     both["reference"] = both.query_id.map(lambda q: " | ".join(qmap[q]["answers"]))
-    key = both[["item", "set", "query_id", "condition", "judge_correct"]]
+    key = both[["item", "set", "query_id", "condition", "generator", "judge_correct"]]
     key.to_csv(d / "annotation_key.csv", index=False)  # do not open while annotating
     sheet = both[["item", "set", "question", "reference", "answer"]].copy()
     sheet["human_correct"] = ""
@@ -98,15 +98,21 @@ def cohen_kappa(a: np.ndarray, b: np.ndarray) -> float:
     return float((po - pe) / (1 - pe)) if pe < 1 else float("nan")
 
 
+def _keys(key: pd.DataFrame) -> list[tuple[str, str, str]]:
+    """(qid, condition, generator) per item; a key drawn before spec amendments §0 has no generator."""
+    gens = key.generator if "generator" in key else [config.LEGACY_GENERATOR] * len(key)
+    return list(zip(key.query_id, key.condition, gens))
+
+
 def current_verdicts(ds: Dataset, key: pd.DataFrame) -> pd.DataFrame:
-    """The key with judge_correct taken from the current judgments.jsonl: after a judge-prompt
-    revision and re-judge (spec §7), agreement must use the revised verdicts, not the ones
-    frozen into the key when the sample was drawn."""
-    from .io import read_jsonl
-    latest = {(r["qid"], r["condition"]): r.get("correct")
-              for r in read_jsonl(config.dataset_dir(ds.name) / "judgments.jsonl")}  # later lines win
+    """The key with judge_correct taken from the tie-break judge's current judgments.jsonl: after a
+    judge-prompt revision and re-judge (spec §7), agreement must use the revised verdicts, not the
+    ones frozen into the key when the sample was drawn."""
+    from .io import read_jsonl, trial_key
+    latest = {trial_key(r): r.get("correct") for r in read_jsonl(config.dataset_dir(ds.name) / "judgments.jsonl")
+              if r["judge"] == config.JUDGES[0]}  # later lines win
     out = key.copy()
-    out["judge_correct"] = [latest.get((q, c)) for q, c in zip(key.query_id, key.condition)]
+    out["judge_correct"] = [latest.get(k) for k in _keys(key)]
     out["judge_correct"] = pd.to_numeric(out.judge_correct, errors="coerce")
     return out
 
@@ -137,10 +143,9 @@ def agreement(ds: Dataset, n_boot: int = 5000, seed: int = 0) -> dict:
         out[s]["by_condition_agreement"] = x.assign(agree=(h == j)).groupby("condition").agree.mean().round(2).to_dict()
     rt = d / "retest.jsonl"
     if rt.exists():
-        from .io import read_jsonl
-        re_v = {(r["qid"], r["condition"]): r["correct"] for r in read_jsonl(rt)}
-        pairs = [(r.set, re_v[(r.query_id, r.condition)] == r.judge_correct) for r in key.itertuples()
-                 if (r.query_id, r.condition) in re_v]
+        from .io import read_jsonl, trial_key
+        re_v = {trial_key(r): r["correct"] for r in read_jsonl(rt)}
+        pairs = [(s, re_v[k] == j) for s, k, j in zip(key.set, _keys(key), key.judge_correct) if k in re_v]
         same = [s for _, s in pairs]
         same_val = [s for st, s in pairs if st == "val"]
         out["test_retest_identical"] = round(float(np.mean(same)), 3) if same else None  # dev + val
@@ -151,20 +156,21 @@ def agreement(ds: Dataset, n_boot: int = 5000, seed: int = 0) -> dict:
 
 def retest(ds: Dataset, llm) -> int:
     """Judge re-scores the annotated items (test-retest, spec §7)."""
-    from .io import Appender, read_jsonl
+    from .io import Appender, read_jsonl, trial_key
     from .judge import judge_one
     d = config.dataset_dir(ds.name)
     key = pd.read_csv(d / "annotation_key.csv")
-    gens = {(g["qid"], g["condition"]): g for g in read_jsonl(d / "generations.jsonl")}
+    gens = {trial_key(g): g for g in read_jsonl(d / "generations.jsonl")}
     qmap = {q["qid"]: q for q in ds.queries}
-    done = {(r["qid"], r["condition"]) for r in read_jsonl(d / "retest.jsonl")}
+    done = {trial_key(r) for r in read_jsonl(d / "retest.jsonl")}
     n = 0
     with Appender(d / "retest.jsonl") as w:
-        for r in key.itertuples():
-            if (r.query_id, r.condition) in done:
+        for qid, cond, gen in _keys(key):
+            if (qid, cond, gen) in done:
                 continue
-            g, q = gens[(r.query_id, r.condition)], qmap[r.query_id]
+            g, q = gens[(qid, cond, gen)], qmap[qid]
             v = judge_one(llm, q["query"], q["answers"], g["answer"])
-            w.write({"qid": r.query_id, "condition": r.condition, "correct": v["correct"], "status": v["status"]})
+            w.write({"qid": qid, "condition": cond, "generator": gen, "judge": llm.model, "correct": v["correct"],
+                     "status": v["status"]})
             n += 1
     return n

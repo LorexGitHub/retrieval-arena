@@ -17,15 +17,15 @@ python -m pytest            # 51 tests, ~10 s, no downloads
 Ollama (already installed for the pilot): pull both models once.
 
 ```powershell
-ollama pull qwen3.5:9b      # generator
-ollama pull gemma4:12b      # judge
-python -m arena check       # all packages present, both models pulled
+ollama pull nemotron-3-nano:4b; ollama pull qwen3.5:9b; ollama pull granite4.1:30b   # generators
+ollama pull gemma4:12b; ollama pull llama3.3:70b; ollama pull mistral-small3.2:24b      # judges
+python -m arena check       # all packages present, every model pulled
 ```
 
-If a tag doesn't exist, use the one `ollama list` / ollama.com shows and set it for the session:
-`$env:ARENA_GENERATOR="qwen3.5:9b-q4_K_M"` (same for `ARENA_JUDGE`). The manifest records whatever ran.
-`check`, `generate` and `judge` refuse a judge from the generator's model family and a Llama-3.1-8B
-generator (spec §4).
+The generators and judges are `config.GENERATORS` and `config.JUDGES`; change them only by amending
+the spec. `generate --generator TAG` and `judge --judge TAG` run one of them; by default every one runs.
+`check`, `generate` and `judge` refuse a judge that shares a family with a generator or another judge,
+and a Llama-3.1-8B generator (spec §4, spec amendments §0).
 
 ## 1. Smoke test (≈ 30–40 min)
 

@@ -7,6 +7,8 @@ import json
 from pathlib import Path
 from typing import Iterable, Iterator
 
+from . import config
+
 
 def read_jsonl(path: Path) -> Iterator[dict]:
     if not path.exists():
@@ -55,3 +57,14 @@ class Appender:
 
 def sha(text: str, n: int = 16) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()[:n]
+
+
+def trial_key(row: dict) -> tuple[str, str, str]:
+    """(qid, condition, generator) of a generation, similarity or verdict row (spec amendments §0).
+    Rows written before the generator joined the key read as the generator that wrote them all."""
+    return row["qid"], row["condition"], row.get("generator") or config.LEGACY_GENERATOR
+
+
+def verdict_key(row: dict) -> tuple[str, str, str, str]:
+    """(qid, condition, generator, judge) of a verdict row."""
+    return (*trial_key(row), row["judge"])

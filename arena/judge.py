@@ -14,7 +14,7 @@ import re
 
 from . import config, prompts
 from .datasets import Dataset
-from .io import Appender, read_jsonl, sha
+from .io import Appender, read_jsonl, sha, trial_key, verdict_key
 from .llm import LLM
 
 
@@ -67,16 +67,17 @@ def run(ds: Dataset, llm: LLM, secondary: bool = True, limit: int | None = None,
     chunk_text = {c["id"]: c["text"] for c in ds.chunks}
 
     out = d / "judgments.jsonl"
-    latest = {(r["qid"], r["condition"]): r.get("status") for r in read_jsonl(out)}
+    latest = {verdict_key(r): r.get("status") for r in read_jsonl(out)}
     done = {k for k, status in latest.items() if status == "ok"}
-    todo = [g for g in gens if (g["qid"], g["condition"]) not in done]
-    log(f"judge {ds.name}: {len(todo)} verdicts to go ({len(done)} done)")
+    todo = [g for g in gens if (*trial_key(g), llm.model) not in done]
+    log(f"judge {ds.name} with {llm.model}: {len(todo)} verdicts to go")
     n = 0
     with Appender(out) as w:
         for i, g in enumerate(todo):
             q = qmap[g["qid"]]
             r = judge_one(llm, q["query"], q["answers"], g["answer"])
-            w.write({"qid": g["qid"], "condition": g["condition"], **r, "prompt_hash": prompts.PROMPT_HASHES["judge"]})
+            w.write({"qid": g["qid"], "condition": g["condition"], "generator": trial_key(g)[2], **r,
+                     "judge": llm.model, "prompt_hash": prompts.PROMPT_HASHES["judge"]})
             n += 1
             if (i + 1) % 50 == 0:
                 log(f"  {i + 1}/{len(todo)}")
@@ -84,9 +85,9 @@ def run(ds: Dataset, llm: LLM, secondary: bool = True, limit: int | None = None,
     if not secondary:
         return n
     out2 = d / "secondary.jsonl"
-    done2 = {(r["qid"], r["condition"]) for r in read_jsonl(out2)}
+    done2 = {verdict_key(r) for r in read_jsonl(out2)}
     todo2 = [g for g in gens if g["context_ids"] and in_secondary_sample(g["qid"])
-             and (g["qid"], g["condition"]) not in done2]
+             and (*trial_key(g), llm.model) not in done2]
     log(f"secondary {ds.name}: {len(todo2)} to go")
     with Appender(out2) as w:
         for g in todo2:
@@ -97,8 +98,9 @@ def run(ds: Dataset, llm: LLM, secondary: bool = True, limit: int | None = None,
             faithful = prompts.FAITHFUL_SCORE.get(str(v.get("faithful", "")).lower())
             relevant = v.get("relevant") if isinstance(v.get("relevant"), bool) else None
             ok = faithful is not None and relevant is not None
-            w.write({"qid": g["qid"], "condition": g["condition"], "faithfulness": faithful,
+            w.write({"qid": g["qid"], "condition": g["condition"], "generator": trial_key(g)[2],
+                     "faithfulness": faithful,
                      "relevancy": None if relevant is None else int(relevant),
-                     "status": "ok" if ok else "parse_error", "raw": res["text"][:300], "judge": res["model"],
+                     "status": "ok" if ok else "parse_error", "raw": res["text"][:300], "judge": llm.model,
                      "prompt_hash": prompts.PROMPT_HASHES["secondary"]})
     return n

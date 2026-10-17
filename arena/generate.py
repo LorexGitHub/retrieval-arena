@@ -1,4 +1,4 @@
-"""Stage `generate`: one answer per trial (query × condition), from the fixed generator (spec §4, §5).
+"""Stage `generate`: one answer per trial (query × condition × generator), spec §4, §5 and amendments §0.
 
 Writes data/v2/<dataset>/generations.jsonl, appended per trial, resumable.
 """
@@ -7,7 +7,7 @@ from __future__ import annotations
 from . import config, prompts
 from .config import condition_kind
 from .datasets import Dataset
-from .io import Appender, read_jsonl
+from .io import Appender, read_jsonl, trial_key
 from .llm import LLM
 from .retrieve import load_runs
 
@@ -40,13 +40,13 @@ def run(ds: Dataset, llm: LLM, conditions: list[str] | None = None, limit: int |
         raise RuntimeError(f"run `python -m arena relabel --dataset {ds.name}` before generating")
     d = config.dataset_dir(ds.name)
     out = d / "generations.jsonl"
-    done = {(r["qid"], r["condition"]) for r in read_jsonl(out)}
+    done = {trial_key(r) for r in read_jsonl(out)}
     runs = load_runs(ds.name)
     conds = conditions_for(ds.name, conditions)
     chunk_text = {c["id"]: c["text"] for c in ds.chunks}
     queries = ds.queries[:limit] if limit else ds.queries
-    todo = [(q, c) for c in conds for q in queries if (q["qid"], c) not in done]
-    log(f"generate {ds.name}: {len(todo)} trials to go ({len(done)} done), conditions {conds}")
+    todo = [(q, c) for c in conds for q in queries if (q["qid"], c, llm.model) not in done]
+    log(f"generate {ds.name} with {llm.model}: {len(todo)} trials to go, conditions {conds}")
     n = 0
     with Appender(out) as w:
         for i, (q, c) in enumerate(todo):
@@ -54,7 +54,7 @@ def run(ds: Dataset, llm: LLM, conditions: list[str] | None = None, limit: int |
             system, user = prompts.generator_prompt(q["query"], ctx)
             res = llm.chat(system, user, options=config.GEN_OPTIONS)
             w.write({"qid": q["qid"], "condition": c, "kind": condition_kind(c), "context_ids": ctx_ids,
-                     "answer": res["text"], "generator": res["model"], "prompt_hash": prompts.PROMPT_HASHES["generator"],
+                     "answer": res["text"], "generator": llm.model, "prompt_hash": prompts.PROMPT_HASHES["generator"],
                      "wall_s": res["wall_s"], "prompt_tokens": res["prompt_tokens"], "output_tokens": res["output_tokens"]})
             n += 1
             if (i + 1) % 50 == 0:

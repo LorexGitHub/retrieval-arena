@@ -5,7 +5,7 @@ Ground rules implemented here:
 - Oracle and No-Context enter only the headroom analysis; correlations use the 11 retriever
   conditions (embedding models + BM25);
 - a sensitivity condition (config.SENSITIVITY) enters no analysis but `sensitivity`;
-- every analysis runs per dataset and per outcome.
+- every analysis runs per dataset, per outcome and per generator (spec amendments §0).
 
 Intervals are bootstrap percentile intervals (the plan names BCa as standard with percentile as
 control; percentile is used throughout here for the clustered case).
@@ -29,8 +29,16 @@ logger = logging.getLogger(__name__)
 
 # --------------------------------------------------------------------------- helpers
 
+def one_generator(df: pd.DataFrame) -> pd.DataFrame:
+    """An analysis covers one generator: a (query, condition) pair occurs once."""
+    doubled = df.duplicated(["query_id", "condition"])
+    if doubled.any():
+        raise ValueError(f"{int(doubled.sum())} (query, condition) pairs occur twice; pass one generator's trials")
+    return df
+
+
 def wide(df: pd.DataFrame, col: str, conditions: list[str] | None = None) -> pd.DataFrame:
-    w = df.pivot_table(index="query_id", columns="condition", values=col, aggfunc="first")
+    w = one_generator(df).pivot_table(index="query_id", columns="condition", values=col, aggfunc="first")
     if conditions is not None:
         w = w[[c for c in conditions if c in w.columns]]
     return w
@@ -314,7 +322,7 @@ def saturation(df: pd.DataFrame, outcome: str = PRIMARY, k: int = 5, sesoi: floa
                n_boot: int = 2000, seed: int = 0) -> pd.DataFrame:
     """Query-adjusted answer quality per rank of the first gold chunk (1..k, 'miss'), the isotonic
     curve, and a TOST of every level against rank 1 (evaluation-design.md §5.3)."""
-    t = df[df.kind.isin(RETRIEVER_KINDS)].dropna(subset=[outcome]).copy()
+    t = one_generator(df)[df.kind.isin(RETRIEVER_KINDS)].dropna(subset=[outcome]).copy()
     t["level"] = t.first_gold_rank.where(t.first_gold_rank <= k).fillna(k + 1).astype(int)  # k+1 = miss
     grand = t[outcome].mean()
     t["y_adj"] = t[outcome] - t.groupby("query_id")[outcome].transform("mean") + grand

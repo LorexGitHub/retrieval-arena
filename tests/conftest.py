@@ -51,4 +51,6 @@ def make_dataset(n=40) -> Dataset:
 def tmp_data(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "DATA_DIR", tmp_path / "v2")
     monkeypatch.setattr(config, "CACHE_DIR", tmp_path / "v2" / "cache")
+    monkeypatch.setattr(config, "GENERATORS", ("fake-gen",))  # the names of the fakes in test_pipeline
+    monkeypatch.setattr(config, "JUDGES", ("fake-judge",))
     return tmp_path
