@@ -14,18 +14,18 @@ pip install -r requirements-v2.txt
 python -m pytest            # 51 tests, ~10 s, no downloads
 ```
 
-Ollama (already installed for the pilot): pull both models once.
+Ollama (already installed for the pilot): pull the generators and judges of `arena/config.py` once.
 
 ```powershell
-ollama pull qwen3.5:9b      # generator
-ollama pull gemma4:12b      # judge
-python -m arena check       # all packages present, both models pulled
+ollama pull nemotron-3-nano:4b; ollama pull qwen3.5:9b; ollama pull granite4.1:30b   # generators
+ollama pull gemma4:12b; ollama pull llama3.3:70b; ollama pull mistral-small3.2:24b   # judges
+python -m arena check       # all packages present, every model pulled
 ```
 
-If a tag doesn't exist, use the one `ollama list` / ollama.com shows and set it for the session:
-`$env:ARENA_GENERATOR="qwen3.5:9b-q4_K_M"` (same for `ARENA_JUDGE`). The manifest records whatever ran.
-`check`, `generate` and `judge` refuse a judge from the generator's model family and a Llama-3.1-8B
-generator (spec §4).
+`config.GENERATORS` and `config.JUDGES` change only by amending the spec. `generate --generator TAG`
+and `judge --judge TAG` run one of them; by default every one runs. `check`, `generate` and `judge`
+refuse a judge that shares a family with a generator or with another judge, and a Llama-3.1-8B
+generator (spec §4, spec amendments §0).
 
 ## 1. Smoke test (≈ 30–40 min)
 
@@ -35,8 +35,8 @@ python -m arena smoke
 
 20 RepLiQA queries, BM25 + MiniLM-L6 + bge-small, all 4+ conditions, through generation, judge
 and scoring, into `data/v2-smoke/`. The corpus vectors it computes are reused by the main run.
-At the end it prints Hit@5, judge correctness and token recall per condition: Oracle should be
-clearly above No-Context. If anything fails here, send me the output.
+At the end it prints Hit@5, judge correctness and token recall per generator and condition: Oracle
+should be clearly above No-Context. If anything fails here, send me the output.
 
 ## 2. Retrieval: RepLiQA (overnight, Ollama may be closed)
 
@@ -108,7 +108,7 @@ data/v2/<dataset>/
   corpus.jsonl, queries.jsonl, corpus_info.json
   runs/<condition>.jsonl (+ .meta.json)      top-100 ids and scores per query
   generations.jsonl, judgments.jsonl, secondary.jsonl, similarity.jsonl
-  trials.parquet / trials.csv                one row per trial: the analysis input
+  trials.parquet / trials.csv                one row per trial (query, condition, generator)
   manifest.json                              versions, model digests, prompts, seeds
   annotation.csv, annotation_key.csv, retest.jsonl, judge_validation.json
 data/v2/cache/<dataset>/*.npy                corpus vectors per embedding model

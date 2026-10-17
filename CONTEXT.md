@@ -33,7 +33,7 @@ The anchor condition that gives the generator no context at all; the lower bound
 ### Roles
 
 **Generator** (generierendes LLM):
-The single LLM that writes every answer, held constant across all conditions.
+One of three LLMs that write answers. Each generator answers every trial on its own; generators are never mixed within an analysis.
 _Avoid_: model, LLM
 
 **Judge** (Judge-LLM):
@@ -69,7 +69,7 @@ _Avoid_: test set, holdout
 ### Measurement
 
 **Trial**:
-One query run under one condition: the retrieved chunks, the generated answer, and every score attached to them; the unit of analysis. For an embedding model this is the exposé's "Anfrage-Modell-Paar".
+One query run under one condition by one generator: the retrieved chunks, the generated answer, and every score attached to them; the unit of analysis. For an embedding model this is the exposé's "Anfrage-Modell-Paar".
 _Avoid_: run, sample, query-model pair
 
 **Retrieval metric** (Retrieval-Metrik):

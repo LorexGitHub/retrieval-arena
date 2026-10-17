@@ -36,8 +36,9 @@ DATASETS = {
 BM25 = {"method": "lucene", "k1": 0.9, "b": 0.4, "stopwords": "en", "stemmer": "english"}
 
 OLLAMA_URL = os.getenv("OLLAMA_URL", "http://127.0.0.1:11434")
-GENERATOR_MODEL = os.getenv("ARENA_GENERATOR", "qwen3.5:9b")
-JUDGE_MODEL = os.getenv("ARENA_JUDGE", "gemma4:12b")
+GENERATORS = ("nemotron-3-nano:4b", "qwen3.5:9b", "granite4.1:30b")  # equal, by size (spec amendments §2)
+JUDGES = ("gemma4:12b", "llama3.3:70b", "mistral-small3.2:24b")  # first: the tie-break judge (§1.2)
+LEGACY_GENERATOR = "qwen3.5:9b"  # wrote every row that predates the generator in the record key (§0)
 GEN_OPTIONS = {"temperature": 0, "seed": 42, "num_ctx": 8192, "num_predict": 96}
 JUDGE_OPTIONS = {"temperature": 0, "seed": 42, "num_ctx": 8192, "num_predict": 64}
 SECONDARY_EVERY = 5      # faithfulness/relevancy on 1-in-5 trials with context (spec §6)

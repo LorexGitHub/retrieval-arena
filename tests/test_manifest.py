@@ -10,9 +10,9 @@ def test_manifest_records_everything_spec_10_asks_for(tmp_data):
     m = manifest.build("repliqa", digest=lambda model: f"sha256:{model}")
     assert m["packages"].keys() >= {"sentence-transformers", "bm25s", "torch", "transformers"}
     assert m["retrieval_runs"]["bge-small"]["hf_id"] == "BAAI/bge-small-en-v1.5"
-    assert m["generator"] == {"model": config.GENERATOR_MODEL, "digest": f"sha256:{config.GENERATOR_MODEL}",
-                              "options": config.GEN_OPTIONS}
-    assert m["judge"]["digest"] == f"sha256:{config.JUDGE_MODEL}"
+    assert m["generators"] == {"options": config.GEN_OPTIONS, "digests": {g: f"sha256:{g}" for g in config.GENERATORS}}
+    assert m["judges"] == {"options": config.JUDGE_OPTIONS, "tie_break": config.JUDGES[0],
+                           "digests": {j: f"sha256:{j}" for j in config.JUDGES}}
     assert m["prompts"]["hashes"] == prompts.PROMPT_HASHES
     assert m["seeds"] == {"query_sample": 0, "query_sample_second_draw": 1, "generator": 42, "judge": 42,
                           "annotation": config.ANNOTATION_SEED,

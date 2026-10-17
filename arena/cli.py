@@ -6,6 +6,8 @@ Order of a full run (one dataset):
 Every command resumes where it stopped. Run `smoke` first on a new machine.
 generate, judge and similarity take `--set exploration | confirmation` (spec amendments §7.1); retrieve
 and score always cover every query, and trials.parquet carries the `exploration` flag.
+generate runs every generator and judge every judge of config.py, or the one `--generator` /
+`--judge` names (spec amendments §0).
 """
 from __future__ import annotations
 
@@ -36,14 +38,14 @@ def cmd_check(a):
         except md.PackageNotFoundError:
             log(f"{pkg:22s} MISSING")
             ok = False
-    from .llm import LLMError, OllamaLLM, check_model_pair
+    from .llm import LLMError, OllamaLLM, check_families
     try:
-        check_model_pair(config.GENERATOR_MODEL, config.JUDGE_MODEL)
-        log(f"generator {config.GENERATOR_MODEL} / judge {config.JUDGE_MODEL}: different families")
+        check_families(config.GENERATORS, config.JUDGES)
+        log("families: every judge apart from every generator and every other judge")
     except LLMError as e:
         log(str(e))
         ok = False
-    for m in (config.GENERATOR_MODEL, config.JUDGE_MODEL):
+    for m in (*config.GENERATORS, *config.JUDGES):
         llm = OllamaLLM(m, log=log)
         try:
             llm.ping()
@@ -83,8 +85,8 @@ def cmd_retrieve(a):
 
 
 def _llm(model):
-    from .llm import OllamaLLM, check_model_pair
-    check_model_pair(config.GENERATOR_MODEL, config.JUDGE_MODEL)
+    from .llm import OllamaLLM, check_families
+    check_families(config.GENERATORS, config.JUDGES)
     llm = OllamaLLM(model, log=log)
     llm.ping()
     return llm
@@ -93,13 +95,16 @@ def _llm(model):
 def cmd_generate(a):
     from . import datasets, generate
     ds = datasets.load(a.dataset, a.query_set)
-    generate.run(ds, _llm(config.GENERATOR_MODEL), a.conditions.split(",") if a.conditions else None, a.limit, log=log)
+    conditions = a.conditions.split(",") if a.conditions else None
+    for g in [a.generator] if a.generator else config.GENERATORS:
+        generate.run(ds, _llm(g), conditions, a.limit, log=log)
 
 
 def cmd_judge(a):
     from . import datasets, judge
     ds = datasets.load(a.dataset, a.query_set)
-    judge.run(ds, _llm(config.JUDGE_MODEL), secondary=not a.no_secondary, limit=a.limit, log=log)
+    for j in [a.judge] if a.judge else config.JUDGES:
+        judge.run(ds, _llm(j), secondary=not a.no_secondary, limit=a.limit, log=log)
 
 
 def cmd_similarity(a):
@@ -125,7 +130,7 @@ def cmd_annotate(a):
 
 def cmd_retest(a):
     from . import annotate, datasets
-    log("re-judged", annotate.retest(datasets.load(a.dataset), _llm(config.JUDGE_MODEL)))
+    log("re-judged", annotate.retest(datasets.load(a.dataset), _llm(config.JUDGES[0])))
 
 
 def cmd_agreement(a):
@@ -144,7 +149,7 @@ def cmd_status(a):
     gens = sum(1 for _ in read_jsonl(d / "generations.jsonl"))
     jud = sum(1 for _ in read_jsonl(d / "judgments.jsonl"))
     print(f"dataset {a.dataset}: {q} queries\nretrieval runs ({len(runs)}): {', '.join(runs)}\n"
-          f"generations {gens}/{q * conds}\njudgments {jud}/{gens}\n"
+          f"generations {gens}/{q * conds * len(config.GENERATORS)}\njudgments {jud}/{gens * len(config.JUDGES)}\n"
           f"trials.parquet: {'yes' if (d / 'trials.parquet').exists() else 'no'}")
 
 
@@ -160,6 +165,7 @@ def cmd_smoke(a):
     config.CACHE_DIR = main_cache
     a.models, a.skip_bm25, a.bm25_only = "minilm-l6,bge-small", False, False
     a.query_set, a.conditions, a.limit, a.no_secondary, a.make = None, None, 20, False, False
+    a.generator, a.judge = None, None
     steps = [("check", cmd_check), ("corpus", cmd_corpus), ("retrieve", cmd_retrieve), ("generate", cmd_generate),
              ("judge", cmd_judge), ("similarity", cmd_similarity), ("score", cmd_score)]
     for name, fn in steps:
@@ -169,7 +175,8 @@ def cmd_smoke(a):
             return 1
     import pandas as pd
     df = pd.read_parquet(config.dataset_dir(a.dataset) / "trials.parquet")
-    log("\n" + df.groupby("condition")[["hit@5", "judge_correct", "token_recall"]].mean().round(3).to_string())
+    means = df.groupby(["generator", "condition"])[["hit@5", "judge_correct", "token_recall"]].mean()
+    log("\n" + means.round(3).to_string())
     log(f"smoke OK: {len(df)} trials in {config.dataset_dir(a.dataset)}")
 
 
@@ -197,9 +204,11 @@ def main(argv=None):
     s.add_argument("--bm25-only", action="store_true")
     s.add_argument("--skip-bm25", action="store_true")
     s = add_set(add("generate", cmd_generate, "generator answers for every trial"))
+    s.add_argument("--generator", choices=config.GENERATORS, help="one generator (default: every one)")
     s.add_argument("--conditions")
     s.add_argument("--limit", type=int, help="only the first N queries (smoke tests)")
     s = add_set(add("judge", cmd_judge, "judge verdicts (+ secondary metrics on the subsample)"))
+    s.add_argument("--judge", choices=config.JUDGES, help="one judge (default: every one)")
     s.add_argument("--no-secondary", action="store_true")
     s.add_argument("--limit", type=int)
     add_set(add("similarity", cmd_similarity, "semantic similarity answer vs reference"))

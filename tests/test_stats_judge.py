@@ -124,7 +124,8 @@ def test_compare_metrics_runs():
 
 def test_annotation_sample_is_stratified_and_spread():
     from arena.annotate import stratified_sample
-    df = pd.DataFrame([{"query_id": f"q{q}", "condition": c} for q in range(150) for c in "abcdefghijklm"])
+    df = pd.DataFrame([{"query_id": f"q{q}", "condition": c, "generator": "g"}
+                       for q in range(150) for c in "abcdefghijklm"])
     s = stratified_sample(df, 120, 1)
     assert len(s) == 120 and s.query_id.is_unique
     assert s.condition.value_counts().max() - s.condition.value_counts().min() <= 1

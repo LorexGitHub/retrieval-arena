@@ -2,7 +2,7 @@ import urllib.error
 
 import pytest
 
-from arena import llm
+from arena import config, llm
 
 
 @pytest.mark.parametrize("name,family", [
@@ -12,20 +12,24 @@ def test_model_family(name, family):
     assert llm.model_family(name) == family
 
 
-def test_spec_model_pair_passes():
-    llm.check_model_pair("qwen3.5:9b", "gemma4:12b")
+def test_the_spec_generators_and_judges_pass():
+    llm.check_families(config.GENERATORS, config.JUDGES)
 
 
-def test_judge_from_generator_family_is_refused():
-    """Spec §4: the judge comes from a different family than the generator (self-preference)."""
+@pytest.mark.parametrize("generators,judges", [
+    (("nemotron-3-nano:4b", "qwen3.5:9b"), ("gemma4:12b", "qwen3:14b")),  # a judge from the second generator's family
+    (("qwen3.5:9b",), ("gemma4:12b", "llama3.3:70b", "gemma3:27b")),  # two judges from one family
+])
+def test_a_judge_must_not_share_a_family_with_any_generator_or_other_judge(generators, judges):
+    """Spec §4 and spec amendments §0: against self-preference and against one family voting twice."""
     with pytest.raises(llm.LLMError, match="same family"):
-        llm.check_model_pair("qwen3.5:9b", "qwen3:14b")
+        llm.check_families(generators, judges)
 
 
 def test_llama31_8b_generator_is_refused():
-    """Spec §4: MIRAGE filtered its queries with Llama-3.1-8B, so it cannot be the generator."""
+    """Spec §4: MIRAGE filtered its queries with Llama-3.1-8B, so it cannot be a generator."""
     with pytest.raises(llm.LLMError, match="Llama-3.1-8B"):
-        llm.check_model_pair("llama3.1:8b", "gemma4:12b")
+        llm.check_families(("qwen3.5:9b", "llama3.1:8b"), ("gemma4:12b",))
 
 
 def test_retries_back_off_exponentially(monkeypatch):
