@@ -37,7 +37,7 @@ The single LLM that writes every answer, held constant across all conditions.
 _Avoid_: model, LLM
 
 **Judge** (Judge-LLM):
-The LLM that scores generated answers, validated against manual annotations.
+The LLM that gives a verdict on every generated answer; trusted through judge validation.
 _Avoid_: model, grader, evaluator
 
 ### Data
@@ -78,3 +78,17 @@ Oracle answer quality minus No-Context answer quality over a set of queries: the
 
 **Headroom share**:
 The fraction of the headroom a condition closes, measured from No-Context towards Oracle.
+
+### Judge validation
+
+**Verdict**:
+The judge's correct-or-incorrect call on one trial's generated answer, against the reference answer.
+_Avoid_: judge answer, judge score, grade
+
+**Human label**:
+A human annotator's correct-or-incorrect call on one trial's generated answer, made blind to the condition and the verdict.
+_Avoid_: ground truth, gold label, annotation
+
+**Judge validation**:
+Comparing verdicts with human labels on a stratified sample of trials. If agreement clears a threshold fixed in advance, the verdicts stand in for human labels on every trial, and the measured disagreement is the error margin.
+_Avoid_: judge agreement, judge evaluation

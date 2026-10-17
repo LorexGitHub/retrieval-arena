@@ -1,0 +1,493 @@
+# Amendments to the specification, October 2026
+
+Status: **draft 2026-10-16**, for review. Amends [spec-v2.md](spec-v2.md). Terms follow
+[CONTEXT.md](../CONTEXT.md). The reasons behind each amendment are in
+[research/professor-feedback.md](research/professor-feedback.md), one section per suggestion of
+the professor, numbered as here. "Board step N" means a row of the pre-run checklist in
+`review-2026-10-11/r4/experiment-auditor.md`.
+
+Revised 2026-10-16 after a review of this draft: three generators instead of one extra (§2), one
+sample of 150 labelled trials instead of five extra label sets (§3.2), a fixed panel of three
+judges (§1.2), and 1,400 queries per dataset (§7.1).
+
+| § | amendment | professor's suggestion |
+|---|---|---|
+| 0 | generator and judge become part of the record keys | needed by §1 and §2 |
+| 1 | a fixed panel of three judges decides each verdict | several judges, majority vote |
+| 2 | three generators from three families, each running the whole experiment | other generators |
+| 3 | human labels stay binary; 150 labelled trials, up to five raters | a 0–10 human scale |
+| 4 | one pre-registered block of further embedding models | add 10 at a time until scores stop changing |
+| 5 | size compared inside model families | size against performance |
+| 6 | CKA between embedding spaces, UMAP only as an illustration | visualise the embeddings |
+| 7 | 1,400 queries per dataset; queries 1–150 stay the exploration set | none (power for SESOI 0.05) |
+
+## 0. Which records change shape?
+
+Today one generator and one judge are fixed, so a trial is keyed by query and condition. §1 adds
+judges and §2 adds generators. Both become part of the key, as if they had been factors from the
+start.
+
+| record | file | key today | key after |
+|---|---|---|---|
+| generation | `generations.jsonl` | qid, condition | qid, condition, generator |
+| verdict | `judgments.jsonl` | qid, condition | qid, condition, generator, judge |
+| trial | `trials.parquet` | query_id, condition | query_id, condition, generator |
+
+- Generation rows already store `generator` and verdict rows already store `judge` (the Ollama
+  tag returned by the call). Verdict rows gain `generator`. Rows written before this change have
+  no `generator`. The readers fill in qwen3.5:9b, which wrote every one of them.
+- `config.py` holds both lists. The generators are equal, ordered by size. The first judge has a
+  role.
+
+  ```python
+  GENERATORS = ("nemotron-3-nano:4b", "qwen3.5:9b", "granite4.1:30b")  # equal; §2
+  JUDGES = ("gemma4:12b", "llama3.3:70b", "mistral-small3.2:24b")  # first: tie-break judge; §1.2
+  ```
+
+  The environment variables `ARENA_GENERATOR` and `ARENA_JUDGE` are removed.
+- `generate --generator TAG` and `judge --judge TAG` (default for both: every entry of the list).
+  The resume sets use the new keys.
+- `llm.check_model_pair` becomes `check_families(GENERATORS, JUDGES)`. Every judge family must
+  differ from every generator family and from the other judges. No generator is Llama-3.1-8B.
+- Every function in `arena/stats.py` analyses one generator, and the notebook runs each analysis
+  once per generator. `stats.wide` raises if a (query_id, condition) pair occurs twice. Today
+  `aggfunc="first"` would silently keep one of them.
+- `CONTEXT.md`: **Generator** becomes "one of three LLMs that write answers. Each generator answers
+  every trial on its own; generators are never mixed within an analysis." **Trial** becomes "one
+  query run under one condition by one generator". **Verdict** becomes "the panel's
+  correct-or-incorrect call …" and gains **Panel**.
+
+## 1. How do three judges decide a verdict?
+
+### 1.1 The panel rule
+
+Three judges from three families, none from a generator family (§2), use the same prompt, schema and options
+(`JUDGE_SYSTEM`, temperature 0). With binary verdicts, three valid verdicts always have a
+majority.
+
+| valid verdicts | panel verdict |
+|---|---|
+| 3 | the majority |
+| 2 that agree | their verdict |
+| 2 that disagree | the tie-break judge's verdict if it is one of the two, otherwise none |
+| 0 or 1 | none |
+
+A verdict is invalid only after the retry of board step 5. A trial without a panel verdict gets
+`judge_status = "no_panel_verdict"` and drops out of the analysis, as a parse error does today.
+The rule is one pure function in `arena/judge.py`:
+`panel_verdict(votes: dict[str, int | None]) -> int | None`.
+
+### 1.2 Which judges?
+
+The panel is fixed (decided 2026-10-16). Every judge grades every trial. There is no entry test
+per judge and no backup judge; only the panel as a whole must pass validation (§1.3).
+
+| slot | judge | family |
+|---|---|---|
+| 1 | gemma4:12b, tie-break (pilot: κ = 0.873 on val) | Gemma (Google) |
+| 2 | llama3.3:70b | Llama (Meta) |
+| 3 | mistral-small3.2:24b | Mistral |
+
+gpt-oss is not used as a judge. The Nemotron 3 Nano report describes post-training data written by
+GPT-OSS-120B ([arXiv 2512.20848](https://arxiv.org/abs/2512.20848)), so a gpt-oss judge could
+favour Nemotron's answers.
+
+### 1.3 Validation
+
+- On the 120 val items of the label sample (§3.2): κ of each judge and of the panel against the
+  human majority (§3.3). The panel must reach κ ≥ 0.667. κ against the author's labels alone is
+  reported next to it.
+- **If the panel fails,** two steps, fixed now:
+  1. gemma4:12b alone becomes the outcome if it reaches κ ≥ 0.667 on the same items. It is named
+     in advance, not picked as the judge that scores best on val.
+  2. If gemma4:12b fails too, the judge prompt is revised once on the 30 dev items and the panel
+     is validated once more on the 120 val items. The thesis reports both rounds. If that fails
+     as well, the rest of the run waits for a new decision.
+- **Per generator,** κ of the panel on that generator's 40 val items is reported. Only if the whole
+  95% CI lies below 0.667 does every conclusion that includes that generator carry a caveat: the
+  judges are not shown to grade its answers reliably (decided 2026-10-16). A point estimate below
+  0.667 alone triggers nothing, since 40 items leave about ±0.2.
+- Fleiss' κ among the three judges over every trial of the main run. It needs no human labels.
+- gemma4:12b alone is a sensitivity outcome. The pilot κ = 0.873 stays in the thesis as the pilot
+  result, not as validation of this run.
+
+### 1.4 Code
+
+| file | change |
+|---|---|
+| `arena/judge.py` | keys per §0; `panel_verdict` |
+| `arena/score.py` | `judge_correct` = panel verdict; one column `verdict_<judge>` per judge (`gemma4:12b` → `verdict_gemma4_12b`); `judge_status` |
+| `arena/annotate.py` | `current_verdicts` returns each judge and the panel; `agreement` reports κ per judge, panel κ and Fleiss' κ; `retest` uses the tie-break judge |
+| `arena/llm.py`, `arena/config.py`, `arena/cli.py` | `check_families`, `JUDGES`, `--judge` |
+
+This replaces board step 13 (one second-family judge on 210 items).
+
+**Checks.**
+- A table test of `panel_verdict` over every combination of 0, 1 and invalid for three judges.
+- A pipeline test with three fake judges, one of which returns text that cannot be parsed.
+- With `JUDGES = ("gemma4:12b",)`, `agreement` on `data/v2-trial` still reports val κ 0.873
+  [0.772, 0.949].
+
+## 2. How do the three generators run?
+
+A finding seen with one generator may belong to that model. Three generators from three families
+and sizes test whether it belongs to retrieval instead. This goes beyond professor-feedback.md §2,
+which recommended one extra generator.
+
+### 2.1 Which generators?
+
+| generator | family | parameters | note |
+|---|---|---|---|
+| `nemotron-3-nano:4b` | NVIDIA Nemotron | 4B | Hybrid Mamba-2 model trained from scratch by NVIDIA, compressed from Nemotron-Nano-9B-v2. Reasoning is switched off ([model card](https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16)). |
+| `qwen3.5:9b` | Qwen | 9B | Thinking is switched off (spec §4). |
+| `granite4.1:30b` | IBM Granite | 30B | Dense, trained for RAG, Apache 2.0, released April 2026 ([model card](https://huggingface.co/ibm-granite/granite-4.1-30b)). Has no reasoning mode. |
+
+- No generator shares a family with a judge (§1.2).
+- `nemotron-3-nano:30b` is not used. It is a mixture of experts with 3.5B active parameters, so
+  its size would not compare with the dense models.
+- **A limitation the thesis names.** The Nemotron 3 Nano report (for the 30B model) describes
+  post-training data written by Qwen3 and GPT-OSS-120B
+  ([arXiv 2512.20848](https://arxiv.org/abs/2512.20848)). The 4B card names no teachers. Nemotron
+  may therefore share some behaviour with the Qwen generator.
+- **Leakage.** All three were released after `repliqa_4` (2025-06-09). The No-Context check of
+  spec §4 runs per generator: the No-Context correct share, and a reading of the No-Context
+  answers that state a specific fact of the reference (decided 2026-10-16).
+
+### 2.2 How they run
+
+- **Each generator runs the whole experiment on its own:** both datasets, every condition, every
+  query. Everything is identical (decided 2026-10-16): the same top 5 chunks, the same prompt and
+  the same options as spec §4 and §5, namely temperature 0, seed 42, `num_ctx 8192`,
+  `num_predict 96`, and thinking off in the same request field.
+- **Retrieval runs once.** Every generator reads the same retrieval rows.
+- **No rotation.** Giving each trial to one generator in turn was considered and declined. Two
+  conditions of one query would then differ in generator as well as in retriever, which breaks the
+  within-query comparison, and no generator would answer every query.
+
+### 2.3 What they report
+
+All decided 2026-10-16.
+
+- **Per generator:** every analysis of spec §9, including the main question, the headroom shares
+  and the paired tests. Holm stays within each generator's test families.
+- **Every claim must hold for each generator separately.** Requiring all three to pass is stricter
+  than any single test, so no correction across generators is added (an intersection–union test;
+  Berger, Technometrics 1982). Where a claim fails for a generator, the thesis names it.
+- **Headroom first.** If a generator's headroom (Oracle − No-Context) has a 95% CI lower bound
+  below 0.20, its headroom shares and their spread are not reported as results. Its sub-question is
+  answered in correctness points instead: best minus worst embedding model, against SESOI 0.05.
+  The 0.20 is a judgement fixed now. evaluation-design.md §5.2 asks for the headroom CI first,
+  because the ratio is unstable near 0 (Fieller 1954).
+- **Across generators, one check:** Kendall's τ between each pair of generators' rankings of the
+  10 block-0 embedding models by judge-correct share, with a query-bootstrap CI. New function:
+  `stats.ranking_agreement`. The generators rank the models alike if the lower CI bound of every
+  pairwise τ is above 0. The τ values are reported. The hit/miss gap is part of each generator's
+  main question and is shown side by side, not tested again.
+- **No third research question.** How much the generator itself moves correctness is not
+  estimated; the three generators are a robustness check of the two questions.
+
+**Labels.** 50 of the 150 labelled trials come from each generator (§3.2).
+
+**Check.** `generate --generator granite4.1:30b --limit 5` writes rows tagged with that generator.
+`trials.parquet` then holds three rows per (query, condition). Each generator's statistics use
+only its own rows.
+
+## 3. How are human labels made?
+
+Human labels stay binary: correct or incorrect (decided 2026-10-16). The judge stays binary too.
+The professor's 0–10 scale and a three-level scale were both considered and declined
+([research/professor-feedback.md](research/professor-feedback.md) §3).
+
+### 3.1 The labelling rule
+
+The human rule must be the judge's rule. `JUDGE_SYSTEM` calls an answer correct if it "states the
+essential information of the reference answer … even if it is worded differently, shorter, or
+longer". On extra details the pilot labels departed from that rule (items 8, 13, 60 and 98 in
+`judge-validation.md`), so the rule now says it explicitly.
+
+| label | the answer … | pilot items as examples |
+|---|---|---|
+| correct (1) | states the essential information of the reference answer, or of any one reference answer. Other wording, a shorter answer and extra details are allowed. A detail more exact than the reference counts as extra, unless it contradicts the reference. | 8 (extra details), 98 ("30%" for "30% decrease"), 80 ("October 1, 2024" for "an October morning in 2024") |
+| incorrect (0) | leaves out or gets wrong part of the essential information, contradicts the reference, gives a different fact, is too vague to check, or does not answer. | 42 (figurine right, wyvern missing), 9 (hardware right, capex-to-opex wrong), 93 (different app features), 2 ("45%" for "40%"), 3 (says the text does not mention it) |
+
+An abstention is incorrect, as in spec §6. The item numbers are for this spec and the thesis.
+Raters see invented examples instead (§3.3).
+
+The 150 pilot labels are not relabelled. They cover qwen3.5:9b only and stay the pilot.
+`judge-validation.md` lists the disagreements with their verdicts. κ = 0.873 stays as reported,
+measured under the earlier wording of the rule.
+
+### 3.2 Which trials get labels?
+
+One sample of **150 trials** in total (decided 2026-10-16). It replaces the five extra sets of the
+earlier draft, which came to 320 labels.
+
+- **When.** The sample is drawn from the 150 exploration queries (§7.1) once all three generators
+  have answered them, before any judge runs. The draw needs no verdict. The confirmation set of the
+  main question is the other 1,250 queries (§7.1), so labelling costs it nothing.
+- **Strata.** 50 trials per generator. Within a generator, 35 RepLiQA and 15 MIRAGE trials, spread
+  over the 13 block-0 conditions as evenly as the counts allow. No-Context gets about twice the
+  share of any other condition, because it sets the floor of every headroom share.
+- **Dev and val.** 10 dev and 40 val trials per generator: 30 dev and 120 val in total, split at
+  random within the strata (seed `config.ANALYSIS_SEED`).
+- **Precision.** The panel's κ over the 120 val trials is the pre-registered check, as precise as
+  in the pilot. Per generator, κ rests on 40 val trials, about ±0.2 (evaluation-design.md §3.2
+  gives ±0.20 at 50 trials), and is reported as descriptive.
+- **Dropped with the extra sets:** the verdict-stratified floor check (`nc_pos`, `nc_neg`) and the
+  false-accept check on retriever trials (`retr_pos`). Oversampling No-Context inside the 150 is
+  the remaining floor check.
+- The label sheet shows no condition, generator or verdict.
+
+### 3.3 Several raters on the label sample
+
+Up to five people can label (confirmed 2026-10-16). Every rater labels the same 150 trials of
+§3.2, the sample the judges are validated on.
+
+- **Raters.** Five in total if five are free, otherwise three. The author counts as one. An odd
+  number gives every item a human majority.
+- **Instruction sheet.** `docs/labelling-rule.md`, one page: the §3.1 rule with invented examples
+  of each case. It quotes no labelled trial, so all 150 stay blind for every rater.
+- **Calibration.** Each new rater first labels the 30 dev items, then compares them with the
+  author's labels and rereads the rule where they differ. Then they label the 120 val items
+  blind. Nobody discusses a val item before every rater is done.
+- **Sheets.** `annotate --make-rater NAME` writes `annotation_<NAME>.csv`: the items and item
+  numbers of `annotation.csv` in an order shuffled per rater, with an empty `human_correct`.
+  Raters fill it in Excel or with `annotate --sheet`. They never get `annotation_key.csv`.
+- **Human majority.** For each item, the label most raters gave. It is the reference for judge
+  validation (§1.3).
+
+A rater needs about 3 hours for 150 items (the board's estimate of about 1 minute per label).
+
+### 3.4 What the labels report
+
+1. **Human agreement on the 120 val items.** Fleiss' κ among all raters, and the mean Cohen's κ
+   over every pair of raters.
+2. **Judge against humans on the 120 val items.** κ of the panel and of each judge against the
+   human majority. Next to it, the mean κ of the panel with each single rater, which compares
+   directly with the mean κ between two raters. A panel inside the human range agrees with people
+   about as well as they agree with each other.
+3. **Per generator and per dataset,** the panel's κ on that part of the val trials, with the caveat
+   rule of §1.3.
+4. **One 2 × 2 table per generator**, human label against panel verdict. The thesis reads the
+   false accepts by hand and sorts them by kind, as `judge-validation.md` did for the pilot labels.
+
+Every CI is a query bootstrap, as in `agreement` today.
+
+### 3.5 Code
+
+| file | change |
+|---|---|
+| `arena/annotate.py` | `make_sample` draws the §3.2 sample into `annotation.csv`; generator, dataset and condition go only into `annotation_key.csv`. `make_rater` writes a rater sheet (§3.3). `interactive` takes a sheet name. `agreement` reads every rater sheet into one long table (item, rater, human_correct) and reports §3.4. New pure functions: `human_majority`, `fleiss_kappa`, `pairwise_kappa`. |
+| `arena/cli.py` | `annotate --sheet NAME` (default `annotation.csv`), `annotate --make-rater NAME` |
+| `docs/labelling-rule.md` | new: the one-page sheet for raters (§3.3) |
+| `docs/RUNNING-v2.md` | the labelling line points to `labelling-rule.md` |
+| `CONTEXT.md` | new term **Human majority**: the label most human raters gave on a trial; the reference for judge validation |
+
+**Checks.**
+- With only `annotation.csv` present, `agreement` still reports val κ 0.873 [0.772, 0.949].
+- `fleiss_kappa` matches a value worked out by hand on a small fixture. `human_majority` of
+  three raters returns the majority on every combination.
+- A rater sheet has the same item numbers as `annotation.csv`, another row order, and no column
+  that names a condition, generator or verdict.
+- `make_sample` on a fixture with three generators returns 50 trials per generator, 35/15 by
+  dataset, and the 10/40 dev/val split per generator.
+
+## 4. Which further embedding models run?
+
+### 4.1 The draw
+
+A script, `docs/research/roster-block/select.py`, draws the block from MTEB tag `2.24.14` and the
+results repository at commit `4961acc`. It writes `roster-block.tsv` with key, Hugging Face id,
+`n_parameters`, mean nDCG@10, cell, `adapted_from` and the reason for each choice or skip.
+
+1. **Pool.** Open-weight, text-only embedding models with results on all 10 MTEB(eng, v2)
+   retrieval tasks and a known `n_parameters`.
+2. **Deduplicate.** At most one model per `adapted_from` base. No model adapted from a roster
+   model, and no other size of a roster model's series, such as `intfloat/e5-base-v2`. The script
+   lists the excluded series.
+3. **Cells.** Terciles of mean retrieval nDCG@10 × three size bands (< 100M, 100M–1B, > 1B
+   parameters) give 9 cells.
+4. **Draw.** One model per cell, seed `config.ANALYSIS_SEED`. If a model does not load in
+   sentence-transformers or does not fit the HPC GPU, the next draw in the same cell replaces it.
+   The script logs the reason.
+
+The script also prints the pool counts (215, 194 and 113) and the size correlation (Spearman 0.47)
+quoted in professor-feedback.md. Those numbers become reproducible.
+
+### 4.2 Blocks
+
+- **Block 0** is the roster of spec §2: 10 embedding models.
+- **Block 1** is Qwen3-Embedding-4B and 8B (§5), plus the 9 drawn models: 11 embedding models.
+- **Block 2** runs only if §4.3 says so: 9 more models, drawn the same way from the cells, without
+  the models already drawn.
+
+`EmbeddingSpec` gains `block: int`, `family: str` and `n_parameters: int`. `trials.parquet` gains
+`block`.
+
+### 4.3 The stopping rule
+
+- S = the repeated-measures correlation of Hit@5 with the panel verdict
+  (`stats.predictive_validity(df, "hit@5")["r_rm"]`), on RepLiQA, per generator, over every
+  retriever condition so far, with BM25.
+- S₀ uses block 0. S₁ uses blocks 0 and 1.
+- **Stop** if, for every generator, |S₁ − S₀| < 0.03 and the half-width of S₁'s 95% CI is below
+  0.05. **Otherwise** run block 2 and stop after it.
+- Report every block, whatever the rule decides.
+
+S₀ already rests on 15,400 trials per generator (11 retriever conditions × 1,400), so the rule
+will most likely stop after block 1 (inference). The thresholds 0.03 and 0.05 are fixed now.
+Because the rule must hold for every generator, block 2 runs if any one generator's S still moves.
+
+### 4.4 What the block may change
+
+Every pre-registered analysis of spec §9 stays on block 0. That includes the 9 confirmatory
+contrasts of board step 3. The block adds S₁, the size ladders (§5) and the embedding-space
+figures (§6), and costs the confirmatory tests no power. The judge never sees the condition, so the
+validation should carry over to the new models (inference). The thesis states it as a limitation;
+no labels are added per model.
+
+## 5. How is size compared?
+
+- **Three ladders.** bge-en-v1.5 (small, base, large), all-MiniLM (L6, L12) and
+  Qwen3-Embedding (0.6B, 4B, 8B). The first two are in block 0. Qwen3-Embedding-4B and 8B come
+  in block 1.
+- **Size** is MTEB's `n_parameters` at tag `2.24.14`, copied into `EmbeddingSpec` by the §4.1
+  script. It counts the embedding layer too.
+- **Per ladder,** plot the judge-correct share and the headroom share against log₁₀ size, with
+  query-bootstrap CIs, on both datasets, one line per generator.
+- **Adjacent steps** use the existing paired test (spec §9, SESOI 0.05), with Holm over the five
+  steps per dataset and generator.
+- **One descriptive scatter** of every embedding model: size against judge-correct share,
+  coloured by family, with Spearman's ρ. The caption says "descriptive, n = 21".
+- **A known confound.** MiniLM-L12 truncates at 128 tokens and L6 at 256 (trial-run finding 1),
+  so the MiniLM step mixes size with input length. The thesis says so.
+
+New function: `stats.size_ladders(df)`, grouping by `family` and ordering by `n_parameters`.
+
+## 6. How are the embedding spaces compared?
+
+### 6.1 The evidence figure
+
+- **Linear CKA** between every pair of embedding models on one seeded sample of 5,000 RepLiQA
+  chunks, from the cached corpus vectors. Linear CKA = ‖YᵀX‖²_F / (‖XᵀX‖_F ‖YᵀY‖_F), with centred
+  columns (Kornblith et al., ICML 2019). It works across different embedding widths.
+- **Beside it, per pair:** the mean top-5 Jaccard overlap over queries, from the retrieval runs.
+  Also the share of queries where both models get the same panel verdict, per generator.
+- **Three heatmaps** in one model order, from hierarchical clustering on CKA.
+- **One number:** Spearman's ρ between the CKA values and the verdict-agreement values of the
+  pairs, marked descriptive because pairs share models.
+
+New module `arena/geometry.py` with the pure functions `linear_cka`, `topk_jaccard` and
+`verdict_agreement`. `python -m arena geometry --dataset repliqa` writes `geometry.json`. The
+notebook draws the figures.
+
+**Checks.** `linear_cka(X, X)` is 1. It does not change when X is rotated orthogonally or
+scaled. It is near 0 for X against an independent random matrix.
+
+### 6.2 The illustration, optional
+
+For one or two questions, a UMAP of the question, its gold chunk and its top 20 chunks under
+minilm-l6 and qwen3-0.6b. The seed and parameters go into the caption, which calls it an
+illustration. It is drawn only in the notebook and needs `umap-learn`.
+
+## 7. How large is the run, and where does it run?
+
+### 7.1 Queries
+
+- **1,400 queries per dataset** (decided 2026-10-16), up from 700 in spec §1. With 700, the 9
+  "vs best" contrasts detect a gap of about 0.08 at 80% power, and gaps at the SESOI of 0.05
+  mostly stay inconclusive. 1,000 queries raise the power at 0.05 from 0.59 to 0.76
+  (`review-2026-10-11/r3/methodologist.md`). The board's minimum detectable difference at 700 is
+  0.055–0.070 (SD 0.40–0.51, `r4/experiment-auditor.md`). Scaled by 1/√n, it reaches 0.05 at
+  about 850–1,400 queries (computed). 1,400 covers the pessimistic end.
+- **The existing 700 stay.** `datasets.sample_queries` draws a different sample when `n` changes,
+  so the 700 further queries are drawn on their own: from the answerable queries outside the
+  existing 700, seed `config.SAMPLE_SEED + 1`. On RepLiQA they come only from documents that no
+  exploration query uses. RepLiQA's split has about 14,000 answerable queries and MIRAGE 7,560
+  ([research/qa-datasets.md](research/qa-datasets.md)), so both have enough.
+- **Exploration and confirmation.** The exploration set is the first 150 queries of the existing
+  sample by qid, the queries of the trial run. It stays as it is (decided 2026-10-16). An explicit
+  `exploration` flag in `queries.jsonl` marks it, because qid order would let new queries slip
+  into "the first 150". The other 1,250 queries are the confirmation set for the main question and
+  the metric comparison; estimates over all 1,400 are secondary. The model comparison and the
+  headroom use all 1,400 (board).
+- **Code.** `config.N_QUERIES = 1400`. `datasets.extend_sample` appends the new draw and sets the
+  flag. `--set exploration | confirmation` selects queries by the flag; `--limit` stays for smoke
+  tests.
+
+**Checks.** Every query of the current sample is in the new `queries.jsonl`, unchanged. Exactly 150
+queries carry the flag, and they are the trial-run queries. On RepLiQA no new query shares a
+document with an exploration query.
+
+### 7.2 Run size
+
+| | conditions | datasets | queries | trials | verdicts (× 3 judges) |
+|---|---|---|---|---|---|
+| board plan today | 14 (2 anchors, BM25, 10, `minilm-l12-512`) | 2 | 700 | 19,600 | 19,600 (× 1) |
+| each generator | 25 (adds 11 from block 1) | 2 | 1,400 | 70,000 | 210,000 |
+| **three generators** | 25 | 2 | 1,400 | **210,000** | **630,000** |
+
+Block 2 would add 25,200 trials per generator: 75,600 trials and 226,800 verdicts.
+
+Labels: every rater labels the 150 trials of §3.2, about 3 hours each. That is 450 labels with
+three raters and 750 with five.
+
+The HPC runs Qwen3-Embedding-4B and 8B, the three generators, llama3.3:70b and
+mistral-small3.2:24b, with `ollama serve` and `OLLAMA_URL` pointing to it (confirmed 2026-10-16).
+Each model digest is recorded, as `manifest.py` does today
+([research/local-llm.md](research/local-llm.md)). Run time is not a constraint (the author,
+2026-10-16).
+
+## 8. Decisions taken
+
+1. **The HPC runs Ollama** (2026-10-16). Generation and judging keep one transport.
+2. **Up to five raters** (2026-10-16). They replace the board's 50-item second rater (§3.3).
+3. **Three generators, each running the whole experiment, no rotation** (2026-10-16):
+   nemotron-3-nano:4b, qwen3.5:9b and granite4.1:30b, everything identical (§2).
+4. **150 labelled trials in total** (2026-10-16), 50 per generator, 35 RepLiQA and 15 MIRAGE each,
+   No-Context oversampled (§3.2).
+5. **A fixed panel** of gemma4:12b, llama3.3:70b and mistral-small3.2:24b, with no entry test and
+   no backup judge, and a two-step path if it fails validation (§1.2, §1.3).
+6. **Per-generator caveat** only when the whole κ interval lies below 0.667 (§1.3).
+7. **Every claim must hold for each generator;** the generators rank the models alike if every
+   pairwise τ has a lower bound above 0; no third research question (§2.3).
+8. **Headroom rule:** below a lower bound of 0.20, a generator's sub-question is answered in
+   correctness points (§2.3).
+9. **1,400 queries per dataset;** queries 1–150 stay the exploration set (§7.1).
+10. **Generators side by side** in the thesis (§10).
+
+## 9. Order of work
+
+1. Approve this spec.
+2. On the HPC, check over about 20 trials that every generator and judge accepts the identical
+   request, and that thinking stays off for nemotron-3-nano:4b and qwen3.5:9b.
+3. Run the §4.1 script and add block 1 to `config.py`, before board step 6, so the block is
+   checked and embedded in the same run.
+4. Board steps 0–10. The §0 key change lands with the code of steps 2–5.
+5. The analysis tag of board step 9 includes §1.1, §1.3, §2.3, §4.3, §5, §6.1 and §7.1.
+6. Draw the 700 further queries and set the exploration flag (§7.1). Retrieve once. Generate the
+   exploration queries with all three generators on both datasets.
+7. Draw the §3.2 sample. Write `docs/labelling-rule.md` and start the raters (§3.3).
+8. Judge the exploration queries with the panel (§1.2), then validate on the 120 val trials
+   (§1.3).
+9. Board step 11 for the rest: generate the confirmation queries and block 1 with all three
+   generators, judge with the panel, score.
+10. Compute S₁ and decide on block 2 (§4.3).
+11. `geometry` and the analysis notebook.
+
+## 10. What goes into the thesis?
+
+Tables give one column per generator and figures show the generators as colours. Per-generator
+detail goes to the appendix (decided 2026-10-16).
+
+| § | method | results | pages |
+|---|---|---|---|
+| 1 | the panel rule | panel κ, per-judge κ, Fleiss' κ | ~1 |
+| 2 | the three generators | hit/miss gap and headroom per generator, pairwise Kendall's τ | ~1.5 |
+| 3 | the labelling rule and the raters | human agreement, panel against the human majority, agreement per generator | ~0.5 |
+| 4 | the draw and the stopping rule | S₀, S₁, the decision | 0.5–1 |
+| 5 | the ladders | one ladder figure, one scatter | ~1 |
+| 6 | CKA | one heatmap figure, optional illustration | 0.5–1 |
+
+About 5 pages in total. In a 30–40 page thesis they must replace material, not add to it
+(professor-feedback.md, ranking).
