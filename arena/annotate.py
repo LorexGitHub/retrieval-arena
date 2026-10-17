@@ -17,6 +17,7 @@ import pandas as pd
 
 from . import config
 from .datasets import Dataset
+from .judge import verdict_column
 
 DEV_N, VAL_N = 30, 120
 
@@ -105,15 +106,19 @@ def _keys(key: pd.DataFrame) -> list[tuple[str, str, str]]:
 
 
 def current_verdicts(ds: Dataset, key: pd.DataFrame) -> pd.DataFrame:
-    """The key with judge_correct taken from the tie-break judge's current judgments.jsonl: after a
-    judge-prompt revision and re-judge (spec §7), agreement must use the revised verdicts, not the
-    ones frozen into the key when the sample was drawn."""
-    from .io import read_jsonl, trial_key
-    latest = {trial_key(r): r.get("correct") for r in read_jsonl(config.dataset_dir(ds.name) / "judgments.jsonl")
-              if r["judge"] == config.JUDGES[0]}  # later lines win
+    """The key with each judge's verdict and the panel verdict (judge_correct) taken from the current
+    judgments.jsonl: after a judge-prompt revision and re-judge (spec §7), agreement must use the
+    revised verdicts, not the ones frozen into the key when the sample was drawn."""
+    from .io import read_jsonl, verdict_key
+    from .judge import panel_verdict, verdict_column
+    latest = {verdict_key(r): r.get("correct") if r.get("status") == "ok" else None
+              for r in read_jsonl(config.dataset_dir(ds.name) / "judgments.jsonl")}  # later lines win
     out = key.copy()
-    out["judge_correct"] = [latest.get(k) for k in _keys(key)]
-    out["judge_correct"] = pd.to_numeric(out.judge_correct, errors="coerce")
+    votes = [{j: latest.get((*k, j)) for j in config.JUDGES} for k in _keys(key)]
+    for j in config.JUDGES:
+        out[verdict_column(j)] = pd.to_numeric(pd.Series([v[j] for v in votes], index=key.index), errors="coerce")
+    out["judge_correct"] = pd.to_numeric(pd.Series([panel_verdict(v, config.JUDGES[0]) for v in votes],
+                                                   index=key.index), errors="coerce")
     return out
 
 
@@ -141,11 +146,20 @@ def agreement(ds: Dataset, n_boot: int = 5000, seed: int = 0) -> dict:
                   "confusion(human x judge)": pd.crosstab(x.human_correct, x.judge_correct.astype(int)).to_dict(),
                   "passes_floor_0.667": bool(cohen_kappa(h, j) >= 0.667)}
         out[s]["by_condition_agreement"] = x.assign(agree=(h == j)).groupby("condition").agree.mean().round(2).to_dict()
+        out[s]["kappa_by_judge"] = {}
+        for judge in config.JUDGES:
+            y = x[x[verdict_column(judge)].notna()]
+            out[s]["kappa_by_judge"][judge] = round(cohen_kappa(y.human_correct, y[verdict_column(judge)]), 3)
+    trials = d / "trials.parquet"
+    if trials.exists():
+        from .stats import judge_agreement
+        out["judges_fleiss"] = judge_agreement(pd.read_parquet(trials))
     rt = d / "retest.jsonl"
     if rt.exists():
         from .io import read_jsonl, trial_key
         re_v = {trial_key(r): r["correct"] for r in read_jsonl(rt)}
-        pairs = [(s, re_v[k] == j) for s, k, j in zip(key.set, _keys(key), key.judge_correct) if k in re_v]
+        tie = key[verdict_column(config.JUDGES[0])]  # the retest re-asks the tie-break judge
+        pairs = [(s, re_v[k] == j) for s, k, j in zip(key.set, _keys(key), tie) if k in re_v]
         same = [s for _, s in pairs]
         same_val = [s for st, s in pairs if st == "val"]
         out["test_retest_identical"] = round(float(np.mean(same)), 3) if same else None  # dev + val

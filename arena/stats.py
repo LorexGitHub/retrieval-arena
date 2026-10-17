@@ -92,6 +92,26 @@ def icc1(Y: np.ndarray) -> float:
     return float((msb - msw) / (msb + (k - 1) * msw)) if (msb + (k - 1) * msw) > 0 else float("nan")
 
 
+def fleiss_kappa(ratings: np.ndarray) -> float:
+    """Fleiss (1971) kappa for binary verdicts; rows = trials, columns = judges."""
+    R = np.asarray(ratings, float)
+    n, k = R.shape
+    counts = np.stack([k - R.sum(axis=1), R.sum(axis=1)], axis=1)
+    p_i = ((counts ** 2).sum(axis=1) - k) / (k * (k - 1))
+    p_e = ((counts.sum(axis=0) / (n * k)) ** 2).sum()
+    return float((p_i.mean() - p_e) / (1 - p_e)) if p_e < 1 else float("nan")
+
+
+def judge_agreement(df: pd.DataFrame) -> dict:
+    """Fleiss' kappa among the judges over every trial that each judge graded (spec amendments §1.3)."""
+    from .judge import verdict_column
+    if len(config.JUDGES) < 2:
+        return {"fleiss_kappa": None, "n_trials": 0, "judges": list(config.JUDGES)}
+    graded = df[[verdict_column(j) for j in config.JUDGES]].dropna()
+    return {"fleiss_kappa": fleiss_kappa(graded.to_numpy()) if len(graded) else None, "n_trials": len(graded),
+            "judges": list(config.JUDGES)}
+
+
 # --------------------------------------------------------------------------- descriptives
 
 def condition_table(df: pd.DataFrame, cols: list[str], n_boot: int = 2000, seed: int = 0) -> pd.DataFrame:

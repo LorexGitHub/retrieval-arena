@@ -10,10 +10,11 @@ import json
 import numpy as np
 import pandas as pd
 
-from . import config, metrics
+from . import config, metrics, stats
 from .config import condition_kind
 from .datasets import Dataset
 from .io import Appender, read_jsonl, trial_key
+from .judge import panel_verdict, verdict_column
 from .retrieve import load_runs
 
 
@@ -56,12 +57,13 @@ def build_trials(ds: Dataset) -> pd.DataFrame:
     d = config.dataset_dir(ds.name)
     runs = load_runs(ds.name)
     gens = _latest(read_jsonl(d / "generations.jsonl"))
-    tie_break = config.JUDGES[0]  # until the panel decides (spec amendments §1)
-    judg = _latest(r for r in read_jsonl(d / "judgments.jsonl") if r["judge"] == tie_break)
+    judges, tie_break = config.JUDGES, config.JUDGES[0]
+    verdicts = {j: _latest(r for r in read_jsonl(d / "judgments.jsonl") if r["judge"] == j) for j in judges}
     sec = _latest(r for r in read_jsonl(d / "secondary.jsonl") if r["judge"] == tie_break)
     sim = _latest(read_jsonl(d / "similarity.jsonl"))
-    for name, stage in (("generator", gens), ("judge", judg)):
-        hashes = {r.get("prompt_hash") for r in stage.values()}
+    all_verdicts = [r for v in verdicts.values() for r in v.values()]
+    for name, stage in (("generator", list(gens.values())), ("judge", all_verdicts)):
+        hashes = {r.get("prompt_hash") for r in stage}
         if len(hashes) > 1:
             raise ValueError(f"{name} outputs were made with different prompts {hashes}; re-run them consistently")
 
@@ -84,9 +86,14 @@ def build_trials(ds: Dataset) -> pd.DataFrame:
             row["top10_ids"] = json.dumps(ranked[:10])
             row["top10_scores"] = json.dumps(runs[cond][qid]["scores"][:10])
         row.update(metrics.answer_metrics(g["answer"], q["answers"]))
-        j = judg.get((qid, cond, gen))
-        row["judge_correct"] = j.get("correct") if j else None
-        row["judge_status"] = j.get("status") if j else "missing"
+        rows_j = {j: verdicts[j].get((qid, cond, gen)) for j in judges}
+        votes = {j: r["correct"] if r and r.get("status") == "ok" else None for j, r in rows_j.items()}
+        row |= {verdict_column(j): v for j, v in votes.items()}
+        if None in rows_j.values():  # a judge has not graded it yet
+            row["judge_correct"], row["judge_status"] = None, "missing"
+        else:
+            panel = panel_verdict(votes, tie_break)
+            row["judge_correct"], row["judge_status"] = panel, "ok" if panel is not None else "no_panel_verdict"
         s = sec.get((qid, cond, gen))
         row["faithfulness"] = s.get("faithfulness") if s else None
         row["relevancy"] = s.get("relevancy") if s else None
@@ -97,7 +104,7 @@ def build_trials(ds: Dataset) -> pd.DataFrame:
         rows.append(row)
     df = pd.DataFrame(rows)
     if not df.empty:
-        for col in ("judge_correct", "faithfulness", "relevancy", "semantic_similarity"):
+        for col in ("judge_correct", *map(verdict_column, judges), "faithfulness", "relevancy", "semantic_similarity"):
             df[col] = pd.to_numeric(df[col], errors="coerce")
         df = df.sort_values(["query_id", "condition", "generator"]).reset_index(drop=True)
     return df
@@ -139,5 +146,5 @@ def write_trials(ds: Dataset, log=print) -> str:
     df.to_parquet(path, index=False)
     df.drop(columns=[c for c in ("top10_ids", "top10_scores") if c in df]).to_csv(path.with_suffix(".csv"), index=False)
     by = df.groupby("condition").agg(trials=("query_id", "size"), judged=("judge_correct", "count")) if not df.empty else df
-    log(f"wrote {path} ({len(df)} trials)\n{by}")
+    log(f"wrote {path} ({len(df)} trials)\n{by}\njudge agreement: {stats.judge_agreement(df) if not df.empty else None}")
     return str(path)

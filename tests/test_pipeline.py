@@ -231,7 +231,7 @@ def test_rejudge_retries_parse_errors_only(run_all):
     jud = FakeLLM(flaky_judge, "fake-judge")
     judge.run(ds, jud, secondary=False, log=lambda *a: None)
     first = score.build_trials(ds)
-    bad = first[first.judge_status == "parse_error"]
+    bad = first[first.judge_status == "no_panel_verdict"]  # one judge, unreadable after the retry
     assert len(bad) == 5 and set(bad.query_id) == {"q000"}
 
     first_run = False

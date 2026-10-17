@@ -45,6 +45,26 @@ def parse_correct(text: str) -> bool | None:
     return None
 
 
+def verdict_column(judge: str) -> str:
+    """Trials-table column of one judge's verdict: gemma4:12b -> verdict_gemma4_12b."""
+    return "verdict_" + re.sub(r"[^0-9A-Za-z]+", "_", judge)
+
+
+def panel_verdict(votes: dict[str, int | None], tie_break: str) -> int | None:
+    """Spec amendments §1.1. votes: judge -> 0/1, or None for an invalid verdict (after the retry).
+    3 valid: the majority; 2 that agree: theirs; 2 that disagree: the tie-break judge's if it is
+    one of them; 0 or 1 valid: none. A single configured judge decides alone."""
+    if len(votes) == 1:
+        return next(iter(votes.values()))
+    valid = {j: v for j, v in votes.items() if v is not None}
+    if len(valid) < 2:
+        return None
+    ones = sum(valid.values())
+    if ones * 2 != len(valid):
+        return int(ones * 2 > len(valid))
+    return valid.get(tie_break)
+
+
 def in_secondary_sample(qid: str) -> bool:
     """Query-level subsample, so every condition of a sampled query is scored (paired)."""
     return int(sha(f"secondary|{qid}", 8), 16) % config.SECONDARY_EVERY == 0
