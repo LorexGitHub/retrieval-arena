@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from arena import judge, stats
+from arena import config, judge, stats
 from arena.annotate import cohen_kappa
 
 
@@ -30,18 +30,18 @@ def test_parse_correct(text, expected):
     assert judge.parse_correct(text) is expected
 
 
-def _synthetic(n_q=300, seed=0):
-    """Outcome driven by within-query hit plus query difficulty."""
+def _synthetic(n_q=300, seed=0, quality=None):
+    """Outcome driven by within-query hit plus query difficulty; `quality` = P(hit) per condition."""
     rng = np.random.default_rng(seed)
     rows = []
-    quality = {"m1": 0.9, "m2": 0.7, "m3": 0.5, "bm25": 0.6}
+    quality = quality or {"m1": 0.9, "m2": 0.7, "m3": 0.5, "bm25": 0.6}
     for q in range(n_q):
         diff = rng.normal()
         for c, pq in quality.items():
             rank = rng.integers(1, 6) if rng.random() < pq else 99
             hit = float(rank <= 5)
             p = 1 / (1 + np.exp(-(-0.5 + 2.0 * hit + diff)))
-            rows.append({"query_id": f"q{q}", "condition": c, "kind": "bm25" if c == "bm25" else "embedding",
+            rows.append({"query_id": f"q{q}", "condition": c, "kind": config.condition_kind(c),
                          "hit@5": hit, "first_gold_rank": rank if rank <= 5 else np.nan,
                          "mrr@5": 1 / rank if hit else 0.0, "judge_correct": float(rng.random() < p)})
         rows.append({"query_id": f"q{q}", "condition": "oracle", "kind": "anchor",
@@ -71,6 +71,43 @@ def test_headroom_shares_between_anchors():
     assert 0 < h["share"]["m3"] < h["share"]["m1"]
     assert h["best"] == "m1" and h["worst"] == "m3"
     assert h["spread_ci95"][0] > 0
+
+
+BLOCK_0 = sorted(s.key for s in config.ROSTER)
+
+
+def _with_minilm_l12_512(n_q=100):
+    """The 10 block-0 models, BM25 and minilm-l12-512, which here retrieves best of all."""
+    quality = {s.key: 0.5 + 0.03 * i for i, s in enumerate(config.ROSTER)} | {"bm25": 0.6, "minilm-l12-512": 0.95}
+    return _synthetic(n_q, quality=quality)
+
+
+def test_minilm_l12_512_stays_out_of_every_confirmatory_analysis():
+    """Board step 3: the Holm family keeps the 45 pairs of the 10 block-0 models, the correlations
+    keep the 11 retriever conditions, and neither the spread S nor saturation sees the condition."""
+    df = _with_minilm_l12_512()
+    assert stats.embedding_conditions(df) == BLOCK_0
+    assert stats.retriever_conditions(df) == sorted(BLOCK_0 + ["bm25"])
+    pw = stats.pairwise(df, n_perm=200, n_boot=100)
+    assert len(pw) == 45 and "minilm-l12-512" not in set(pw.A) | set(pw.B)
+    assert stats.predictive_validity(df, "hit@5", n_boot=50)["n_conditions"] == 11
+    h = stats.headroom(df, n_boot=50)
+    assert "minilm-l12-512" not in h["share"] and h["best"] != "minilm-l12-512"
+    assert stats.saturation(df, n_boot=20).n_trials.sum() == 11 * 100
+
+
+def test_minilm_l12_512_is_reported_on_one_line_against_minilm_l12():
+    """Board step 3: the within-model contrast, P(hit) 0.5 at 128 tokens against 0.9 at 512."""
+    df = _synthetic(300, quality={"minilm-l12": 0.5, "minilm-l12-512": 0.9, "bm25": 0.6})
+    out = stats.sensitivity(df, n_boot=500)
+    assert len(out) == 1
+    r = out.iloc[0]
+    assert (r.condition, r.base, r.n_queries) == ("minilm-l12-512", "minilm-l12", 300)
+    assert r["hit@5_base"] == pytest.approx(0.5, abs=0.07) and r["hit@5"] == pytest.approx(0.9, abs=0.07)
+    lo, hi = r["hit@5_diff_ci95"]
+    assert lo < 0.4 < hi
+    assert r["judge_correct_diff_ci95"][0] > 0
+    assert stats.sensitivity(_synthetic(50)).empty
 
 
 def test_saturation_flat_within_topk():

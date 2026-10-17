@@ -28,7 +28,7 @@ JUDGE_OPTIONS = {"temperature": 0, "seed": 42, "num_ctx": 8192, "num_predict": 6
 SECONDARY_EVERY = 5      # faithfulness/relevancy on 1-in-5 trials with context (spec §6)
 
 SIMILARITY_MODEL = "sentence-transformers/all-distilroberta-v1"  # outside the roster (spec §6)
-MAX_SEQ_LENGTH = 512
+MAX_SEQ_LENGTH = 512     # cap on each model's native max length (board step 2)
 
 BGE_Q = "Represent this sentence for searching relevant passages: "
 
@@ -40,10 +40,12 @@ class EmbeddingSpec:
     query_prompt: str = ""
     doc_prompt: str = ""
     trust_remote_code: bool = False
+    max_len: int | None = None  # forced max length; None = the model's native one, capped at MAX_SEQ_LENGTH
     extra: dict = field(default_factory=dict)
 
-    def fingerprint(self) -> str:
-        return f"{self.hf_id}|q={self.query_prompt!r}|d={self.doc_prompt!r}|len={MAX_SEQ_LENGTH}|norm"
+    def fingerprint(self, max_seq_length: int | None) -> str:
+        """The cache key passes the length the loaded model really uses; None reads `native`."""
+        return f"{self.hf_id}|q={self.query_prompt!r}|d={self.doc_prompt!r}|len={max_seq_length or 'native'}|norm"
 
 
 ROSTER: list[EmbeddingSpec] = [
@@ -61,16 +63,21 @@ ROSTER: list[EmbeddingSpec] = [
                   "Instruct: Given a web search query, retrieve relevant passages that answer the query\nQuery:"),
 ]
 FALLBACKS = {"qwen3-0.6b": EmbeddingSpec("gte-base", "thenlper/gte-base")}
+# Sensitivity conditions, keyed by the roster model they re-run with one setting changed (board
+# step 3). They are retrieved, generated and judged like the roster, but no confirmatory analysis
+# sees them; stats.sensitivity reports each on one line.
+SENSITIVITY = {"minilm-l12": EmbeddingSpec("minilm-l12-512", "sentence-transformers/all-MiniLM-L12-v2", max_len=512)}
 
 ANCHORS = ("oracle", "no_context")
 BM25_KEY = "bm25"
 
 
 def roster(keys: list[str] | None = None) -> list[EmbeddingSpec]:
-    """Roster in spec order; `keys` may name fallbacks (e.g. gte-base)."""
-    allspecs = {s.key: s for s in ROSTER} | {s.key: s for s in FALLBACKS.values()}
+    """Roster, then the sensitivity conditions, in spec order; `keys` may name fallbacks (e.g. gte-base)."""
+    default = ROSTER + list(SENSITIVITY.values())
+    allspecs = {s.key: s for s in default + list(FALLBACKS.values())}
     if not keys:
-        return list(ROSTER)
+        return default
     unknown = [k for k in keys if k not in allspecs]
     if unknown:
         raise KeyError(f"unknown embedding model(s): {unknown}; known: {sorted(allspecs)}")
@@ -82,6 +89,8 @@ def condition_kind(condition: str) -> str:
         return "anchor"
     if condition == BM25_KEY:
         return "bm25"
+    if condition in {s.key for s in SENSITIVITY.values()}:
+        return "sensitivity"
     return "embedding"
 
 

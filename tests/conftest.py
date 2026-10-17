@@ -10,10 +10,12 @@ from arena.datasets import Dataset
 
 class HashEncoder:
     """Bag-of-words hashing encoder: deterministic, no downloads, retrieves by word overlap.
-    `noise` degrades it so several fake embedding models differ in quality."""
+    `noise` degrades it so several fake embedding models differ in quality. It does not truncate;
+    `max_seq_length` only feeds the cache key."""
 
-    def __init__(self, dim: int = 256, noise: float = 0.0, seed: int = 0):
+    def __init__(self, dim: int = 256, noise: float = 0.0, seed: int = 0, max_seq_length: int = 512):
         self.dim, self.noise, self.rng = dim, noise, np.random.default_rng(seed)
+        self.max_seq_length = max_seq_length
 
     def _vec(self, text):
         v = np.zeros(self.dim, np.float32)

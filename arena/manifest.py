@@ -50,7 +50,7 @@ def build(dataset: str, digest: Callable[[str], str | None] = ollama_digest) -> 
                     "judge": prompts.JUDGE_SYSTEM, "secondary": prompts.SECONDARY_SYSTEM,
                     "hashes": prompts.PROMPT_HASHES},
         "similarity_model": config.SIMILARITY_MODEL,
-        "embedding_roster": {s.key: s.fingerprint() for s in config.ROSTER},
+        "embedding_roster": {s.key: s.fingerprint(s.max_len) for s in config.roster()},
         "retrieval_runs": metas,
     }
 

@@ -82,6 +82,31 @@ def test_corpus_embedding_is_cached(run_all, tmp_data):
     assert len(files) == 2
 
 
+def test_vectors_cached_at_one_length_are_not_reused_at_another(tmp_data, monkeypatch):
+    """Board step 2: the cache key carries the max length the loaded model really uses."""
+    ds = make_dataset(10)
+    spec = EmbeddingSpec("minilm-l12", "fake/minilm-l12")
+    first = retrieve.run_embedding(ds, spec, HashEncoder(max_seq_length=128), log=lambda *a: None)
+    monkeypatch.setattr(config, "DATA_DIR", tmp_data / "other-run")  # same cache dir
+    second = retrieve.run_embedding(ds, spec, HashEncoder(max_seq_length=512), log=lambda *a: None)
+    meta1, meta2 = (json.loads(p.with_suffix(".meta.json").read_text()) for p in (first, second))
+    assert "len=128" in meta1["spec"] and "len=512" in meta2["spec"]
+    assert meta2["from_cache"] is False
+    assert len(list((config.CACHE_DIR / "repliqa").glob("*.npy"))) == 2
+
+
+def test_minilm_l12_512_is_retrieved_by_default_under_its_own_kind(tmp_data):
+    """Board step 3: MiniLM-L12 forced to 512 tokens runs as an extra retriever condition, tagged
+    so the analysis can keep it apart."""
+    spec = config.roster(["minilm-l12-512"])[0]
+    assert spec in config.roster()
+    assert spec.hf_id == config.roster(["minilm-l12"])[0].hf_id and spec.max_len == 512
+    out = retrieve.run_embedding(make_dataset(10), spec, HashEncoder(), log=lambda *a: None)
+    assert json.loads(out.with_suffix(".meta.json").read_text())["kind"] == "sensitivity"
+    assert config.condition_kind("minilm-l12-512") == "sensitivity"
+    assert config.condition_kind("minilm-l12") == "embedding"
+
+
 def test_stats_run_on_trials(run_all):
     df = pd.read_parquet(config.dataset_dir("repliqa") / "trials.parquet")
     h = stats.headroom(df, n_boot=200)
@@ -132,6 +157,22 @@ def test_throughput_is_kept_when_corpus_vectors_come_from_cache(tmp_data, monkey
     assert meta1["chunks_per_second"] > 0
     assert meta2["chunks_per_second"] == meta1["chunks_per_second"]
     assert meta2["embed_seconds"] == meta1["embed_seconds"] and meta2["from_cache"] is True
+
+
+@pytest.mark.parametrize("native,max_len,expected", [
+    (128, None, 128), (256, None, 256), (8192, None, 512), (None, None, 512), (128, 512, 512)])
+def test_encoder_reads_at_native_length_capped_at_512_unless_the_spec_sets_one(monkeypatch, native, max_len,
+                                                                               expected):
+    """Board steps 2 and 3: each model at its own maximum, capped at 512; minilm-l12-512 forces 512."""
+    import sentence_transformers
+
+    class Stub:
+        def __init__(self, *args, **kwargs):
+            self.max_seq_length = native
+
+    monkeypatch.setattr(sentence_transformers, "SentenceTransformer", Stub)
+    enc = retrieve.SentenceTransformerEncoder(EmbeddingSpec("m", "fake/m", max_len=max_len))
+    assert enc.max_seq_length == expected
 
 
 def test_test_retest_is_reported_on_the_validation_set(run_all):
