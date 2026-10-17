@@ -7,6 +7,7 @@ import json
 import platform
 import sys
 import time
+from dataclasses import asdict
 from pathlib import Path
 from collections.abc import Callable
 
@@ -49,8 +50,11 @@ def build(dataset: str, digest: Callable[[str], str | None] = ollama_digest) -> 
                     "generator_no_context": prompts.GEN_SYSTEM_NO_CONTEXT,
                     "judge": prompts.JUDGE_SYSTEM, "secondary": prompts.SECONDARY_SYSTEM,
                     "hashes": prompts.PROMPT_HASHES},
-        "similarity_model": config.SIMILARITY_MODEL,
-        "embedding_roster": {s.key: s.fingerprint() for s in config.ROSTER},
+        "datasets": {name: asdict(src) for name, src in config.DATASETS.items()},
+        "similarity_model": {"hf_id": config.SIMILARITY_MODEL, "revision": config.SIMILARITY_REVISION},
+        "embedding_roster": {s.key: {"revision": s.revision, "code_revision": s.code_revision,
+                                     "fingerprint": s.fingerprint()}
+                             for s in [*config.ROSTER, *config.FALLBACKS.values()]},
         "retrieval_runs": metas,
     }
 

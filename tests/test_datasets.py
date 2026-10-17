@@ -1,6 +1,6 @@
 import pytest
 
-from arena import datasets
+from arena import config, datasets
 
 
 def test_chunk_document_windows():
@@ -62,3 +62,21 @@ def test_gold_by_coverage_below_threshold_takes_first_best_window():
     cands = [{"id": "a", "text": "one"}, {"id": "b", "text": "two"}, {"id": "c", "text": "zzz"}]
     gold, best = datasets.gold_by_coverage("one two three", cands)
     assert gold == ["a"] and best == pytest.approx(1 / 3)
+
+
+def test_repliqa_answers_that_say_the_document_does_not_say_are_unanswerable():
+    doc = "the keeper Mara painted the door blue"
+    rows = [{"document_id": "D", "document_extracted": doc, "question_id": "q", "question": "Who is Dr. Kim?",
+             "answer": "The document does not mention anyone named Dr. Kim.", "long_answer": "the keeper Mara",
+             "document_topic": "x"}]
+    assert datasets.build_repliqa(rows).queries == []
+
+
+@pytest.mark.parametrize("name", ["repliqa", "mirage"])
+def test_load_hf_reads_the_pinned_revision(monkeypatch, name):
+    calls = []
+    monkeypatch.setattr("datasets.load_dataset", lambda *a, **kw: calls.append((a, kw)) or [])
+    datasets.load_hf(name)
+    src = config.DATASETS[name]
+    assert calls == [((src.hf_id,), {"split": src.split, "revision": src.revision})]
+    assert len(src.revision) == 40

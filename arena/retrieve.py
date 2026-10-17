@@ -27,20 +27,35 @@ class Encoder(Protocol):
     def encode(self, texts: list[str], *, is_query: bool) -> np.ndarray: ...
 
 
+def load_sentence_transformer(spec: EmbeddingSpec, device: str = "cpu"):
+    from sentence_transformers import SentenceTransformer
+    from sentence_transformers.sentence_transformer.modules import Pooling, Transformer
+    hub = {"revision": spec.revision, "trust_remote_code": spec.trust_remote_code}
+    if not spec.code_revision:
+        return SentenceTransformer(spec.hf_id, device=device, **hub)
+    # SentenceTransformer(hf_id, model_kwargs=...) pops code_revision before it builds the Transformer
+    # module (sentence-transformers 5.7, base/model.py _load_module_class_from_ref), so the remote
+    # modeling code would come from main. Building the modules of nomic's modules.json here keeps the pin.
+    pin = {"code_revision": spec.code_revision}
+    modules = [Transformer.load(spec.hf_id, model_kwargs=dict(pin), config_kwargs=dict(pin),
+                                processor_kwargs=dict(pin), **hub),
+               Pooling.load(spec.hf_id, subfolder="1_Pooling", revision=spec.revision)]
+    return SentenceTransformer(modules=modules, device=device)
+
+
 class SentenceTransformerEncoder:
     """The reference implementation for every roster entry."""
 
     def __init__(self, spec: EmbeddingSpec, device: str = "cpu", batch_size: int = 32):
-        from sentence_transformers import SentenceTransformer
         self.spec = spec
         self.batch_size = batch_size
-        self.model = SentenceTransformer(spec.hf_id, device=device, trust_remote_code=spec.trust_remote_code)
+        self.model = load_sentence_transformer(spec, device)
         if self.model.max_seq_length is None or self.model.max_seq_length > config.MAX_SEQ_LENGTH:
             self.model.max_seq_length = config.MAX_SEQ_LENGTH
 
     def info(self) -> dict:
-        return {"hf_id": self.spec.hf_id, "dimension": self.model.get_sentence_embedding_dimension(),
-                "max_seq_length": self.model.max_seq_length,
+        return {"hf_id": self.spec.hf_id, "revision": self.spec.revision,
+                "dimension": self.model.get_sentence_embedding_dimension(), "max_seq_length": self.model.max_seq_length,
                 "n_parameters": sum(p.numel() for p in self.model.parameters())}
 
     def encode(self, texts: list[str], *, is_query: bool) -> np.ndarray:

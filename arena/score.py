@@ -27,7 +27,7 @@ def run_similarity(ds: Dataset, encoder=None, log=print) -> int:
         return 0
     if encoder is None:
         from sentence_transformers import SentenceTransformer
-        model = SentenceTransformer(config.SIMILARITY_MODEL, device="cpu")
+        model = SentenceTransformer(config.SIMILARITY_MODEL, device="cpu", revision=config.SIMILARITY_REVISION)
         encoder = lambda texts: model.encode(texts, normalize_embeddings=True, convert_to_numpy=True,  # noqa: E731
                                              show_progress_bar=False)
     qmap = {q["qid"]: q for q in ds.queries}

@@ -34,7 +34,7 @@ def run_all(tmp_data):
     ds = datasets.load("repliqa")
     retrieve.run_bm25(ds, log=lambda *a: None)
     for key, noise in (("good", 0.0), ("bad", 0.25)):
-        retrieve.run_embedding(ds, EmbeddingSpec(key, f"fake/{key}"), HashEncoder(noise=noise, seed=3),
+        retrieve.run_embedding(ds, EmbeddingSpec(key, f"fake/{key}", revision="fake"), HashEncoder(noise=noise, seed=3),
                                log=lambda *a: None)
     gen = FakeLLM(fake_generator, "fake-gen")
     jud = FakeLLM(fake_judge, "fake-judge")
@@ -123,7 +123,7 @@ def test_throughput_is_kept_when_corpus_vectors_come_from_cache(tmp_data, monkey
     """The smoke run and the main run share the vector cache; the cost tie-breaker (spec §2)
     still needs chunks/s for a model whose vectors were cached by the earlier run."""
     ds = make_dataset(10)
-    spec = EmbeddingSpec("good", "fake/good")
+    spec = EmbeddingSpec("good", "fake/good", revision="fake")
     first = retrieve.run_embedding(ds, spec, HashEncoder(), log=lambda *a: None)
     meta1 = json.loads(first.with_suffix(".meta.json").read_text())
     monkeypatch.setattr(config, "DATA_DIR", tmp_data / "other-run")  # same cache dir

@@ -21,8 +21,10 @@ resolution comment and close the ticket.
   Reference answer = `answer`.
 - **MIRAGE corpus:** the dataset's own chunks, deduplicated by text (≈36.9k). Gold chunks =
   pool chunks with `support = 1`. Reference answers = the `answer` list.
-- Unanswerable queries are dropped (RepLiQA: `long_answer` empty/`NA`, or answer "The answer is
-  not found in the document.").
+- Unanswerable queries are dropped (RepLiQA: `long_answer` empty/`NA`, answer "The answer is
+  not found in the document.", or an answer starting "The document does not").
+- Both datasets and every embedding model load at a fixed Hugging Face commit (`config.py`),
+  nomic's remote code included; the manifest records each one.
 - **Queries per dataset: 700**, a seeded random sample (seed 0). Pilot σ_d ≈ 0.40–0.47 puts the
   floor at ~500–700 (Sakai, IRJ 2016; computed in comparing-embedding-models.md §4).
 - MIRAGE's PopQA slice is reported separately (contamination; qa-datasets.md).

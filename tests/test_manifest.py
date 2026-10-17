@@ -23,3 +23,17 @@ def test_manifest_records_everything_spec_10_asks_for(tmp_data):
 def test_manifest_is_written_as_json(tmp_data):
     path = manifest.write("repliqa", digest=lambda model: None)
     assert json.loads(path.read_text())["k"] == 5
+
+
+def test_manifest_pins_every_dataset_and_model_revision(tmp_data):
+    m = manifest.build("repliqa", digest=lambda model: None)
+    assert m["datasets"] == {name: {"hf_id": d.hf_id, "split": d.split, "revision": d.revision}
+                             for name, d in config.DATASETS.items()}
+    specs = config.ROSTER + list(config.FALLBACKS.values())
+    assert set(m["embedding_roster"]) == {s.key for s in specs}
+    for s in specs:
+        assert len(s.revision) == 40 and m["embedding_roster"][s.key]["revision"] == s.revision
+        assert f"@{s.revision}" in m["embedding_roster"][s.key]["fingerprint"]
+    nomic = config.roster(["nomic"])[0]
+    assert len(nomic.code_revision) == 40 and m["embedding_roster"]["nomic"]["code_revision"] == nomic.code_revision
+    assert m["similarity_model"] == {"hf_id": config.SIMILARITY_MODEL, "revision": config.SIMILARITY_REVISION}

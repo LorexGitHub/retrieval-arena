@@ -13,6 +13,7 @@ from . import config
 from .io import read_jsonl, sha, write_jsonl
 
 UNANSWERABLE = "The answer is not found in the document."
+UNANSWERABLE_PREFIX = "The document does not"  # e.g. "The document does not provide the specific name ..."
 
 
 @dataclass
@@ -65,7 +66,7 @@ def build_repliqa(rows) -> Dataset:
     for r in rows:
         la = (r.get("long_answer") or "").strip()
         ans = (r.get("answer") or "").strip()
-        if not la or la == "NA" or not ans or ans == UNANSWERABLE:
+        if not la or la == "NA" or not ans or ans == UNANSWERABLE or ans.startswith(UNANSWERABLE_PREFIX):
             continue
         gold, cover = gold_by_coverage(la, by_doc[r["document_id"]])
         if not gold:
@@ -100,11 +101,11 @@ def build_mirage(rows) -> Dataset:
 
 def load_hf(name: str) -> Dataset:
     from datasets import load_dataset  # heavy import, only here
-    if name == "repliqa":
-        return build_repliqa(load_dataset("ServiceNow/repliqa", split="repliqa_4"))
-    if name == "mirage":
-        return build_mirage(load_dataset("nlpai-lab/mirage", split="train"))
-    raise ValueError(f"unknown dataset {name!r} (repliqa | mirage)")
+    builders = {"repliqa": build_repliqa, "mirage": build_mirage}
+    if name not in builders:
+        raise ValueError(f"unknown dataset {name!r} ({' | '.join(builders)})")
+    src = config.DATASETS[name]
+    return builders[name](load_dataset(src.hf_id, split=src.split, revision=src.revision))
 
 
 def sample_queries(queries: list[dict], n: int, seed: int = config.SAMPLE_SEED) -> list[dict]:
