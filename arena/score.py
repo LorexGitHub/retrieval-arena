@@ -1,7 +1,7 @@
 """Stages `similarity` and `score`: assemble the trial table (spec §10).
 
-trials.parquet: one row per trial (query × condition) with retrieval metrics (retriever
-conditions only; anchors carry none), answer metrics, judge verdicts and secondary scores.
+trials.parquet: one row per trial (query × condition × generator) with retrieval metrics (retriever
+conditions only; anchors carry none), answer metrics, the tie-break judge's verdict and secondary scores.
 """
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ import pandas as pd
 from . import config, metrics
 from .config import condition_kind
 from .datasets import Dataset
-from .io import Appender, read_jsonl
+from .io import Appender, generator_of, read_jsonl, trial_key
 from .retrieve import load_runs
 
 
@@ -21,10 +21,9 @@ def run_similarity(ds: Dataset, encoder=None, log=print) -> int:
     """Semantic similarity of answer vs best reference, with a model outside the roster."""
     d = config.dataset_dir(ds.name)
     out = d / "similarity.jsonl"
-    done = {(r["qid"], r["condition"]) for r in read_jsonl(out)}
+    done = {trial_key(r) for r in read_jsonl(out)}
     keep = {q["qid"] for q in ds.queries}
-    gens = [g for g in read_jsonl(d / "generations.jsonl")
-            if g["qid"] in keep and (g["qid"], g["condition"]) not in done]
+    gens = [g for g in read_jsonl(d / "generations.jsonl") if g["qid"] in keep and trial_key(g) not in done]
     if not gens:
         return 0
     if encoder is None:
@@ -41,23 +40,20 @@ def run_similarity(ds: Dataset, encoder=None, log=print) -> int:
             batch = gens[s:s + 256]
             av = encoder([g["answer"] or " " for g in batch])
             for g, v in zip(batch, av):
-                w.write({"qid": g["qid"], "condition": g["condition"],
+                w.write({"qid": g["qid"], "condition": g["condition"], "generator": generator_of(g),
                          "semantic_similarity": float(np.max(ref_vecs[g["qid"]] @ v))})
     return len(gens)
 
 
-def _latest(rows, key=("qid", "condition")) -> dict:
-    out = {}
-    for r in rows:
-        out[tuple(r[k] for k in key)] = r  # later lines win (re-judged trials)
-    return out
+def _latest(rows) -> dict:
+    return {trial_key(r): r for r in rows}  # later lines win (re-judged trials)
 
 
 def build_trials(ds: Dataset) -> pd.DataFrame:
     d = config.dataset_dir(ds.name)
     runs = load_runs(ds.name)
     gens = _latest(read_jsonl(d / "generations.jsonl"))
-    judg = _latest(read_jsonl(d / "judgments.jsonl"))
+    judg = _latest(r for r in read_jsonl(d / "judgments.jsonl") if r["judge"] == config.JUDGES[0])
     sec = _latest(read_jsonl(d / "secondary.jsonl"))
     sim = _latest(read_jsonl(d / "similarity.jsonl"))
     for name, stage in (("generator", gens), ("judge", judg)):
@@ -67,13 +63,13 @@ def build_trials(ds: Dataset) -> pd.DataFrame:
 
     qmap = {q["qid"]: q for q in ds.queries}
     rows: list[dict] = []
-    for (qid, cond), g in gens.items():
+    for (qid, cond, gen), g in gens.items():
         q = qmap.get(qid)
         if q is None:
             continue
         gold = q["gold"]
         row = {"dataset": ds.name, "query_id": qid, "condition": cond, "kind": condition_kind(cond),
-               "n_gold": len(gold), "answer": g["answer"], "generator": g.get("generator"),
+               "n_gold": len(gold), "answer": g["answer"], "generator": gen,
                "gen_wall_s": g.get("wall_s"), "prompt_tokens": g.get("prompt_tokens"), "exploration": q["exploration"]}
         if cond in runs and qid in runs[cond]:
             ranked = runs[cond][qid]["ids"]
@@ -84,13 +80,13 @@ def build_trials(ds: Dataset) -> pd.DataFrame:
             row["top10_ids"] = json.dumps(ranked[:10])
             row["top10_scores"] = json.dumps(runs[cond][qid]["scores"][:10])
         row.update(metrics.answer_metrics(g["answer"], q["answers"]))
-        j = judg.get((qid, cond))
+        j = judg.get((qid, cond, gen))
         row["judge_correct"] = j.get("correct") if j else None
         row["judge_status"] = j.get("status") if j else "missing"
-        s = sec.get((qid, cond))
+        s = sec.get((qid, cond, gen))
         row["faithfulness"] = s.get("faithfulness") if s else None
         row["relevancy"] = s.get("relevancy") if s else None
-        sm = sim.get((qid, cond))
+        sm = sim.get((qid, cond, gen))
         row["semantic_similarity"] = sm.get("semantic_similarity") if sm else None
         if "source" in q:
             row["source"] = q["source"]
@@ -99,7 +95,7 @@ def build_trials(ds: Dataset) -> pd.DataFrame:
     if not df.empty:
         for col in ("judge_correct", "faithfulness", "relevancy", "semantic_similarity"):
             df[col] = pd.to_numeric(df[col], errors="coerce")
-        df = df.sort_values(["query_id", "condition"]).reset_index(drop=True)
+        df = df.sort_values(["query_id", "condition", "generator"]).reset_index(drop=True)
     return df
 
 
@@ -138,6 +134,7 @@ def write_trials(ds: Dataset, log=print) -> str:
     path = config.dataset_dir(ds.name) / "trials.parquet"
     df.to_parquet(path, index=False)
     df.drop(columns=[c for c in ("top10_ids", "top10_scores") if c in df]).to_csv(path.with_suffix(".csv"), index=False)
-    by = df.groupby("condition").agg(trials=("query_id", "size"), judged=("judge_correct", "count")) if not df.empty else df
+    by = (df.groupby(["generator", "condition"]).agg(trials=("query_id", "size"), judged=("judge_correct", "count"))
+          if not df.empty else df)
     log(f"wrote {path} ({len(df)} trials)\n{by}")
     return str(path)

@@ -28,14 +28,17 @@ def _is_llama31_8b(name: str) -> bool:
     return model_family(name) == "llama" and "3.1" in n and "8b" in n
 
 
-def check_model_pair(generator: str, judge: str) -> None:
-    """Constraints of spec §4: a judge from another family than the generator (against
-    self-preference), and a generator that is not Llama-3.1-8B (MIRAGE filtered with it)."""
-    if _is_llama31_8b(generator):
-        raise LLMError(f"generator {generator!r} is Llama-3.1-8B, which MIRAGE used to filter its queries (spec §4)")
-    if model_family(generator) == model_family(judge):
-        raise LLMError(f"generator {generator!r} and judge {judge!r} are from the same family "
-                       f"({model_family(judge)}); the spec requires a different-family judge (§4)")
+def check_families(generators: tuple[str, ...], judges: tuple[str, ...]) -> None:
+    """Spec §4 and spec amendments §0: no generator is Llama-3.1-8B (MIRAGE filtered with it), and
+    every judge comes from a family apart from every generator (self-preference) and every other judge."""
+    for g in generators:
+        if _is_llama31_8b(g):
+            raise LLMError(f"generator {g!r} is Llama-3.1-8B, which MIRAGE used to filter its queries (spec §4)")
+    for i, j in enumerate(judges):
+        for other in (*generators, *judges[:i]):
+            if model_family(other) == model_family(j):
+                raise LLMError(f"judge {j!r} and {other!r} are from the same family ({model_family(j)}); "
+                               f"every judge needs a family of its own (spec amendments §0)")
 
 
 class LLM(Protocol):
