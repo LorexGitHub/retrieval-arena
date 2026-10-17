@@ -57,6 +57,18 @@ def cmd_check(a):
     return 0 if ok else 1
 
 
+def cmd_check_models(a):
+    from . import datasets, manifest, model_check
+    from .llm import check_families
+    check_families(config.GENERATORS, config.JUDGES)
+    report = model_check.run(datasets.load(a.dataset), log=log)
+    (config.dataset_dir(a.dataset) / "model_check.json").write_text(json.dumps(report, indent=1))
+    log("wrote", manifest.write(a.dataset))
+    ok = model_check.passed(report)
+    log("every model accepted the request, returned no reasoning and has a digest" if ok else "check-models FAILED")
+    return 0 if ok else 1
+
+
 def cmd_corpus(a):
     from . import datasets
     ds = datasets.load_hf(a.dataset)
@@ -201,6 +213,7 @@ def main(argv=None):
         return s
 
     add("check", cmd_check, "verify packages and Ollama models")
+    add("check-models", cmd_check_models, "20 requests per generator and judge at OLLAMA_URL (before the HPC run)")
     add("corpus", cmd_corpus, "build corpus + query sample from Hugging Face")
     add("relabel", cmd_relabel, "gold chunks by answer containment (before generate)")
     s = add("retrieve", cmd_retrieve, "BM25 + embedding-model rankings (embeds corpus once per model)")

@@ -41,6 +41,12 @@ def check_families(generators: tuple[str, ...], judges: tuple[str, ...]) -> None
                                f"every judge needs its own family (spec amendments §0)")
 
 
+def reasoning_text(message: dict) -> str:
+    """Reasoning a model returned although thinking is off: Ollama's `thinking` field or a <think> block."""
+    block = re.search(r"<think>(.*?)</think>", message.get("content", ""), re.DOTALL)
+    return (message.get("thinking") or "") + (block.group(1) if block else "")
+
+
 class LLM(Protocol):
     model: str
 
@@ -76,7 +82,7 @@ class OllamaLLM:
                 d = self._post("/api/chat", body)
                 return {"text": d["message"]["content"].strip(), "wall_s": round(time.time() - t0, 3),
                         "prompt_tokens": d.get("prompt_eval_count"), "output_tokens": d.get("eval_count"),
-                        "model": d.get("model", self.model)}
+                        "model": d.get("model", self.model), "reasoning": reasoning_text(d["message"])}
             except urllib.error.HTTPError as e:
                 if e.code == 404:
                     raise LLMError(f"model {self.model!r} not found in Ollama: run `ollama pull {self.model}`") from e
@@ -117,7 +123,7 @@ class FakeLLM:
     def chat(self, system: str, user: str, *, options: dict, schema: dict | None = None) -> dict:
         self.calls.append((system, user))
         return {"text": self.responder(system, user), "wall_s": 0.0, "prompt_tokens": len(user.split()),
-                "output_tokens": 1, "model": self.model}
+                "output_tokens": 1, "model": self.model, "reasoning": ""}
 
     def digest(self) -> str:
         return "fake"

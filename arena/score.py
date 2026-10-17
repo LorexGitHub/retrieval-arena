@@ -146,5 +146,6 @@ def write_trials(ds: Dataset, log=print) -> str:
     df.to_parquet(path, index=False)
     df.drop(columns=[c for c in ("top10_ids", "top10_scores") if c in df]).to_csv(path.with_suffix(".csv"), index=False)
     by = df.groupby("condition").agg(trials=("query_id", "size"), judged=("judge_correct", "count")) if not df.empty else df
-    log(f"wrote {path} ({len(df)} trials)\n{by}\njudge agreement: {stats.judge_agreement(df) if not df.empty else None}")
+    agreement = stats.judge_agreement(df) if not df.empty else None
+    log(f"wrote {path} ({len(df)} trials)\n{by}\njudge agreement: {agreement}")
     return str(path)

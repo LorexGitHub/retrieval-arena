@@ -27,6 +27,18 @@ the spec. `generate --generator TAG` and `judge --judge TAG` run one of them; by
 `check`, `generate` and `judge` refuse a judge that shares a family with a generator or another judge,
 and a Llama-3.1-8B generator (spec §4, spec amendments §0).
 
+Before the HPC run, point `OLLAMA_URL` at the HPC's `ollama serve` and check every model with the
+run's own request (spec amendments §9 step 2; needs `corpus` and `relabel` first):
+
+```powershell
+$env:OLLAMA_URL="http://<hpc-host>:11434"
+python -m arena check-models --dataset repliqa   # 20 requests per model -> data/v2/repliqa/model_check.json
+```
+
+It passes when each of the six models accepts the request (temperature 0, seed 42, `num_ctx`
+8192, the output limit, `think: false`), returns no reasoning text, and has a digest; the manifest
+records the digests. Keep its output with the run notes.
+
 ## 1. Smoke test (≈ 30–40 min)
 
 ```powershell
