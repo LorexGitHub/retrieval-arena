@@ -22,7 +22,9 @@ def run_similarity(ds: Dataset, encoder=None, log=print) -> int:
     d = config.dataset_dir(ds.name)
     out = d / "similarity.jsonl"
     done = {(r["qid"], r["condition"]) for r in read_jsonl(out)}
-    gens = [g for g in read_jsonl(d / "generations.jsonl") if (g["qid"], g["condition"]) not in done]
+    keep = {q["qid"] for q in ds.queries}
+    gens = [g for g in read_jsonl(d / "generations.jsonl")
+            if g["qid"] in keep and (g["qid"], g["condition"]) not in done]
     if not gens:
         return 0
     if encoder is None:
@@ -30,7 +32,6 @@ def run_similarity(ds: Dataset, encoder=None, log=print) -> int:
         model = SentenceTransformer(config.SIMILARITY_MODEL, device="cpu", revision=config.SIMILARITY_REVISION)
         encoder = lambda texts: model.encode(texts, normalize_embeddings=True, convert_to_numpy=True,  # noqa: E731
                                              show_progress_bar=False)
-    qmap = {q["qid"]: q for q in ds.queries}
     ref_vecs = {}
     for q in ds.queries:
         ref_vecs[q["qid"]] = encoder(q["answers"])
@@ -40,8 +41,8 @@ def run_similarity(ds: Dataset, encoder=None, log=print) -> int:
             batch = gens[s:s + 256]
             av = encoder([g["answer"] or " " for g in batch])
             for g, v in zip(batch, av):
-                sim = float(np.max(ref_vecs[g["qid"]] @ v)) if g["qid"] in qmap else None
-                w.write({"qid": g["qid"], "condition": g["condition"], "semantic_similarity": sim})
+                w.write({"qid": g["qid"], "condition": g["condition"],
+                         "semantic_similarity": float(np.max(ref_vecs[g["qid"]] @ v))})
     return len(gens)
 
 
@@ -73,7 +74,7 @@ def build_trials(ds: Dataset) -> pd.DataFrame:
         gold = q["gold"]
         row = {"dataset": ds.name, "query_id": qid, "condition": cond, "kind": condition_kind(cond),
                "n_gold": len(gold), "answer": g["answer"], "generator": g.get("generator"),
-               "gen_wall_s": g.get("wall_s"), "prompt_tokens": g.get("prompt_tokens")}
+               "gen_wall_s": g.get("wall_s"), "prompt_tokens": g.get("prompt_tokens"), "exploration": q["exploration"]}
         if cond in runs and qid in runs[cond]:
             ranked = runs[cond][qid]["ids"]
             fr = metrics.first_gold_rank(ranked, gold)

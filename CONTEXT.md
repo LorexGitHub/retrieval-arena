@@ -58,6 +58,14 @@ _Avoid_: ground truth, gold document, positive
 The annotated correct answer to a query, against which answer correctness is judged.
 _Avoid_: ground truth, gold answer, expected output
 
+**Exploration set**:
+The 150 queries of a dataset that the trial run used, marked by the `exploration` flag in the query sample.
+_Avoid_: pilot
+
+**Confirmation set**:
+The other 1,250 queries of a dataset; the main question and the metric comparison are answered on them.
+_Avoid_: test set, holdout
+
 ### Measurement
 
 **Trial**:

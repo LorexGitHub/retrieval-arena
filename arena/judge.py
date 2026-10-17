@@ -61,10 +61,8 @@ def judge_one(llm: LLM, query: str, refs: list[str], answer: str) -> dict:
 
 def run(ds: Dataset, llm: LLM, secondary: bool = True, limit: int | None = None, log=print) -> int:
     d = config.dataset_dir(ds.name)
-    gens = list(read_jsonl(d / "generations.jsonl"))
-    if limit:
-        keep = {q["qid"] for q in ds.queries[:limit]}
-        gens = [g for g in gens if g["qid"] in keep]
+    keep = {q["qid"] for q in (ds.queries[:limit] if limit else ds.queries)}
+    gens = [g for g in read_jsonl(d / "generations.jsonl") if g["qid"] in keep]
     qmap = {q["qid"]: q for q in ds.queries}
     chunk_text = {c["id"]: c["text"] for c in ds.chunks}
 

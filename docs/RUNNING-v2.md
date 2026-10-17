@@ -41,7 +41,7 @@ clearly above No-Context. If anything fails here, send me the output.
 ## 2. Retrieval: RepLiQA (overnight, Ollama may be closed)
 
 ```powershell
-python -m arena corpus   --dataset repliqa      # downloads repliqa_4, writes corpus + 700 queries
+python -m arena corpus   --dataset repliqa      # downloads repliqa_4, writes corpus + 1,400 queries
 python -m arena retrieve --dataset repliqa      # BM25, then 10 embedding models, one after another
 python -m arena status   --dataset repliqa
 ```
@@ -57,13 +57,13 @@ run the spec's fallback instead:
 python -m arena retrieve --dataset repliqa --models gte-base --skip-bm25
 ```
 
-## 3. Pilot on 150 queries + judge validation (≈ 4 h compute + your annotation time)
+## 3. Exploration set (150 queries) + judge validation (≈ 4 h compute + your annotation time)
 
 This validates the judge **before** spending ~14 h on judging.
 
 ```powershell
-python -m arena generate --dataset repliqa --limit 150
-python -m arena judge    --dataset repliqa --limit 150
+python -m arena generate --dataset repliqa --set exploration
+python -m arena judge    --dataset repliqa --set exploration
 python -m arena score    --dataset repliqa
 python -m arena annotate --dataset repliqa --make     # 30 dev + 120 validation trials, blind
 python -m arena annotate --dataset repliqa            # label in the terminal: 1 / 0 / s / q

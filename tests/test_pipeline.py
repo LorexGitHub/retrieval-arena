@@ -30,7 +30,7 @@ def fake_judge(system, user):
 @pytest.fixture
 def run_all(tmp_data):
     ds = make_dataset(40)
-    datasets.save(ds, n_queries=40)
+    datasets.save(ds, [q["qid"] for q in ds.queries], n=40)
     ds = datasets.load("repliqa")
     retrieve.run_bm25(ds, log=lambda *a: None)
     for key, noise in (("good", 0.0), ("bad", 0.25)):
@@ -199,3 +199,16 @@ def test_rejudge_retries_parse_errors_only(run_all):
     second = score.build_trials(ds)
     assert second.judge_status.eq("ok").all()
     assert judge.run(ds, jud, secondary=False, log=lambda *a: None) == 0
+
+
+def test_retrieval_is_redone_for_a_sample_that_grew(tmp_data):
+    """A run file made for a smaller sample (the 700 before spec amendments §7.1, an old smoke run)
+    is not done: generation would find no ranking for the added queries."""
+    ds = make_dataset(40)
+    small = datasets.Dataset(ds.name, ds.chunks, ds.queries[:20])
+    for d in (small, ds):
+        retrieve.run_bm25(d, log=lambda *a: None)
+        retrieve.run_embedding(d, EmbeddingSpec("good", "fake/good", revision="fake"), HashEncoder(),
+                               log=lambda *a: None)
+    runs = retrieve.load_runs("repliqa")
+    assert len(runs["bm25"]) == len(runs["good"]) == 40
