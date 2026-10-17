@@ -51,7 +51,7 @@ The one shared set of chunks that every retriever condition searches, for every 
 _Avoid_: dataset, documents, knowledge base
 
 **Gold chunk** (Gold-Chunk):
-A chunk annotated as answering a query; it is the Oracle's context and the relevance label for retrieval metrics. A query may have more than one.
+A chunk that answers a query: a chunk of the annotated passage that holds at least half of the reference answer's content words (or the best such chunk if none does). It is the Oracle's context and the relevance label for retrieval metrics. A query may have more than one.
 _Avoid_: ground truth, gold document, positive
 
 **Reference answer** (Referenzantwort):

@@ -3,7 +3,7 @@
 import pandas as pd
 import pytest
 
-from arena import cli, config, datasets, retrieve, score
+from arena import cli, config, datasets, relabel, retrieve, score
 from arena.io import read_jsonl
 from arena.llm import FakeLLM
 
@@ -16,6 +16,7 @@ EXPLORATION = {f"q{i:03d}" for i in range(0, 40, 2)}
 @pytest.fixture
 def two_sets(tmp_data, monkeypatch):
     datasets.save(make_dataset(40), sorted(EXPLORATION), n=40)  # the 20 odd qids are drawn: confirmation
+    relabel.run("repliqa")
     retrieve.run_bm25(datasets.load("repliqa"), log=lambda *a: None)
     gen, jud = FakeLLM(fake_generator, "fake-gen"), FakeLLM(fake_judge, "fake-judge")
     monkeypatch.setattr(cli, "_llm", lambda model: gen if model == config.GENERATOR_MODEL else jud)

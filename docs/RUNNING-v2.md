@@ -42,6 +42,7 @@ clearly above No-Context. If anything fails here, send me the output.
 
 ```powershell
 python -m arena corpus   --dataset repliqa      # downloads repliqa_4, writes corpus + 1,400 queries
+python -m arena relabel  --dataset repliqa      # gold chunks by answer containment; before any generation
 python -m arena retrieve --dataset repliqa      # BM25, then 10 embedding models, one after another
 python -m arena status   --dataset repliqa
 ```

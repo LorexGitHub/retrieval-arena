@@ -36,6 +36,8 @@ def context_for(condition: str, query: dict, chunk_text: dict[str, str], runs: d
 
 
 def run(ds: Dataset, llm: LLM, conditions: list[str] | None = None, limit: int | None = None, log=print) -> int:
+    if any("gold_coverage_ids" not in q for q in ds.queries):  # the Oracle reads the containment gold
+        raise RuntimeError(f"run `python -m arena relabel --dataset {ds.name}` before generating")
     d = config.dataset_dir(ds.name)
     out = d / "generations.jsonl"
     done = {(r["qid"], r["condition"]) for r in read_jsonl(out)}

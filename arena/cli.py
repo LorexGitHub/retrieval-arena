@@ -1,7 +1,7 @@
 """Command line: python -m arena <command> --dataset repliqa|mirage
 
 Order of a full run (one dataset):
-  check → corpus → retrieve → generate → judge → similarity → score
+  check → corpus → relabel → retrieve → generate → judge → similarity → score
   → annotate --make → annotate → retest → agreement
 Every command resumes where it stopped. Run `smoke` first on a new machine.
 generate, judge and similarity take `--set exploration | confirmation` (spec amendments §7.1); retrieve
@@ -63,6 +63,11 @@ def cmd_corpus(a):
     info = datasets.save(ds, datasets.first_sample(a.dataset))
     (config.dataset_dir(a.dataset) / "corpus_info.json").write_text(json.dumps(info, indent=1))
     log(json.dumps(info, indent=1))
+
+
+def cmd_relabel(a):
+    from . import relabel
+    log(json.dumps(relabel.run(a.dataset), indent=1))
 
 
 def cmd_retrieve(a):
@@ -160,8 +165,8 @@ def cmd_smoke(a):
     config.CACHE_DIR = main_cache
     a.models, a.skip_bm25, a.bm25_only = "minilm-l6,bge-small", False, False
     a.query_set, a.conditions, a.limit, a.no_secondary, a.make = None, None, 20, False, False
-    steps = [("check", cmd_check), ("corpus", cmd_corpus), ("retrieve", cmd_retrieve), ("generate", cmd_generate),
-             ("judge", cmd_judge), ("similarity", cmd_similarity), ("score", cmd_score)]
+    steps = [("check", cmd_check), ("corpus", cmd_corpus), ("relabel", cmd_relabel), ("retrieve", cmd_retrieve),
+             ("generate", cmd_generate), ("judge", cmd_judge), ("similarity", cmd_similarity), ("score", cmd_score)]
     for name, fn in steps:
         log(f"===== smoke: {name}")
         if fn(a) not in (None, 0):
@@ -192,6 +197,7 @@ def main(argv=None):
 
     add("check", cmd_check, "verify packages and Ollama models")
     add("corpus", cmd_corpus, "build corpus + query sample from Hugging Face")
+    add("relabel", cmd_relabel, "gold chunks by answer containment (before generate)")
     s = add("retrieve", cmd_retrieve, "BM25 + embedding-model rankings (embeds corpus once per model)")
     s.add_argument("--models", help="comma-separated roster keys (default: whole roster)")
     s.add_argument("--bm25-only", action="store_true")

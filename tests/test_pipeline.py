@@ -5,7 +5,7 @@ import re
 import pandas as pd
 import pytest
 
-from arena import annotate, config, datasets, generate, judge, retrieve, score, stats
+from arena import annotate, config, datasets, generate, judge, relabel, retrieve, score, stats
 from arena.config import EmbeddingSpec
 from arena.io import read_jsonl
 from arena.llm import FakeLLM
@@ -31,6 +31,7 @@ def fake_judge(system, user):
 def run_all(tmp_data):
     ds = make_dataset(40)
     datasets.save(ds, [q["qid"] for q in ds.queries], n=40)
+    relabel.run("repliqa")
     ds = datasets.load("repliqa")
     retrieve.run_bm25(ds, log=lambda *a: None)
     for key, noise in (("good", 0.0), ("bad", 0.25)):
