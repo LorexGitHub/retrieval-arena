@@ -149,6 +149,9 @@ BLOCK_1_DRAWN = [  # in draw order; keys and sizes as in docs/research/roster-bl
                   n_parameters=1_543_268_864, block=1, dtype="bfloat16"),
 ]
 BLOCK_1 = BLOCK_1_FIXED + BLOCK_1_DRAWN
+# The families whose sizes are compared step by step (spec amendments §5); stats.size_ladders orders
+# each by n_parameters. MiniLM-L6 reads 256 tokens and L12 128, so that step also changes input length.
+LADDERS = ("bge-en-v1.5", "all-MiniLM", "Qwen3-Embedding")
 
 ANCHORS = ("oracle", "no_context")
 BM25_KEY = "bm25"
