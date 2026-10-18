@@ -121,6 +121,7 @@ ANALYSES = {
     "risk_difference": lambda df: stats.risk_difference(df, query_set="all", n_boot=10),
     "metric_comparison": lambda df: stats.metric_comparison(df, query_set="all", n_boot=10),
     "bridge": lambda df: stats.bridge(df, query_set="all", n_boot=10),
+    "replication": lambda df: stats.replication(df, n_boot=10),
     "pre_registered": lambda df: stats.pre_registered(df, n_boot=10, n_perm=10),
     "saturation": lambda df: stats.saturation(df, n_boot=10),
     "stopping_rule": lambda df: stats.stopping_rule(df, n_boot=10),

@@ -493,6 +493,10 @@ Each model digest is recorded, as `manifest.py` does today
    correctness points (§2.3).
 9. **1,400 queries per dataset;** queries 1–150 stay the exploration set (§7.1).
 10. **Generators side by side** in the thesis (§10).
+11. **The analysis plan is frozen** in [analysis-plan.md](analysis-plan.md) under the tag
+    `prereg-analysis` (2026-10-18). With it: β_W is read against 0 and the SESOI, the MIRAGE
+    replication prediction stays, there is no PPI correction of the verdicts, and the θ sensitivity
+    is 0.6. The reasons are in that note.
 
 ## 9. Order of work
 

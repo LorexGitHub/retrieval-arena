@@ -470,6 +470,11 @@ def risk_difference(df: pd.DataFrame, metric: str = "hit@5", outcome: str = PRIM
     the slope of a linear probability model with query fixed effects over the 11 retriever
     conditions, with a cluster-bootstrap 95 % CI. `cluster="document"` resamples documents instead
     of queries, the robustness row."""
+    rd, _ = _risk_difference(df, metric, outcome, query_set, cluster, n_boot, seed)
+    return rd
+
+
+def _risk_difference(df, metric, outcome, query_set, cluster, n_boot, seed) -> tuple[dict, np.ndarray]:
     _check_one_generator(df)
     df = _query_set(df, query_set)
     (X, Y), idx, conds = _paired(df, [metric, outcome], retriever_conditions(df))
@@ -478,7 +483,34 @@ def risk_difference(df: pd.DataFrame, metric: str = "hit@5", outcome: str = PRIM
     point, boots = _fe_ols(dx[..., None], dy, _weights(units, n_boot, seed))
     return {"metric": metric, "outcome": outcome, "query_set": query_set, "cluster": cluster,
             "n_queries": len(idx), "n_clusters": len(set(units)), "n_conditions": len(conds),
-            "risk_difference": float(point[0]), "ci95": ci(boots[:, 0])}
+            "risk_difference": float(point[0]), "ci95": ci(boots[:, 0])}, boots[:, 0]
+
+
+def replication(df: pd.DataFrame, metric: str = "hit@5", outcome: str = PRIMARY, n_boot: int = 5000,
+                seed: int = 0) -> pd.DataFrame:
+    """The replication prediction β_W(MIRAGE) < β_W(RepLiQA), because the generators answer more of
+    MIRAGE without context (review board analysis plan, point 8; docs/analysis-plan.md). Pass the
+    trials of both datasets; one row per generator, on the confirmation queries. The datasets are
+    independent samples, each resampled on its own; the CI is that of the difference of the draws.
+    Verdict: confirmed (95 % CI of MIRAGE − RepLiQA below 0) / contradicted (above 0) / inconclusive.
+    Beside it, per dataset, P(correct | miss) over the retriever trials and No-Context's correctness
+    on the same queries."""
+    rows = []
+    for generator, g in df.groupby("generator", sort=False):
+        c = _query_set(g, "confirmation")
+        miss = c[_retriever_trials(c) & (c[metric] == 0)]
+        floor = {f"{name}_{col}": float(v) for name in ("repliqa", "mirage") for col, v in (
+            ("p_correct_miss", miss.loc[miss.dataset == name, outcome].mean()),
+            ("no_context", c.loc[(c.dataset == name) & (c.condition == "no_context")
+                                 & c.query_id.isin(miss.query_id), outcome].mean()))}
+        (rep, b_rep), (mir, b_mir) = (
+            _risk_difference(g[g.dataset == name], metric, outcome, "confirmation", "query", n_boot, seed + i)
+            for i, name in enumerate(("repliqa", "mirage")))
+        lo, hi = ci(b_mir - b_rep)
+        rows.append({"generator": generator, "repliqa": rep["risk_difference"], "mirage": mir["risk_difference"],
+                     "difference": mir["risk_difference"] - rep["risk_difference"], "ci95": [lo, hi],
+                     "verdict": "confirmed" if hi < 0 else "contradicted" if lo > 0 else "inconclusive", **floor})
+    return pd.DataFrame(rows)
 
 
 def _auc_parts(X: np.ndarray, Y: np.ndarray) -> tuple[np.ndarray, np.ndarray]:

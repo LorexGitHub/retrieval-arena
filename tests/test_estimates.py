@@ -157,6 +157,20 @@ def test_the_document_bootstrap_needs_document_ids():
         stats.risk_difference(df, cluster="document", n_boot=10)
 
 
+def test_the_replication_prediction_reads_the_difference_per_generator():
+    df = pd.concat([trials(beta=0.6, generator="smaller", seed=1),
+                    trials(beta=0.3, generator="smaller", dataset="mirage", seed=2),
+                    trials(beta=0.3, generator="same", seed=3),
+                    trials(beta=0.3, generator="same", dataset="mirage", seed=4),
+                    trials(beta=0.3, generator="larger", seed=5),
+                    trials(beta=0.6, generator="larger", dataset="mirage", seed=6)], ignore_index=True)
+    rep = stats.replication(df, n_boot=300).set_index("generator")
+    assert rep.verdict.to_dict() == {"smaller": "confirmed", "same": "inconclusive", "larger": "contradicted"}
+    assert covers(rep.loc["smaller", "ci95"], -0.3)
+    # P(correct | miss) is the query's base rate, U(0.05, 0.2); No-Context is drawn at 0.1
+    assert rep.repliqa_p_correct_miss.between(0.1, 0.15).all() and rep.mirage_no_context.between(0.07, 0.13).all()
+
+
 # --------------------------------------------------------------------------- model comparison
 
 def test_nine_contrasts_against_the_best_recover_the_gaps():
