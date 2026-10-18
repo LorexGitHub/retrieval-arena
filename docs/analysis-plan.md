@@ -1,11 +1,11 @@
 # Analysis plan, frozen before the confirmation queries are scored
 
-Status: **draft 2026-10-18, awaiting David's approval.** Once approved, the git tag
-`prereg-analysis` marks the commit that holds this note and the analysis code. Tag commit: ____.
-Date: ____.
+Status: **frozen.** The git tag `prereg-analysis` marks the commit that holds this note and the
+analysis code; `git show prereg-analysis` gives its hash and date.
 
 This note lists every choice fixed before any confirmation query gets a verdict (spec amendments
-§9 step 5, review board pre-run steps 3 and 9). It collects choices made elsewhere and adds none.
+§9 step 5, review board pre-run steps 3 and 9). It collects choices made elsewhere, plus four decided on 2026-10-18
+(last section).
 Each line names where the choice is argued and where the code implements it. Terms follow
 [CONTEXT.md](../CONTEXT.md).
 
@@ -72,6 +72,8 @@ Each line names where the choice is argued and where the code implements it. Ter
   (`annotate.caveat`).
 - **Also reported:** Fleiss' κ among the three judges over every main-run trial. Also gemma4:12b
   alone as a sensitivity outcome. The pilot κ of 0.873 is reported as the pilot result only.
+- **No correction of verdicts by the human labels** (decision 3 below). The labels validate the
+  judges; they do not adjust their scores.
 
 ## 4. Relevance label
 
@@ -102,7 +104,14 @@ Resampling unit is the query: cluster bootstrap with 5,000 draws, percentile int
 - **Reading rule for (c):** a metric is *better* than Hit@5 if the 95% CI of its AUC difference
   lies wholly above 0. It is *equivalent* if the CI lies wholly within ±0.02. Otherwise it is
   *inconclusive*.
-- **Reading rule for (a):** see open point 1.
+- **Reading rule for (a):** Hit@5 *predicts* correctness within a query if the 95% CI of β_W lies
+  wholly above 0. The effect is *practically relevant* if the lower bound is at least the SESOI of
+  0.05. The reading table on r_rm in evaluation-design §5.1 is reported as a descriptive reading.
+- **(d) Replication prediction:** β_W(MIRAGE) < β_W(RepLiQA), because the generators answer more
+  of MIRAGE without context. The datasets are independent samples, so each is resampled on its
+  own and the CI is that of the difference of the draws. *Confirmed* if the 95% CI of
+  MIRAGE − RepLiQA lies below 0, *contradicted* if above 0, otherwise *inconclusive*
+  (`stats.replication`). P(correct | miss) is reported per dataset next to No-Context.
 - **Descriptive:** the pooled, within-query and between-query associations of
   `stats.predictive_validity` (Pearson r, Kendall τ-b, rmcorr, within/between slopes, R², ICC).
   Also the share of queries whose metric varies across conditions. Metrics are not ranked by ΔR².
@@ -179,20 +188,25 @@ These are labelled as such in the thesis:
 - condition-level correlations over the 11 retriever conditions (n = 11, ecological) and the
   comparison with MTEB ranks
 
-## Open points for approval
+## Decisions taken 2026-10-18
 
-1. **Reading rule of the main question's β_W.** The board plan fixes estimand (a) but gives it
-   no reading rule. evaluation-design §5.1 reads r_rm instead, with thresholds 0.5 and 0.3 that
-   are marked as a proposal. Proposal: β_W *predicts* correctness within a query if its 95% CI
-   lies above 0, and it is *practically relevant* if the lower bound is at least the SESOI of
-   0.05. The §5.1 table on r_rm is reported as a descriptive reading. David decides.
-2. **MIRAGE replication prediction.** The board plan (point 8) predicts β_W(MIRAGE) <
-   β_W(RepLiQA), tested by the CI of the difference. No code computes it yet. Either add it
-   before the tag (a small function over two `risk_difference` results) or drop it here with a
-   reason.
-3. **Judge correction (PPI).** The board plan (point 7) planned PPI-corrected correctness from
-   extra No-Context labels. Spec amendments §3.2 dropped those label sets, and the 150 labels
-   leave about 3 per condition. Proposal: drop PPI and keep only the per-generator caveat rule of
-   §1.3.
-4. **θ sensitivity.** The board plan named θ = 0.3 and 0.7; ticket 05 implemented θ = 0.6.
-   Proposal: θ = 0.6 as listed in section 4.
+David decided these before the tag, on points the earlier plans left open or contradicted.
+
+1. **Reading rule of β_W** (section 5). The board plan fixed the estimand but no reading rule;
+   evaluation-design §5.1 proposed one on r_rm instead. β_W is read against 0 and the SESOI, and
+   the r_rm table becomes descriptive.
+2. **The MIRAGE replication prediction stays** (section 5, (d)), as the board analysis plan,
+   point 8, proposed. `stats.replication` was added for it before the tag.
+3. **No PPI correction of the verdicts.** The board analysis plan, point 7, planned
+   prediction-powered inference (Angelopoulos et al., 2023) from extra No-Context labels. Spec
+   amendments §3.2 dropped those labels, and the remaining 150 leave about 3 per condition and
+   generator. The trial run's rule of thumb is 20 per condition (llm-judge-methodology.md), from
+   about 21 labels per condition whose correction still ranged from −0.05 to +0.14. Per-condition
+   correction runs per generator and dataset: 13 conditions × 3 generators × 2 datasets = 78 cells,
+   so 20 labels each come to about 1,560 labels. Even then the correction's 95% CI is about ±0.12
+   (computed from the trial run's 7% judge–human disagreement), wider than the SESOI. Reaching
+   ±0.05 needs about 110 labels per cell, about 8,700 in total (computed). The thesis states as a
+   limitation that the judges are validated, not corrected. The trial run's PPI result, which kept
+   the order of the conditions apart from one tie, is reported as a pilot finding.
+4. **θ sensitivity at 0.6** (section 4). The board analysis plan named θ = 0.3 and 0.7; ticket 05
+   implemented 0.6, which stays.
