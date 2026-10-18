@@ -34,7 +34,8 @@ def load_sentence_transformer(spec: EmbeddingSpec, device: str = "cpu"):
     from sentence_transformers.sentence_transformer.modules import Pooling, Transformer
     hub = {"revision": spec.revision, "trust_remote_code": spec.trust_remote_code}
     if not spec.code_revision:
-        return SentenceTransformer(spec.hf_id, device=device, **hub)
+        dtype = {"model_kwargs": {"dtype": spec.dtype}} if spec.dtype else {}
+        return SentenceTransformer(spec.hf_id, device=device, **hub, **dtype)
     # SentenceTransformer(hf_id, model_kwargs=...) pops code_revision before it builds the Transformer
     # module (sentence-transformers 5.7, base/model.py _load_module_class_from_ref), so the remote
     # modeling code would come from main. Building the modules of nomic's modules.json here keeps the pin.
@@ -71,6 +72,33 @@ class SentenceTransformerEncoder:
         return self.model.encode([prompt + t for t in texts], batch_size=self.batch_size,
                                  normalize_embeddings=True, convert_to_numpy=True,
                                  show_progress_bar=False).astype(np.float32)
+
+
+CHECK_CHUNK = " ".join(("The committee approved the budget for the new library after a long debate about "
+                        "opening hours, staff and the cost of heating the old building in winter. " * 10
+                        ).split()[:config.CHUNK_WORDS])  # as long as a RepLiQA window
+
+
+def load_and_encode(spec: EmbeddingSpec, load=SentenceTransformerEncoder, n_chunks: int = 8) -> dict:
+    """Board step 6: load the model, encode `n_chunks` chunks of 250 words, report what it really uses."""
+    out = {"key": spec.key, "ok": False, "max_seq_length": None, "dimension": None, "seconds_per_chunk": None,
+           "error": None}
+    try:
+        encoder = load(spec)
+        encoder.encode([CHECK_CHUNK], is_query=True)  # warm-up, so the timing leaves out first-call setup
+        t = time.perf_counter()
+        vecs = encoder.encode([CHECK_CHUNK] * n_chunks, is_query=False)
+        out["seconds_per_chunk"] = (time.perf_counter() - t) / n_chunks
+    except Exception as e:  # noqa: BLE001 -- the check reports any failure to load or encode
+        out["error"] = f"{type(e).__name__}: {e}"
+        return out
+    out["max_seq_length"], out["dimension"] = encoder.max_seq_length, vecs.shape[1]
+    if len(vecs) != n_chunks:
+        out["error"] = f"{len(vecs)} vectors for {n_chunks} chunks"
+    elif not np.allclose(np.linalg.norm(vecs, axis=1), 1, atol=1e-3):
+        out["error"] = "vectors are not unit length"
+    out["ok"] = out["error"] is None
+    return out
 
 
 def rank_exact(query_vecs: np.ndarray, doc_vecs: np.ndarray, doc_ids: list[str], top_n: int,

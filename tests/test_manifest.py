@@ -36,6 +36,8 @@ def test_manifest_pins_every_dataset_and_model_revision(tmp_data):
     for s in specs:
         assert len(s.revision) == 40 and m["embedding_roster"][s.key]["revision"] == s.revision
         assert f"@{s.revision}" in m["embedding_roster"][s.key]["fingerprint"]
+        assert {k: m["embedding_roster"][s.key][k] for k in ("block", "family", "n_parameters", "dtype")} == \
+            {"block": s.block, "family": s.family, "n_parameters": s.n_parameters, "dtype": s.dtype}
     nomic = config.roster(["nomic"])[0]
     assert len(nomic.code_revision) == 40 and m["embedding_roster"]["nomic"]["code_revision"] == nomic.code_revision
     assert m["similarity_model"] == {"hf_id": config.SIMILARITY_MODEL, "revision": config.SIMILARITY_REVISION}

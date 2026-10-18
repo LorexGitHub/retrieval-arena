@@ -48,6 +48,7 @@ SIMILARITY_REVISION = "842eaed40bee4d61673a81c92d5689a8fed7a09f"
 MAX_SEQ_LENGTH = 512     # cap on each model's native max length (board step 2)
 
 BGE_Q = "Represent this sentence for searching relevant passages: "
+QWEN3_Q = "Instruct: Given a web search query, retrieve relevant passages that answer the query\nQuery:"
 
 
 @dataclass(frozen=True)
@@ -61,49 +62,101 @@ class EmbeddingSpec:
     extra: dict = field(default_factory=dict)
     revision: str = field(kw_only=True)  # Hugging Face commit SHA of hf_id
     code_revision: str | None = field(default=None, kw_only=True)  # commit SHA of the repo holding remote code
+    family: str = field(kw_only=True)  # the series a size ladder groups by (spec amendments §5)
+    n_parameters: int = field(kw_only=True)  # MTEB's count at tag 2.24.14, embedding layer included (§5)
+    block: int = field(default=0, kw_only=True)  # 0: the roster of spec §2; 1: spec amendments §4.2
+    dtype: str | None = field(default=None, kw_only=True)  # torch dtype to load in; None = the default float32
 
     def fingerprint(self, max_seq_length: int | None) -> str:
         """The cache key passes the length the loaded model really uses; None reads `native`."""
         code = f"|code@{self.code_revision}" if self.code_revision else ""
+        dtype = f"|dtype={self.dtype}" if self.dtype else ""
         return (f"{self.hf_id}@{self.revision}{code}|q={self.query_prompt!r}|d={self.doc_prompt!r}"
-                f"|len={max_seq_length or 'native'}|norm")
+                f"|len={max_seq_length or 'native'}{dtype}|norm")
 
 
 ROSTER: list[EmbeddingSpec] = [
     EmbeddingSpec("minilm-l6", "sentence-transformers/all-MiniLM-L6-v2",
-                  revision="1110a243fdf4706b3f48f1d95db1a4f5529b4d41"),
+                  revision="1110a243fdf4706b3f48f1d95db1a4f5529b4d41", family="all-MiniLM", n_parameters=22_713_216),
     EmbeddingSpec("minilm-l12", "sentence-transformers/all-MiniLM-L12-v2",
-                  revision="a50ef00143b4d5391434df20ae11632588ac25be"),
+                  revision="a50ef00143b4d5391434df20ae11632588ac25be", family="all-MiniLM", n_parameters=33_360_000),
     EmbeddingSpec("mpnet", "sentence-transformers/all-mpnet-base-v2",
-                  revision="e8c3b32edf5434bc2275fc9bab85f82640a19130"),
+                  revision="e8c3b32edf5434bc2275fc9bab85f82640a19130", family="all-mpnet", n_parameters=109_486_464),
     EmbeddingSpec("e5-small", "intfloat/e5-small-v2", "query: ", "passage: ",
-                  revision="ffb93f3bd4047442299a41ebb6fa998a38507c52"),
-    EmbeddingSpec("gte-small", "thenlper/gte-small", revision="17e1f347d17fe144873b1201da91788898c639cd"),
-    EmbeddingSpec("bge-small", "BAAI/bge-small-en-v1.5", BGE_Q, revision="5c38ec7c405ec4b44b94cc5a9bb96e735b38267a"),
-    EmbeddingSpec("bge-base", "BAAI/bge-base-en-v1.5", BGE_Q, revision="a5beb1e3e68b9ab74eb54cfd186867f64f240e1a"),
+                  revision="ffb93f3bd4047442299a41ebb6fa998a38507c52", family="e5-v2", n_parameters=33_000_000),
+    EmbeddingSpec("gte-small", "thenlper/gte-small",
+                  revision="17e1f347d17fe144873b1201da91788898c639cd", family="gte", n_parameters=33_360_512),
+    EmbeddingSpec("bge-small", "BAAI/bge-small-en-v1.5", BGE_Q,
+                  revision="5c38ec7c405ec4b44b94cc5a9bb96e735b38267a", family="bge-en-v1.5", n_parameters=33_400_000),
+    EmbeddingSpec("bge-base", "BAAI/bge-base-en-v1.5", BGE_Q,
+                  revision="a5beb1e3e68b9ab74eb54cfd186867f64f240e1a", family="bge-en-v1.5", n_parameters=109_000_000),
     EmbeddingSpec("nomic", "nomic-ai/nomic-embed-text-v1.5", "search_query: ", "search_document: ",
                   trust_remote_code=True, revision="e9b6763023c676ca8431644204f50c2b100d9aab",
-                  code_revision="7710840340a098cfb869c4f65e87cf2b1b70caca"),  # nomic-ai/nomic-bert-2048
-    EmbeddingSpec("bge-large", "BAAI/bge-large-en-v1.5", BGE_Q, revision="d4aa6901d3a41ba39fb536a557fa166f842b0e09"),
-    EmbeddingSpec("qwen3-0.6b", "Qwen/Qwen3-Embedding-0.6B",
-                  "Instruct: Given a web search query, retrieve relevant passages that answer the query\nQuery:",
-                  revision="97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3"),
+                  code_revision="7710840340a098cfb869c4f65e87cf2b1b70caca",  # nomic-ai/nomic-bert-2048
+                  family="nomic-embed-text", n_parameters=136_731_648),
+    EmbeddingSpec("bge-large", "BAAI/bge-large-en-v1.5", BGE_Q,
+                  revision="d4aa6901d3a41ba39fb536a557fa166f842b0e09", family="bge-en-v1.5", n_parameters=335_000_000),
+    EmbeddingSpec("qwen3-0.6b", "Qwen/Qwen3-Embedding-0.6B", QWEN3_Q,
+                  revision="97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3", family="Qwen3-Embedding",
+                  n_parameters=595_776_512),
 ]
 FALLBACKS = {"qwen3-0.6b": EmbeddingSpec("gte-base", "thenlper/gte-base",
-                                         revision="c078288308d8dee004ab72c6191778064285ec0c")}
+                                         revision="c078288308d8dee004ab72c6191778064285ec0c", family="gte",
+                                         n_parameters=109_482_752)}
 # Sensitivity conditions, keyed by the roster model they re-run with one setting changed (board
 # step 3). They are retrieved, generated and judged like the roster, but no confirmatory analysis
 # sees them; stats.sensitivity reports each on one line.
 SENSITIVITY = {"minilm-l12": EmbeddingSpec("minilm-l12-512", "sentence-transformers/all-MiniLM-L12-v2", max_len=512,
-                                           revision="a50ef00143b4d5391434df20ae11632588ac25be")}
+                                           revision="a50ef00143b4d5391434df20ae11632588ac25be", family="all-MiniLM",
+                                           n_parameters=33_360_000)}
+# Block 1 (spec amendments §4.2): the two larger steps of the Qwen3-Embedding ladder (§5), then one
+# model per cell as docs/research/roster-block/draw.py drew them. Every pre-registered analysis stays
+# on block 0 (§4.4). Models above 1B parameters load in bfloat16. Prompts are the ones MTEB's loader or
+# the model's own sentence-transformers config uses at the pinned commit; revisions are main on 2026-10-18.
+BLOCK_1_FIXED = [
+    EmbeddingSpec("qwen3-4b", "Qwen/Qwen3-Embedding-4B", QWEN3_Q, revision="5cf2132abc99cad020ac570b19d031efec650f2b",
+                  family="Qwen3-Embedding", n_parameters=4_021_774_336, block=1, dtype="bfloat16"),
+    EmbeddingSpec("qwen3-8b", "Qwen/Qwen3-Embedding-8B", QWEN3_Q, revision="1d8ad4ca9b3dd8059ad90a75d4983776a23d44af",
+                  family="Qwen3-Embedding", n_parameters=7_567_295_488, block=1, dtype="bfloat16"),
+]
+BLOCK_1_DRAWN = [  # in draw order; keys and sizes as in docs/research/roster-block/roster-block.tsv
+    EmbeddingSpec("sentence_croissant_alpha_v0.4", "manu/sentence_croissant_alpha_v0.4",
+                  revision="0ce6372e6a3c21134dcf26dcde13cca869c767fc", family="sentence_croissant",
+                  n_parameters=1_279_887_360, block=1, dtype="bfloat16"),
+    EmbeddingSpec("multilingual-e5-small", "intfloat/multilingual-e5-small", "query: ", "passage: ",
+                  revision="614241f622f53c4eeff9890bdc4f31cfecc418b3", family="multilingual-e5",
+                  n_parameters=118_000_000, block=1),
+    EmbeddingSpec("labse", "sentence-transformers/LaBSE",
+                  revision="836121a0533e5664b21c7aacc5d22951f2b8b25b", family="LaBSE",
+                  n_parameters=470_926_848, block=1),
+    EmbeddingSpec("static-retrieval-mrl-en-v1", "sentence-transformers/static-retrieval-mrl-en-v1",
+                  revision="f60985c706f192d45d218078e49e5a8b6f15283a", family="static-retrieval-mrl",
+                  n_parameters=31_254_528, block=1),
+    EmbeddingSpec("granite-embedding-125m-english", "ibm-granite/granite-embedding-125m-english",
+                  revision="4ab61ffd423be45cd932b21a7c696063d82bf45f", family="granite-embedding",
+                  n_parameters=124_645_632, block=1),
+    EmbeddingSpec("slx-v0.1", "brahmairesearch/slx-v0.1",
+                  revision="688c83fd1a7f34b25575a2bc26cfd87c11b4ce71", family="slx",
+                  n_parameters=22_713_216, block=1),
+    EmbeddingSpec("gemma-2b-embeddings", "Jaume/gemma-2b-embeddings",
+                  revision="86431f65d7c3f66b2af096c61e614a2958f191f1", family="gemma-2b-embeddings",
+                  n_parameters=2_506_172_416, block=1, dtype="bfloat16"),
+    EmbeddingSpec("granite-embedding-small-english-r2", "ibm-granite/granite-embedding-small-english-r2",
+                  revision="2ab6fa8ea2d674564defd37171ae19079b864b33", family="granite-embedding-r2",
+                  n_parameters=47_662_464, block=1),
+    EmbeddingSpec("inf-retriever-v1-1.5b", "infly/inf-retriever-v1-1.5b", QWEN3_Q + " ",  # its ST config adds the space
+                  revision="476f2840b314cce3ef5a1de240012069c55687fa", family="inf-retriever-v1",
+                  n_parameters=1_543_268_864, block=1, dtype="bfloat16"),
+]
+BLOCK_1 = BLOCK_1_FIXED + BLOCK_1_DRAWN
 
 ANCHORS = ("oracle", "no_context")
 BM25_KEY = "bm25"
 
 
 def roster(keys: list[str] | None = None) -> list[EmbeddingSpec]:
-    """Roster, then the sensitivity conditions, in spec order; `keys` may name fallbacks (e.g. gte-base)."""
-    default = ROSTER + list(SENSITIVITY.values())
+    """Block 0, the sensitivity conditions, then block 1; `keys` may name fallbacks (e.g. gte-base)."""
+    default = ROSTER + list(SENSITIVITY.values()) + BLOCK_1
     allspecs = {s.key: s for s in default + list(FALLBACKS.values())}
     if not keys:
         return default
@@ -111,6 +164,14 @@ def roster(keys: list[str] | None = None) -> list[EmbeddingSpec]:
     if unknown:
         raise KeyError(f"unknown embedding model(s): {unknown}; known: {sorted(allspecs)}")
     return [allspecs[k] for k in keys]
+
+
+_BLOCKS = {s.key: s.block for s in roster() + list(FALLBACKS.values())}
+
+
+def block_of(condition: str) -> int:
+    """The block of an embedding model's condition; BM25 and the anchors belong to block 0."""
+    return _BLOCKS.get(condition, 0)
 
 
 def condition_kind(condition: str) -> str:

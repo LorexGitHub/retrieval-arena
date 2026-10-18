@@ -13,7 +13,7 @@ import pandas as pd
 
 from . import config, metrics
 from .annotate import judge_agreement
-from .config import condition_kind
+from .config import block_of, condition_kind
 from .datasets import Dataset
 from .io import Appender, generator_of, read_jsonl, trial_key
 from .judge import panels, verdict_column
@@ -71,7 +71,7 @@ def build_trials(ds: Dataset) -> pd.DataFrame:
             continue
         gold = q["gold"]
         row = {"dataset": ds.name, "query_id": qid, "condition": cond, "kind": condition_kind(cond),
-               "n_gold": len(gold), "answer": g["answer"], "generator": gen,
+               "block": block_of(cond), "n_gold": len(gold), "answer": g["answer"], "generator": gen,
                "gen_wall_s": g.get("wall_s"), "prompt_tokens": g.get("prompt_tokens"), "exploration": q["exploration"]}
         if cond in runs and qid in runs[cond]:
             ranked = runs[cond][qid]["ids"]

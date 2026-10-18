@@ -332,3 +332,4 @@ Items 1–4 add about 4–4.5 pages. That fits only if it replaces material, for
 - The score is the mean of each task's `main_score` (nDCG@10) on the test split, pooled across result revisions.
 - The bootstrap resamples embedding models 2,000 times with seed 0.
 - The scripts were throwaway and are not in the repository. Re-running these steps reproduces the numbers.
+- Update 2026-10-18: `docs/research/roster-block/draw.py` now reruns these counts. It reproduces 215 and 194 but gives 111 for `adapted_from` and Spearman 0.51 over its pool of 183; [spec-amendments.md](../spec-amendments.md) §4.1 explains the difference.
