@@ -296,7 +296,7 @@ Every CI is a query bootstrap, as in `agreement` today.
 
 ### 4.1 The draw
 
-A script, `docs/research/roster-block/select.py`, draws the block from MTEB tag `2.24.14` and the
+A script, `docs/research/roster-block/draw.py`, draws the block from MTEB tag `2.24.14` and the
 results repository at commit `4961acc`. It writes `roster-block.tsv` with key, Hugging Face id,
 `n_parameters`, mean nDCG@10, cell, `adapted_from` and the reason for each choice or skip.
 
@@ -311,8 +311,44 @@ results repository at commit `4961acc`. It writes `roster-block.tsv` with key, H
    sentence-transformers or does not fit the HPC GPU, the next draw in the same cell replaces it.
    The script logs the reason.
 
-The script also prints the pool counts (215, 194 and 113) and the size correlation (Spearman 0.47)
-quoted in professor-feedback.md. Those numbers become reproducible.
+The script also prints the pool counts and the size correlation quoted in professor-feedback.md,
+so they become reproducible. It reproduces 215 models with a result file for all 10 tasks and 194
+of them open-weight. It counts 111 with `adapted_from` set, not 113, and Spearman 0.51 over the
+pool of 183, not 0.47. The quoted numbers came from a throwaway regex parser that read computed sizes
+such as `int(7.56 * 1e6)` as unknown. A regex reading of that kind, checked once by hand and not
+kept, gives 183 sized models and 0.47 again. The script reads the source with `ast` and keeps the
+computed sizes.
+
+How the draw applies the rules (2026-10-18):
+
+- **Embedding model** means `model_type` dense: the one sparse and the one late-interaction model
+  leave the pool.
+- **The roster** is block 0, its fallback gte-base and Qwen3-Embedding-4B and 8B.
+- **A roster model's series** covers its other sizes, earlier versions and pre-training stages, such
+  as `intfloat/e5-base`, `intfloat/e5-small-unsupervised` and `nomic-embed-text-v1-unsupervised`.
+  A model adapted from any of them is out too, e.g. `Snowflake/snowflake-arctic-embed-s`. So is a
+  model whose `adapted_from` chain ends at the same base as a roster model's.
+- **When the series rule was settled.** The first draws counted only other sizes of the same version
+  as a series. They drew `intfloat/e5-base` (e5 v1), then `nomic-embed-text-v1-unsupervised` and
+  `snowflake-arctic-embed-s` (adapted from `e5-small-unsupervised`). Each was widened to the rule
+  above for consistency with "family-deduplicated", after its draw had been seen. Every widening
+  reshuffles all cells, since the draw is one permutation of the eligible pool. The rule has not
+  changed since the draw below.
+- **Cells before deduplication.** The terciles are cut over the pool after the roster exclusions.
+  The at-most-one-per-base rule then applies in the draw: a model whose base a chosen model already
+  has is skipped. Deduplicating first would need a rule for which model of a base stays.
+- **Loads in sentence-transformers** means the repository ships a sentence-transformers
+  configuration (`modules.json`) at the pinned commit. Without one, sentence-transformers would guess
+  mean pooling. `load-failures.tsv` lists each model that fails, with its reason; the script reads
+  it, so the replacement is reproducible.
+- **Fits the HPC GPU** means 16-bit weights of at most 40 GB (`draw.HPC_GPU_GB`). This is an
+  assumption: the HPC GPU's memory is not yet recorded. The largest drawn model, gemma-2b-embeddings,
+  needs about 5 GB.
+- **Prompts** are those of MTEB's loader or of the model's own sentence-transformers configuration
+  at the pinned commit.
+- **The load-and-encode check** is `python -m arena check --embeddings` (board step 6). `--models`
+  limits it to some models and `--no-ollama` skips the generator and judge checks.
+- Models above 1B parameters load in bfloat16 (`EmbeddingSpec.dtype`, part of the cache key).
 
 ### 4.2 Blocks
 
