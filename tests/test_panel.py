@@ -40,7 +40,7 @@ def test_panel_rule(votes, expected):
 
 @pytest.mark.parametrize("vote", [0, 1, None])
 def test_a_panel_of_one_judge_decides_alone(vote):
-    """Spec amendments §1.3: gemma4:12b alone is the fallback outcome and the pilot's judge."""
+    """Spec amendments §1.3: gemma4:12b alone is the fallback outcome and the trial run's judge."""
     assert judge.panel_verdict({"t": vote}, tie_break="t") == vote
 
 
@@ -144,13 +144,13 @@ def test_agreement_reports_kappa_per_judge_and_retests_the_tie_break_judge(ds, m
     assert res["test_retest_identical"] == 1.0
 
 
-PILOT = config.ROOT / "data" / "v2-trial"
+TRIAL_RUN = config.ROOT / "data" / "v2-trial"
 
 
-@pytest.mark.skipif(not (PILOT / "repliqa" / "annotation.csv").exists(), reason="pilot data not on this machine")
-def test_the_pilot_judge_alone_still_gives_its_validation_kappa(monkeypatch):
+@pytest.mark.skipif(not (TRIAL_RUN / "repliqa" / "annotation.csv").exists(), reason="trial-run data not on this machine")
+def test_the_trial_run_judge_alone_still_gives_its_validation_kappa(monkeypatch):
     """Spec amendments §1.4: with JUDGES = ("gemma4:12b",), val kappa 0.873 [0.772, 0.949]."""
-    monkeypatch.setattr(config, "DATA_DIR", PILOT)
+    monkeypatch.setattr(config, "DATA_DIR", TRIAL_RUN)
     monkeypatch.setattr(config, "JUDGES", ("gemma4:12b",))
     res = annotate.agreement(datasets.load("repliqa"))
     assert (res["val"]["kappa"], res["val"]["kappa_95ci"]) == (0.873, [0.772, 0.949])
