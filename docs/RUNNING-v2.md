@@ -93,15 +93,23 @@ generator and dataset of every item. `annotate --make` refuses to overwrite an e
 
 ```powershell
 python -m arena retest    --dataset repliqa      # judge re-scores the 150 items (test-retest)
-python -m arena agreement --dataset repliqa      # kappa on the validation set, CI, confusion matrix,
-                                                 # test-retest rate (test_retest_identical_val)
+python -m arena agreement                        # every rater sheet against the panel, written to
+                                                 # data/v2/labels/judge_validation.json
 ```
 
-- **κ ≥ 0.667 on `val`:** the judge passes; continue.
-- **κ < 0.667:** look at the `dev` disagreements only, revise `JUDGE_SYSTEM` in
-  `arena/prompts.py` once, delete `judgments.jsonl` and `retest.jsonl`, re-judge, re-run `retest`, re-check
-  (`agreement` always uses the current verdicts; your labels in `annotation.csv` stay). If it still fails, tell me:
-  the spec's next step is the hosted judge.
+`agreement` reads every sheet in `data/v2/labels/` and compares the panel with the human majority on the
+120 `val` items (spec amendments §3.4): κ of the panel and of each judge with CIs, Fleiss' κ and the
+mean pairwise κ among raters, the panel against each rater and against the author alone, κ per generator
+and per dataset with a `caveat` flag, and one 2 × 2 table per generator. Its `outcome` line follows §1.3:
+
+- **`pass`:** the panel reaches κ ≥ 0.667; continue.
+- **`gemma4:12b alone`:** the panel fails, the tie-break judge reaches 0.667; its verdicts are the outcome.
+- **`revise the prompt …`:** look at the `dev` disagreements only, revise `JUDGE_SYSTEM` in
+  `arena/prompts.py` once, delete `judgments.jsonl` and `retest.jsonl`, re-judge, re-run `retest`, then
+  `agreement --revised` (it always uses the current verdicts; the labels stay).
+- **`stop for a new decision`:** the revised panel failed too; the run waits.
+
+`agreement --dataset repliqa` still reads the trial run's single sheet in its dataset directory.
 
 ## 4. Main run: RepLiQA (≈ 9 h generation + ≈ 14 h judging)
 

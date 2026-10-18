@@ -101,6 +101,10 @@ _Avoid_: judge answer, judge score, grade
 A human annotator's correct-or-incorrect call on one trial's generated answer, made blind to the condition and the verdict.
 _Avoid_: ground truth, gold label, annotation
 
+**Human majority**:
+The human label most raters gave on one trial of the label sample. It is the reference for judge validation.
+_Avoid_: consensus label, gold label
+
 **Judge validation**:
 Comparing verdicts with human labels on a stratified sample of trials. If agreement clears a threshold fixed in advance, the verdicts stand in for human labels on every trial, and the measured disagreement is the error margin.
 _Avoid_: judge agreement, judge evaluation
