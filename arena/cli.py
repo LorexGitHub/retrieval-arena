@@ -2,7 +2,7 @@
 
 Order of a full run (one dataset):
   check → corpus → retrieve → generate → judge → similarity → score
-  → annotate --make → annotate → retest → agreement
+  → annotate --make (once both datasets have generated the exploration queries) → annotate → retest → agreement
 Every command resumes where it stopped. Run `smoke` first on a new machine.
 generate, judge and similarity take `--set exploration | confirmation` (spec amendments §7.1); retrieve
 and score always cover every query, and trials.parquet carries the `exploration` flag.
@@ -143,12 +143,13 @@ def cmd_score(a):
 
 
 def cmd_annotate(a):
-    from . import annotate, datasets
-    ds = datasets.load(a.dataset)
+    from . import annotate
     if a.make:
-        log("wrote", annotate.make(ds))
+        log("wrote", annotate.make_sample())
+    elif a.make_rater:
+        log("wrote", annotate.make_rater(a.make_rater))
     else:
-        annotate.interactive(ds)
+        annotate.interactive(a.sheet)
 
 
 def cmd_retest(a):
@@ -212,7 +213,8 @@ def main(argv=None):
         s = sub.add_parser(name, help=help_)
         s.set_defaults(fn=fn)
         if name != "check":
-            s.add_argument("--dataset", required=name != "smoke", default="repliqa", choices=["repliqa", "mirage"])
+            s.add_argument("--dataset", required=name not in ("smoke", "annotate"), default="repliqa",
+                           choices=["repliqa", "mirage"])
         return s
 
     def add_set(s):
@@ -240,8 +242,10 @@ def main(argv=None):
     s.add_argument("--limit", type=int)
     add_set(add("similarity", cmd_similarity, "semantic similarity answer vs reference"))
     add("score", cmd_score, "write trials.parquet + manifest.json")
-    s = add("annotate", cmd_annotate, "judge-validation sample: --make, then label")
-    s.add_argument("--make", action="store_true")
+    s = add("annotate", cmd_annotate, "label sample of both datasets: --make, --make-rater NAME, then label")
+    s.add_argument("--make", action="store_true", help="draw the label sample from the exploration generations")
+    s.add_argument("--make-rater", metavar="NAME", help="write annotation_NAME.csv, the items in the rater's own order")
+    s.add_argument("--sheet", default="annotation.csv", help="sheet to label in the terminal")
     add("retest", cmd_retest, "tie-break judge re-scores the annotated items")
     add("agreement", cmd_agreement, "Cohen's kappa panel and judges vs human, Fleiss' kappa among judges")
     add("status", cmd_status, "progress of a dataset")
