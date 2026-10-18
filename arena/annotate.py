@@ -4,8 +4,9 @@
                    in shuffled order, and writes annotation.csv WITHOUT condition or judge verdict.
 `annotate`         interactive labelling in the terminal (resumable), or fill the `human_correct`
                    column of annotation.csv in Excel with 1 / 0.
-`agreement`        Cohen's kappa (validation set) with a query-bootstrap CI, percent agreement,
-                   confusion matrix, and the judge's test-retest rate if `retest` was run.
+`agreement`        Cohen's kappa of the panel (validation set) with a query-bootstrap CI, percent
+                   agreement, confusion matrix, kappa per judge, Fleiss' kappa among the judges over
+                   every trial, and the tie-break judge's test-retest rate if `retest` was run.
 """
 from __future__ import annotations
 
@@ -18,6 +19,7 @@ import pandas as pd
 from . import config
 from .datasets import Dataset
 from .io import Appender, read_jsonl, trial_key
+from .judge import judge_one, panels, verdict_column
 
 DEV_N, VAL_N = 30, 120
 
@@ -99,6 +101,25 @@ def cohen_kappa(a: np.ndarray, b: np.ndarray) -> float:
     return float((po - pe) / (1 - pe)) if pe < 1 else float("nan")
 
 
+def fleiss_kappa(ratings: np.ndarray) -> float:
+    """Fleiss (1971) kappa of binary calls; rows = items, columns = raters, every cell 0 or 1."""
+    r = np.asarray(ratings, float)
+    n, k = r.shape
+    ones = r.sum(axis=1)
+    p_item = (ones * (ones - 1) + (k - ones) * (k - ones - 1)) / (k * (k - 1))
+    p1 = ones.sum() / (n * k)
+    pe = p1 ** 2 + (1 - p1) ** 2
+    return float((p_item.mean() - pe) / (1 - pe)) if pe < 1 else float("nan")
+
+
+def judge_agreement(votes: pd.DataFrame) -> dict:
+    """Fleiss' kappa among the judges (spec amendments §1.3), one column per judge, over the trials on
+    which every judge gave a valid vote; none for a panel of one."""
+    full = votes.dropna()
+    kappa = round(fleiss_kappa(full.to_numpy()), 3) if votes.shape[1] > 1 and len(full) else None
+    return {"fleiss_kappa": kappa, "n_trials": len(full)}
+
+
 def _trial_keys(key: pd.DataFrame) -> list[tuple[str, str, str]]:
     """(qid, condition, generator) per row; a key drawn before spec amendments §0 has no generator."""
     gens = key.generator if "generator" in key else [config.LEGACY_GENERATOR] * len(key)
@@ -106,14 +127,15 @@ def _trial_keys(key: pd.DataFrame) -> list[tuple[str, str, str]]:
 
 
 def current_verdicts(ds: Dataset, key: pd.DataFrame) -> pd.DataFrame:
-    """The key with judge_correct taken from the tie-break judge's current judgments.jsonl: after a
-    judge-prompt revision and re-judge (spec §7), agreement must use the revised verdicts, not the
-    ones frozen into the key when the sample was drawn."""
-    latest = {trial_key(r): r.get("correct") for r in read_jsonl(config.dataset_dir(ds.name) / "judgments.jsonl")
-              if r["judge"] == config.JUDGES[0]}  # later lines win
+    """The key with each judge's vote and the panel verdict (judge_correct) taken from the current
+    judgments.jsonl: after a judge-prompt revision and re-judge (spec §7), agreement must use the
+    revised verdicts, not the ones frozen into the key when the sample was drawn."""
+    keys = _trial_keys(key)
+    panel = panels(read_jsonl(config.dataset_dir(ds.name) / "judgments.jsonl"), keys)
     out = key.copy()
-    out["judge_correct"] = [latest.get(k) for k in _trial_keys(key)]
-    out["judge_correct"] = pd.to_numeric(out.judge_correct, errors="coerce")
+    for j in config.JUDGES:
+        out[verdict_column(j)] = pd.to_numeric(pd.Series([panel[k].votes[j] for k in keys], index=key.index))
+    out["judge_correct"] = pd.to_numeric(pd.Series([panel[k].correct for k in keys], index=key.index))
     return out
 
 
@@ -141,10 +163,19 @@ def agreement(ds: Dataset, n_boot: int = 5000, seed: int = 0) -> dict:
                   "confusion(human x judge)": pd.crosstab(x.human_correct, x.judge_correct.astype(int)).to_dict(),
                   "passes_floor_0.667": bool(cohen_kappa(h, j) >= 0.667)}
         out[s]["by_condition_agreement"] = x.assign(agree=(h == j)).groupby("condition").agree.mean().round(2).to_dict()
+        out[s]["kappa_by_judge"] = {}
+        for judge in config.JUDGES:
+            y = x[x[verdict_column(judge)].notna()]
+            out[s]["kappa_by_judge"][judge] = {"n": len(y), "kappa": round(cohen_kappa(
+                y.human_correct, y[verdict_column(judge)]), 3)}
+    judgments = list(read_jsonl(d / "judgments.jsonl"))
+    every = panels(judgments, {trial_key(r) for r in judgments})
+    out["among_judges"] = judge_agreement(pd.DataFrame([p.votes for p in every.values()], columns=list(config.JUDGES)))
     rt = d / "retest.jsonl"
     if rt.exists():
         re_v = {trial_key(r): r["correct"] for r in read_jsonl(rt)}
-        pairs = [(s, re_v[k] == j) for s, k, j in zip(key.set, _trial_keys(key), key.judge_correct) if k in re_v]
+        tie_break = key[verdict_column(config.JUDGES[0])]  # the retest re-asks the tie-break judge
+        pairs = [(s, re_v[k] == j) for s, k, j in zip(key.set, _trial_keys(key), tie_break) if k in re_v]
         same = [s for _, s in pairs]
         same_val = [s for st, s in pairs if st == "val"]
         out["test_retest_identical"] = round(float(np.mean(same)), 3) if same else None  # dev + val
@@ -155,7 +186,6 @@ def agreement(ds: Dataset, n_boot: int = 5000, seed: int = 0) -> dict:
 
 def retest(ds: Dataset, llm) -> int:
     """The tie-break judge re-scores the annotated items (test-retest, spec §7)."""
-    from .judge import judge_one
     d = config.dataset_dir(ds.name)
     key = pd.read_csv(d / "annotation_key.csv")
     gens = {trial_key(g): g for g in read_jsonl(d / "generations.jsonl")}
