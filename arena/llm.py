@@ -87,7 +87,7 @@ class OllamaLLM:
             except urllib.error.HTTPError as e:
                 if e.code == 404:
                     raise LLMError(f"model {self.model!r} not found in Ollama: run `ollama pull {self.model}`") from e
-                if e.code < 500:  # the server refused the request; asking again gets the same answer
+                if e.code < 500 and e.code not in (408, 429):  # refused: asking again gets the same answer
                     raise LLMError(f"Ollama refused the request to {self.model!r}: HTTP {e.code} "
                                    f"{e.read().decode(errors='replace')}") from e
                 last = e

@@ -33,7 +33,7 @@ def _check(model: str, role: str, connect: Callable[[str], LLM], items: list, se
                 row["reasoning_sample"] = row["reasoning_sample"] or res["reasoning"][:300]
         row["accepted"] = row["requests"] > 0
         if not items:
-            row["error"] = "nothing to send: no generator answered"
+            row["error"] = "nothing to send"
     except LLMError as e:
         row["error"] = str(e)
     log(f"{role:9s} {model:22s} {row['requests']:3d} requests, accepted={row['accepted']}, "
