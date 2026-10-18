@@ -5,6 +5,7 @@ Ground rules implemented here:
 - Oracle and No-Context enter only the headroom analysis; correlations use the 11 retriever
   conditions (embedding models + BM25);
 - a sensitivity condition (config.SENSITIVITY) enters no analysis but `sensitivity`;
+- every pre-registered analysis stays on block 0; block 1 adds models only (spec amendments §4.4);
 - every analysis runs per dataset, per outcome and per generator (spec amendments §0).
 
 Intervals are bootstrap percentile intervals (the plan names BCa as standard with percentile as
@@ -53,12 +54,17 @@ def complete(w: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
+def _retriever_trials(df: pd.DataFrame, kinds: tuple[str, ...] = RETRIEVER_KINDS) -> pd.Series:
+    """Trials of block 0's retriever conditions, the only ones a pre-registered analysis sees (§4.4)."""
+    return df.kind.isin(kinds) & (df.block == 0)
+
+
 def retriever_conditions(df: pd.DataFrame) -> list[str]:
-    return sorted(df.loc[df.kind.isin(RETRIEVER_KINDS), "condition"].unique())
+    return sorted(df.loc[_retriever_trials(df), "condition"].unique())
 
 
 def embedding_conditions(df: pd.DataFrame) -> list[str]:
-    return sorted(df.loc[df.kind == "embedding", "condition"].unique())
+    return sorted(df.loc[_retriever_trials(df, ("embedding",)), "condition"].unique())
 
 
 def boot_indices(n: int, n_boot: int, seed: int) -> np.ndarray:
@@ -324,7 +330,7 @@ def saturation(df: pd.DataFrame, outcome: str = PRIMARY, k: int = 5, sesoi: floa
     """Query-adjusted answer quality per rank of the first gold chunk (1..k, 'miss'), the isotonic
     curve, and a TOST of every level against rank 1 (evaluation-design.md §5.3)."""
     _check_one_generator(df)
-    t = df[df.kind.isin(RETRIEVER_KINDS)].dropna(subset=[outcome]).copy()
+    t = df[_retriever_trials(df)].dropna(subset=[outcome]).copy()
     t["level"] = t.first_gold_rank.where(t.first_gold_rank <= k).fillna(k + 1).astype(int)  # k+1 = miss
     grand = t[outcome].mean()
     t["y_adj"] = t[outcome] - t.groupby("query_id")[outcome].transform("mean") + grand

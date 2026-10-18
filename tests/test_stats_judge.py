@@ -42,11 +42,12 @@ def _synthetic(n_q=300, seed=0, quality=None):
             hit = float(rank <= 5)
             p = 1 / (1 + np.exp(-(-0.5 + 2.0 * hit + diff)))
             rows.append({"query_id": f"q{q}", "condition": c, "kind": config.condition_kind(c),
+                         "block": config.block_of(c),
                          "hit@5": hit, "first_gold_rank": rank if rank <= 5 else np.nan,
                          "mrr@5": 1 / rank if hit else 0.0, "judge_correct": float(rng.random() < p)})
-        rows.append({"query_id": f"q{q}", "condition": "oracle", "kind": "anchor",
+        rows.append({"query_id": f"q{q}", "condition": "oracle", "kind": "anchor", "block": 0,
                      "judge_correct": float(rng.random() < 1 / (1 + np.exp(-(1.5 + diff))))})
-        rows.append({"query_id": f"q{q}", "condition": "no_context", "kind": "anchor",
+        rows.append({"query_id": f"q{q}", "condition": "no_context", "kind": "anchor", "block": 0,
                      "judge_correct": float(rng.random() < 0.05)})
     return pd.DataFrame(rows)
 
@@ -93,6 +94,20 @@ def test_minilm_l12_512_stays_out_of_every_confirmatory_analysis():
     assert stats.predictive_validity(df, "hit@5", n_boot=50)["n_conditions"] == 11
     h = stats.headroom(df, n_boot=50)
     assert "minilm-l12-512" not in h["share"] and h["best"] != "minilm-l12-512"
+    assert stats.saturation(df, n_boot=20).n_trials.sum() == 11 * 100
+
+
+def test_block_1_stays_out_of_every_pre_registered_analysis():
+    """Spec amendments §4.4: the 45 pairs, the 11 retriever conditions, the spread and saturation
+    stay on block 0, even when a block-1 model retrieves best of all."""
+    quality = {s.key: 0.5 + 0.03 * i for i, s in enumerate(config.ROSTER)} | {"bm25": 0.6}
+    df = _synthetic(100, quality=quality | {s.key: 0.95 for s in config.BLOCK_1})
+    assert set(df.loc[df.condition.isin({s.key for s in config.BLOCK_1}), "block"]) == {1}
+    assert stats.embedding_conditions(df) == BLOCK_0
+    assert stats.retriever_conditions(df) == sorted(BLOCK_0 + ["bm25"])
+    assert len(stats.pairwise(df, n_perm=100, n_boot=50)) == 45
+    assert stats.predictive_validity(df, "hit@5", n_boot=50)["n_conditions"] == 11
+    assert stats.headroom(df, n_boot=50)["best"] in BLOCK_0
     assert stats.saturation(df, n_boot=20).n_trials.sum() == 11 * 100
 
 
