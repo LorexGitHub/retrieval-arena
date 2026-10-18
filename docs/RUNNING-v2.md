@@ -118,6 +118,7 @@ python -m arena generate   --dataset repliqa
 python -m arena judge      --dataset repliqa
 python -m arena similarity --dataset repliqa
 python -m arena score      --dataset repliqa      # data/v2/repliqa/trials.parquet + manifest.json
+python -m arena geometry   --dataset repliqa      # data/v2/repliqa/geometry.json: CKA per model pair (spec amendments §6.1)
 ```
 
 Then open `notebooks/analysis_v2.ipynb` (`jupyter lab`), leave `DATASET = "repliqa"`, run all.

@@ -1,7 +1,7 @@
 """Command line: python -m arena <command> --dataset repliqa|mirage
 
 Order of a full run (one dataset):
-  check → corpus → check-models (on the HPC, spec amendments §9 step 2) → retrieve → generate → judge → similarity → score
+  check → corpus → check-models (on the HPC, spec amendments §9 step 2) → retrieve → generate → judge → similarity → score → geometry
   → annotate --make (once both datasets have generated the exploration queries) → annotate → retest → agreement
   (agreement without --dataset: the label sample of both datasets, spec amendments §3.4)
 Every command resumes where it stopped. Run `smoke` first on a new machine.
@@ -156,6 +156,11 @@ def cmd_score(a):
     cmd_manifest(a)
 
 
+def cmd_geometry(a):
+    from . import datasets, geometry
+    log("wrote", geometry.run(datasets.load(a.dataset), log=log))
+
+
 def cmd_annotate(a):
     from . import annotate
     if a.make:
@@ -259,6 +264,7 @@ def main(argv=None):
     s.add_argument("--limit", type=int)
     add_set(add("similarity", cmd_similarity, "semantic similarity answer vs reference"))
     add("score", cmd_score, "write trials.parquet + manifest.json")
+    add("geometry", cmd_geometry, "linear CKA, top-5 overlap and verdict agreement of every embedding-model pair")
     s = add("annotate", cmd_annotate, "label sample of both datasets: --make, --make-rater NAME, then label")
     s.add_argument("--make", action="store_true", help="draw the label sample from the exploration generations")
     s.add_argument("--make-rater", metavar="NAME", help="write annotation_NAME.csv, the items in the rater's own order")

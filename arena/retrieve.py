@@ -127,9 +127,13 @@ def rank_exact(query_vecs: np.ndarray, doc_vecs: np.ndarray, doc_ids: list[str],
     return out
 
 
+def vector_cache(dataset: str, key: str, fingerprint: str, corpus_hash: str) -> Path:
+    """Where a model's corpus vectors live; a run's meta.json holds the fingerprint (`spec`) and corpus hash."""
+    return config.CACHE_DIR / dataset / f"{key}-{sha(fingerprint + '|' + corpus_hash, 20)}.npy"
+
+
 def corpus_embeddings(encoder: Encoder, spec: EmbeddingSpec, ds: Dataset, log=print) -> tuple[np.ndarray, dict]:
-    key = sha(spec.fingerprint(encoder.max_seq_length) + "|" + ds.corpus_hash(), 20)
-    cache = config.CACHE_DIR / ds.name / f"{spec.key}-{key}.npy"
+    cache = vector_cache(ds.name, spec.key, spec.fingerprint(encoder.max_seq_length), ds.corpus_hash())
     timing = cache.with_suffix(".timing.json")  # throughput of the run that filled the cache
     if cache.exists():
         log(f"  {spec.key}: corpus vectors from cache")
