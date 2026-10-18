@@ -81,3 +81,21 @@ def test_the_load_check_reports_a_model_that_does_not_load():
         raise OSError("no such revision")
     out = retrieve.load_and_encode(config.roster(["minilm-l6"])[0], broken)
     assert not out["ok"] and out["error"] == "OSError: no such revision"
+
+
+def test_vectors_are_normalised_in_float32_whatever_the_model_dtype(monkeypatch):
+    """A bfloat16 model's own normalisation leaves norms off by about 0.4 %; the encoder renormalises."""
+    rough = (np.random.default_rng(0).standard_normal((3, 64)) * 3).astype(np.float16)
+
+    class FakeST:
+        def __init__(self, hf_id, **kw):
+            self.max_seq_length = 512
+
+        def encode(self, texts, normalize_embeddings, **kw):
+            assert not normalize_embeddings
+            return rough[:len(texts)]
+
+    monkeypatch.setattr(sentence_transformers, "SentenceTransformer", FakeST)
+    vecs = retrieve.SentenceTransformerEncoder(config.roster(["qwen3-4b"])[0]).encode(["a", "b", "c"], is_query=False)
+    assert vecs.dtype == np.float32
+    assert np.allclose(np.linalg.norm(vecs, axis=1), 1, atol=1e-6)

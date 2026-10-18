@@ -178,6 +178,27 @@ def test_encoder_reads_at_native_length_capped_at_512_unless_the_spec_sets_one(m
     assert enc.max_seq_length == expected
 
 
+def test_a_static_embedding_model_has_no_length_to_cap(monkeypatch):
+    """A StaticEmbedding reads every token: its max_seq_length is inf and has no setter."""
+    import math
+
+    import sentence_transformers
+
+    class Static:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        @property
+        def max_seq_length(self):
+            return math.inf
+
+    monkeypatch.setattr(sentence_transformers, "SentenceTransformer", Static)
+    spec = EmbeddingSpec("static", "fake/static", **FAKE_SPEC)
+    enc = retrieve.SentenceTransformerEncoder(spec)
+    assert enc.max_seq_length is None
+    assert "|len=native|" in spec.fingerprint(enc.max_seq_length)
+
+
 def test_test_retest_is_reported_on_the_validation_set(run_all):
     """Spec §7: the judge re-scores the validation set; its identical-verdict rate is reported."""
     ds, _, jud = run_all

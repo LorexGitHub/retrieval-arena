@@ -10,6 +10,7 @@ Writes data/v2/<dataset>/runs/<condition>.jsonl  {"qid", "ids": [top N], "scores
 from __future__ import annotations
 
 import json
+import math
 import platform
 import time
 from pathlib import Path
@@ -24,7 +25,7 @@ from .io import read_jsonl, sha, write_jsonl
 
 
 class Encoder(Protocol):
-    max_seq_length: int  # tokens the model reads; part of the cache key
+    max_seq_length: int | None  # tokens the model reads, None = every token; part of the cache key
 
     def encode(self, texts: list[str], *, is_query: bool) -> np.ndarray: ...
 
@@ -55,23 +56,25 @@ class SentenceTransformerEncoder:
         self.model = load_sentence_transformer(spec, device)
         if spec.max_len:
             self.model.max_seq_length = spec.max_len
-        elif self.model.max_seq_length is None or self.model.max_seq_length > config.MAX_SEQ_LENGTH:
+        elif self.model.max_seq_length is None or config.MAX_SEQ_LENGTH < self.model.max_seq_length < math.inf:
             self.model.max_seq_length = config.MAX_SEQ_LENGTH
+        # a StaticEmbedding reads every token (max_seq_length inf, no setter); there is nothing to cap
 
     @property
-    def max_seq_length(self) -> int:
-        return self.model.max_seq_length
+    def max_seq_length(self) -> int | None:
+        return None if self.model.max_seq_length == math.inf else self.model.max_seq_length
 
     def info(self) -> dict:
         return {"hf_id": self.spec.hf_id, "revision": self.spec.revision,
-                "dimension": self.model.get_sentence_embedding_dimension(), "max_seq_length": self.model.max_seq_length,
+                "dimension": self.model.get_sentence_embedding_dimension(), "max_seq_length": self.max_seq_length,
                 "n_parameters": sum(p.numel() for p in self.model.parameters())}
 
     def encode(self, texts: list[str], *, is_query: bool) -> np.ndarray:
         prompt = self.spec.query_prompt if is_query else self.spec.doc_prompt
-        return self.model.encode([prompt + t for t in texts], batch_size=self.batch_size,
-                                 normalize_embeddings=True, convert_to_numpy=True,
+        vecs = self.model.encode([prompt + t for t in texts], batch_size=self.batch_size,
+                                 normalize_embeddings=False, convert_to_numpy=True,
                                  show_progress_bar=False).astype(np.float32)
+        return vecs / np.linalg.norm(vecs, axis=1, keepdims=True)  # in float32: a 16-bit model's own norm is off
 
 
 CHECK_CHUNK = " ".join(("The committee approved the budget for the new library after a long debate about "

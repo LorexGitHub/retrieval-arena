@@ -74,7 +74,7 @@ def _check_embeddings(specs) -> bool:
         r = load_and_encode(spec)
         gc.collect()
         if r["ok"]:
-            log(f"embedding {spec.key:36s} block {spec.block}  max_seq_length {r['max_seq_length']:4d}  "
+            log(f"embedding {spec.key:36s} block {spec.block}  max_seq_length {r['max_seq_length'] or 'none':>4}  "
                 f"dim {r['dimension']:5d}  {r['seconds_per_chunk']:.3f} s/chunk  OK")
         else:
             log(f"embedding {spec.key:36s} block {spec.block}  FAILED: {r['error']}")
