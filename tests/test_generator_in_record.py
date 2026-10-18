@@ -113,6 +113,7 @@ def test_rows_without_a_generator_read_as_qwen(ds):
 ANALYSES = {
     "condition_table": lambda df: stats.condition_table(df, ["judge_correct"], n_boot=10),
     "headroom": lambda df: stats.headroom(df, n_boot=10),
+    "pairwise": lambda df: stats.pairwise(df, n_perm=10, n_boot=10),
     "vs_best": lambda df: stats.vs_best(df, n_perm=10, n_boot=10),
     "pair_matrix": lambda df: stats.pair_matrix(df, n_boot=10),
     "sensitivity": lambda df: stats.sensitivity(df, n_boot=10),
@@ -122,6 +123,10 @@ ANALYSES = {
     "bridge": lambda df: stats.bridge(df, query_set="all", n_boot=10),
     "pre_registered": lambda df: stats.pre_registered(df, n_boot=10, n_perm=10),
     "saturation": lambda df: stats.saturation(df, n_boot=10),
+    "stopping_rule": lambda df: stats.stopping_rule(df, n_boot=10),
+    "size_ladders": lambda df: stats.size_ladders(df, n_perm=10, n_boot=10),
+    "size_scatter": lambda df: stats.size_scatter(df),
+    "ranking_agreement": lambda df: stats.ranking_agreement(df, n_boot=10),
 }
 
 
@@ -139,7 +144,7 @@ def test_every_analysis_function_is_covered():
     public = {name for name, f in vars(stats).items()
               if callable(f) and getattr(f, "__module__", None) == stats.__name__ and not name.startswith("_")}
     helpers = {"wide", "complete", "retriever_conditions", "embedding_conditions", "boot_indices", "ci", "holm",
-               "icc1", "disattenuate", "minimum_detectable_difference"}
+               "icc1", "disattenuate", "minimum_detectable_difference", "block_2_decision", "claims_table"}
     assert public - helpers == set(ANALYSES)
 
 

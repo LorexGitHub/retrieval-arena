@@ -60,6 +60,13 @@ def test_predictive_validity_finds_within_effect():
     assert pv["P(correct|hit)-P(correct|miss)"] > 0.2
 
 
+def test_pairwise_orders_models():
+    df = _synthetic()
+    pw = stats.pairwise(df, n_perm=2000, n_boot=500)
+    r = pw[(pw.A == "m1") & (pw.B == "m3")].iloc[0]
+    assert r.mean_diff > 0 and r.verdict == "A better"
+
+
 def test_headroom_shares_between_anchors():
     h = stats.headroom(_synthetic(), n_boot=200)
     assert 0 < h["share"]["m3"] < h["share"]["m1"]

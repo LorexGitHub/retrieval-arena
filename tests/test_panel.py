@@ -139,7 +139,7 @@ def test_agreement_reports_kappa_per_judge_and_retests_the_tie_break_judge(ds, m
     res = annotate.agreement(ds, n_boot=20)
     by_judge = res["val"]["kappa_by_judge"]
     assert res["val"]["kappa"] == 1.0
-    assert by_judge["judge-a"] == by_judge["judge-b"] == {"n": 120, "kappa": 1.0}
+    assert by_judge["judge-a"] == by_judge["judge-b"] == {"n": 120, "kappa": 1.0, "kappa_95ci": [1.0, 1.0]}
     assert by_judge["judge-t"]["kappa"] < 0
     assert res["test_retest_identical"] == 1.0
 
@@ -154,5 +154,7 @@ def test_the_trial_run_judge_alone_still_gives_its_validation_kappa(monkeypatch)
     monkeypatch.setattr(config, "JUDGES", ("gemma4:12b",))
     res = annotate.agreement(datasets.load("repliqa"))
     assert (res["val"]["kappa"], res["val"]["kappa_95ci"]) == (0.873, [0.772, 0.949])
+    assert res["raters"] == ["author"] and res["outcome"] == "pass"
+    assert res["val"]["kappa_author_alone"]["kappa"] == 0.873
     assert res["test_retest_identical_val"] == 1.0
     assert res["among_judges"] == {"fleiss_kappa": None, "n_trials": 1050}

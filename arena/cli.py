@@ -1,8 +1,9 @@
 """Command line: python -m arena <command> --dataset repliqa|mirage
 
 Order of a full run (one dataset):
-  check → corpus → check-models (on the HPC, spec amendments §9 step 2) → retrieve → generate → judge → similarity → score
+  check → corpus → check-models (on the HPC, spec amendments §9 step 2) → retrieve → generate → judge → similarity → score → geometry
   → annotate --make (once both datasets have generated the exploration queries) → annotate → retest → agreement
+  (agreement without --dataset: the label sample of both datasets, spec amendments §3.4)
 Every command resumes where it stopped. Run `smoke` first on a new machine.
 generate, judge and similarity take `--set exploration | confirmation` (spec amendments §7.1); retrieve
 and score always cover every query, and trials.parquet carries the `exploration` flag.
@@ -155,6 +156,11 @@ def cmd_score(a):
     cmd_manifest(a)
 
 
+def cmd_geometry(a):
+    from . import datasets, geometry
+    log("wrote", geometry.run(datasets.load(a.dataset), log=log))
+
+
 def cmd_annotate(a):
     from . import annotate
     if a.make:
@@ -172,9 +178,11 @@ def cmd_retest(a):
 
 def cmd_agreement(a):
     from . import annotate, datasets
-    res = annotate.agreement(datasets.load(a.dataset))
+    res = annotate.agreement(datasets.load(a.dataset) if a.dataset else None, revised=a.revised)
     print(json.dumps(res, indent=1, default=str))
-    (config.dataset_dir(a.dataset) / "judge_validation.json").write_text(json.dumps(res, indent=1, default=str))
+    d = config.dataset_dir(a.dataset) if a.dataset else config.labels_dir()
+    (d / "judge_validation.json").write_text(json.dumps(res, indent=1, default=str))
+    log("judge validation:", res.get("outcome", "no labelled val items yet"))
 
 
 def cmd_status(a):
@@ -226,7 +234,7 @@ def main(argv=None):
         s = sub.add_parser(name, help=help_)
         s.set_defaults(fn=fn)
         if name != "check":
-            s.add_argument("--dataset", required=name not in ("smoke", "annotate"), default="repliqa",
+            s.add_argument("--dataset", required=name not in ("smoke", "annotate", "agreement"), default="repliqa",
                            choices=["repliqa", "mirage"])
         return s
 
@@ -256,12 +264,16 @@ def main(argv=None):
     s.add_argument("--limit", type=int)
     add_set(add("similarity", cmd_similarity, "semantic similarity answer vs reference"))
     add("score", cmd_score, "write trials.parquet + manifest.json")
+    add("geometry", cmd_geometry, "linear CKA, top-5 overlap and verdict agreement of every embedding-model pair")
     s = add("annotate", cmd_annotate, "label sample of both datasets: --make, --make-rater NAME, then label")
     s.add_argument("--make", action="store_true", help="draw the label sample from the exploration generations")
     s.add_argument("--make-rater", metavar="NAME", help="write annotation_NAME.csv, the items in the rater's own order")
     s.add_argument("--sheet", default="annotation.csv", help="sheet to label in the terminal")
     add("retest", cmd_retest, "tie-break judge re-scores the annotated items")
-    add("agreement", cmd_agreement, "Cohen's kappa panel and judges vs human, Fleiss' kappa among judges")
+    s = add("agreement", cmd_agreement, "judge validation on the label sample: kappa of the panel and each judge "
+            "against the human majority, agreement among raters and judges, and the outcome")
+    s.set_defaults(dataset=None)  # the label sample spans both datasets; --dataset reads a trial-run sample
+    s.add_argument("--revised", action="store_true", help="the verdicts come from the one revised judge prompt")
     add("status", cmd_status, "progress of a dataset")
     add("manifest", cmd_manifest, "write manifest.json")
     s = add("smoke", cmd_smoke, "20-query end-to-end test in data/v2-smoke")
