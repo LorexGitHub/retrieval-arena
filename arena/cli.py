@@ -1,7 +1,7 @@
 """Command line: python -m arena <command> --dataset repliqa|mirage
 
 Order of a full run (one dataset):
-  check → corpus → retrieve → generate → judge → similarity → score
+  check → corpus → check-models (on the HPC, spec amendments §9 step 2) → retrieve → generate → judge → similarity → score
   → annotate --make → annotate → retest → agreement
 Every command resumes where it stopped. Run `smoke` first on a new machine.
 generate, judge and similarity take `--set exploration | confirmation` (spec amendments §7.1); retrieve
@@ -56,6 +56,19 @@ def cmd_check(a):
             log(str(e))
             ok = False
     log("check passed" if ok else "check found problems (see above)")
+    return 0 if ok else 1
+
+
+def cmd_check_models(a):
+    from . import datasets, manifest, model_check
+    report = model_check.run(datasets.load(a.dataset), _llm, log=log)
+    path = config.dataset_dir(a.dataset) / "model_check.json"
+    path.write_text(json.dumps(report, indent=1))
+    digests = {r["model"]: r["digest"] for r in report}
+    log("wrote", path, "and", manifest.write(a.dataset, digests.get))
+    ok = model_check.passed(report)
+    log("every model accepted the request, returned no reasoning and has a digest" if ok
+        else "check-models found problems (see above)")
     return 0 if ok else 1
 
 
@@ -198,6 +211,7 @@ def main(argv=None):
         return s
 
     add("check", cmd_check, "verify packages and Ollama models")
+    add("check-models", cmd_check_models, "the run's request to every generator and judge at OLLAMA_URL, 20 trials")
     add("corpus", cmd_corpus, "build corpus + query sample from Hugging Face")
     s = add("retrieve", cmd_retrieve, "BM25 + embedding-model rankings (embeds corpus once per model)")
     s.add_argument("--models", help="comma-separated roster keys (default: whole roster)")

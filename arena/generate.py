@@ -35,6 +35,12 @@ def context_for(condition: str, query: dict, chunk_text: dict[str, str], runs: d
     return [chunk_text[i] for i in ids], ids
 
 
+def ask(llm: LLM, query: str, context: list[str] | None) -> dict:
+    """The generator request of every trial (spec §5, spec amendments §2.2); `check-models` sends it too."""
+    system, user = prompts.generator_prompt(query, context)
+    return llm.chat(system, user, options=config.GEN_OPTIONS)
+
+
 def run(ds: Dataset, llm: LLM, conditions: list[str] | None = None, limit: int | None = None, log=print) -> int:
     d = config.dataset_dir(ds.name)
     out = d / "generations.jsonl"
@@ -49,8 +55,7 @@ def run(ds: Dataset, llm: LLM, conditions: list[str] | None = None, limit: int |
     with Appender(out) as w:
         for i, (q, c) in enumerate(todo):
             ctx, ctx_ids = context_for(c, q, chunk_text, runs)
-            system, user = prompts.generator_prompt(q["query"], ctx)
-            res = llm.chat(system, user, options=config.GEN_OPTIONS)
+            res = ask(llm, q["query"], ctx)
             w.write({"qid": q["qid"], "condition": c, "kind": condition_kind(c), "context_ids": ctx_ids,
                      "answer": res["text"], "generator": llm.model, "prompt_hash": prompts.PROMPT_HASHES["generator"],
                      "wall_s": res["wall_s"], "prompt_tokens": res["prompt_tokens"], "output_tokens": res["output_tokens"]})
