@@ -84,13 +84,15 @@ def _with_minilm_l12_512(n_q=100):
 
 
 def test_minilm_l12_512_stays_out_of_every_confirmatory_analysis():
-    """Board step 3: the Holm family keeps the 45 pairs of the 10 block-0 models, the correlations
+    """Board step 3: the 9 contrasts and the 45 pairs keep the 10 block-0 models, the correlations
     keep the 11 retriever conditions, and neither the spread S nor saturation sees the condition."""
     df = _with_minilm_l12_512()
     assert stats.embedding_conditions(df) == BLOCK_0
     assert stats.retriever_conditions(df) == sorted(BLOCK_0 + ["bm25"])
-    pw = stats.pairwise(df, n_perm=200, n_boot=100)
-    assert len(pw) == 45 and "minilm-l12-512" not in set(pw.A) | set(pw.B)
+    pm = stats.pair_matrix(df, n_boot=100)
+    assert len(pm) == 45 and "minilm-l12-512" not in set(pm.A) | set(pm.B)
+    vb = stats.vs_best(df, n_perm=200, n_boot=100)
+    assert len(vb) == 9 and "minilm-l12-512" not in set(vb.model) | set(vb.reference)
     assert stats.predictive_validity(df, "hit@5", n_boot=50)["n_conditions"] == 11
     h = stats.headroom(df, n_boot=50)
     assert "minilm-l12-512" not in h["share"] and h["best"] != "minilm-l12-512"
@@ -98,14 +100,15 @@ def test_minilm_l12_512_stays_out_of_every_confirmatory_analysis():
 
 
 def test_block_1_stays_out_of_every_pre_registered_analysis():
-    """Spec amendments §4.4: the 45 pairs, the 11 retriever conditions, the spread and saturation
-    stay on block 0, even when a block-1 model retrieves best of all."""
+    """Spec amendments §4.4: the 9 contrasts, the 45 pairs, the 11 retriever conditions, the spread
+    and saturation stay on block 0, even when a block-1 model retrieves best of all."""
     quality = {s.key: 0.5 + 0.03 * i for i, s in enumerate(config.ROSTER)} | {"bm25": 0.6}
     df = _synthetic(100, quality=quality | {s.key: 0.95 for s in config.BLOCK_1})
     assert set(df.loc[df.condition.isin({s.key for s in config.BLOCK_1}), "block"]) == {1}
     assert stats.embedding_conditions(df) == BLOCK_0
     assert stats.retriever_conditions(df) == sorted(BLOCK_0 + ["bm25"])
-    assert len(stats.pairwise(df, n_perm=100, n_boot=50)) == 45
+    assert len(stats.pair_matrix(df, n_boot=50)) == 45
+    assert stats.vs_best(df, n_perm=100, n_boot=50).reference.iloc[0] in BLOCK_0
     assert stats.predictive_validity(df, "hit@5", n_boot=50)["n_conditions"] == 11
     assert stats.headroom(df, n_boot=50)["best"] in BLOCK_0
     assert stats.saturation(df, n_boot=20).n_trials.sum() == 11 * 100
@@ -130,11 +133,6 @@ def test_saturation_flat_within_topk():
     miss = sat[sat.level == "miss"].iloc[0]
     assert miss.diff_vs_rank1 < -0.2
     assert sat.attrs["saturation_rank"] >= 1
-
-
-def test_compare_metrics_runs():
-    out = stats.compare_metrics(_synthetic(), ["hit@5", "mrr@5"], n_boot=100)
-    assert len(out) == 1 and "dR2_within_ci95" in out
 
 
 def test_annotation_sample_is_stratified_and_spread():

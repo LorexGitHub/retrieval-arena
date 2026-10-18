@@ -8,10 +8,14 @@ Ground rules implemented here:
 - every pre-registered analysis stays on block 0; block 1 enters only the stopping rule and the size
   comparison (spec amendments §4.4);
 - every analysis runs per dataset, per outcome and per generator (spec amendments §0); only
-  `ranking_agreement` compares one generator with another (§2.3).
+  `ranking_agreement` compares one generator with another (§2.3);
+- the main question (risk difference, bridge, metric comparison) uses the 1,250 confirmation queries
+  unless all 1,400 are asked for; the model comparison uses all 1,400 (spec amendments §7.1).
 
-Intervals are bootstrap percentile intervals (the plan names BCa as standard with percentile as
-control; percentile is used throughout here for the clustered case).
+The pre-registered estimates are review board recommendation 5, worded in the analysis plan of
+review-2026-10-11/r4/methodologist.md §3; `pre_registered` computes them all. Intervals are
+bootstrap percentile intervals (the plan names BCa as standard with percentile as control;
+percentile is used throughout here for the clustered case).
 """
 from __future__ import annotations
 
@@ -26,6 +30,9 @@ from . import config
 
 PRIMARY = "judge_correct"
 SESOI = 0.05
+AUC_MARGIN = 0.02      # a metric is "equivalent" to Hit@5 if its AUC difference lies within ±0.02
+FREEDMAN_SE = 4        # the share explained is reported only for total effects of at least 4 SE
+METRICS = ("hit@5", "mrr@5", "ndcg@5", "recall@5", "hit@10")
 MIN_HEADROOM = 0.20  # a headroom CI below it answers TF1 in correctness points (spec amendments §2.3)
 RETRIEVER_KINDS = ("embedding", "bm25")
 logger = logging.getLogger(__name__)
@@ -72,8 +79,55 @@ def embedding_conditions(df: pd.DataFrame, blocks: tuple[int, ...] = (0,)) -> li
     return sorted(df.loc[_retriever_trials(df, ("embedding",), blocks), "condition"].unique())
 
 
+def _query_set(df: pd.DataFrame, query_set: str) -> pd.DataFrame:
+    """"confirmation" keeps the queries outside the exploration set; "all" keeps every query."""
+    if query_set == "all":
+        return df
+    if query_set != "confirmation":
+        raise ValueError(f"query_set is 'confirmation' or 'all', not {query_set!r}")
+    if "exploration" not in df:
+        raise ValueError("the trials carry no exploration flag; score them again (spec amendments §7.1)")
+    return df[~df.exploration.astype(bool)]
+
+
+def _paired(df: pd.DataFrame, cols: list[str], conditions: list[str]) -> tuple[list[np.ndarray], pd.Index, list[str]]:
+    """One query × condition matrix per column, over the queries complete in every column."""
+    ws = [wide(df, c, conditions) for c in cols]
+    idx = complete(pd.concat(ws, axis=1, keys=range(len(ws)))).index
+    return [w.loc[idx].to_numpy(float) for w in ws], idx, list(ws[0].columns)
+
+
 def boot_indices(n: int, n_boot: int, seed: int) -> np.ndarray:
     return np.random.default_rng(seed).integers(0, n, size=(n_boot, n))
+
+
+def _weights(units: np.ndarray, n_boot: int, seed: int) -> np.ndarray:
+    """Cluster-bootstrap counts, n_boot × len(units): each query counts as often as its unit, the
+    query itself or its document, is drawn."""
+    codes, uniq = pd.factorize(np.asarray(units))
+    draws = np.random.default_rng(seed).multinomial(len(uniq), np.full(len(uniq), 1 / len(uniq)), size=n_boot)
+    return draws[:, codes].astype(float)
+
+
+def _units(df: pd.DataFrame, idx: pd.Index, cluster: str) -> np.ndarray:
+    if cluster == "query":
+        return idx.to_numpy()
+    if cluster != "document":
+        raise ValueError(f"cluster is 'query' or 'document', not {cluster!r}")
+    if "document_id" not in df or df.document_id.isna().any():
+        raise ValueError("a document bootstrap needs a document_id on every trial")
+    return df.groupby("query_id").document_id.first().reindex(idx).to_numpy()
+
+
+def _fe_ols(Z: np.ndarray, y: np.ndarray, W: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """OLS with query fixed effects: Z (queries × conditions × regressors) and y (queries ×
+    conditions) are demeaned within each query. Returns the coefficients on all queries and on
+    every resample of W, built from per-query cross-products."""
+    XX = np.einsum("qkp,qkr->qpr", Z, Z)
+    Xy = np.einsum("qkp,qk->qp", Z, y)
+    point = np.linalg.solve(XX.sum(0), Xy.sum(0))
+    boots = np.linalg.solve(np.einsum("bq,qpr->bpr", W, XX), np.einsum("bq,qp->bp", W, Xy)[..., None])[..., 0]
+    return point, boots
 
 
 def ci(values: np.ndarray, level: float = 0.95) -> list[float]:
@@ -181,6 +235,70 @@ def headroom(df: pd.DataFrame, outcome: str = PRIMARY, sesoi: float = SESOI, n_b
         "residual_gap": float(gap), "residual_gap_ci95": ci(np.array(bg)),
         "bm25_share": float(h["bm25"]) if "bm25" in h else None,
     }
+
+
+# --------------------------------------------------------------------------- TF1: model comparison
+
+def minimum_detectable_difference(sd: float, n: int, m: int = 9, alpha: float = 0.05, power: float = 0.8) -> float:
+    """The smallest paired mean difference that a two-sided test at alpha/m, the first step of Holm
+    over m contrasts, detects with the given power (normal approximation; review board
+    r1/experiment-auditor.md: about 0.070 at SD 0.51 and n = 700)."""
+    return float((sps.norm.ppf(1 - alpha / (2 * m)) + sps.norm.ppf(power)) * sd / np.sqrt(n))
+
+
+def _sign_flip_p(D: np.ndarray, n_perm: int, rng: np.random.Generator) -> np.ndarray:
+    """Two-sided sign-flip randomization p-value of the mean of each column of paired differences."""
+    obs = np.abs(D.mean(axis=0))
+    hits = np.zeros(D.shape[1])
+    for s in range(0, n_perm, 1000):
+        signs = rng.choice(np.array([-1.0, 1.0]), size=(min(1000, n_perm - s), len(D)))
+        hits += (np.abs(signs @ D / len(D)) >= obs - 1e-12).sum(axis=0)
+    return (hits + 1) / (n_perm + 1)
+
+
+def vs_best(df: pd.DataFrame, outcome: str = PRIMARY, sesoi: float = SESOI, query_set: str = "all",
+            n_perm: int = 10000, n_boot: int = 5000, seed: int = 0) -> pd.DataFrame:
+    """TF1's confirmatory family: each block-0 embedding model against the one with the highest
+    observed correctness on the same queries, as in practice (r3/methodologist.md F3), on every
+    query unless `query_set="confirmation"`. Per contrast the paired mean difference, a sign-flip
+    randomization p-value, query-bootstrap CIs (95 % and 90 %), the minimum detectable difference
+    at its SD, and Holm over the family. Verdict: worse (Holm p < 0.05) / equivalent (90 % CI
+    inside ±SESOI) / inconclusive."""
+    _check_one_generator(df)
+    df = _query_set(df, query_set)
+    Y = complete(wide(df, outcome, embedding_conditions(df)))
+    best = Y.mean().idxmax()
+    others = [c for c in Y.columns if c != best]
+    D = Y[others].to_numpy(float) - Y[[best]].to_numpy(float)
+    p = _sign_flip_p(D, n_perm, np.random.default_rng(seed))
+    bm = _weights(Y.index.to_numpy(), n_boot, seed) @ D / len(D)
+    out = pd.DataFrame({"model": others, "reference": best, "n": len(D), "mean_diff": D.mean(axis=0),
+                        "sd_diff": D.std(axis=0, ddof=1), "p": p,
+                        "ci95": [ci(bm[:, j], 0.95) for j in range(len(others))],
+                        "ci90": [ci(bm[:, j], 0.90) for j in range(len(others))]})
+    out["mdd"] = [minimum_detectable_difference(s, len(D), len(others)) for s in out.sd_diff]
+    out["p_holm"] = holm(out.p.tolist())
+
+    def verdict(r):
+        if r.p_holm < 0.05 and r.ci95[1] < 0:
+            return "worse"
+        if -sesoi < r.ci90[0] and r.ci90[1] < sesoi:
+            return "equivalent"
+        return "inconclusive"
+    out["verdict"] = out.apply(verdict, axis=1)
+    return out
+
+
+def pair_matrix(df: pd.DataFrame, outcome: str = PRIMARY, n_boot: int = 5000, seed: int = 0) -> pd.DataFrame:
+    """The 45 pairs of block-0 embedding models, description only: the paired mean difference A − B
+    with its query-bootstrap 95 % CI, and no test."""
+    _check_one_generator(df)
+    Y = complete(wide(df, outcome, embedding_conditions(df)))
+    pairs = list(combinations(Y.columns, 2))
+    D = np.column_stack([Y[a] - Y[b] for a, b in pairs])
+    bm = _weights(Y.index.to_numpy(), n_boot, seed) @ D / len(D)
+    return pd.DataFrame({"A": [a for a, _ in pairs], "B": [b for _, b in pairs], "n": len(D),
+                         "mean_diff": D.mean(axis=0), "ci95": [ci(bm[:, j]) for j in range(len(pairs))]})
 
 
 # --------------------------------------------------------------------------- pairwise comparison
@@ -345,27 +463,92 @@ def predictive_validity(df: pd.DataFrame, metric: str, outcome: str = PRIMARY, n
     return res
 
 
-def compare_metrics(df: pd.DataFrame, metrics: list[str], outcome: str = PRIMARY, n_boot: int = 2000,
-                    seed: int = 0) -> pd.DataFrame:
-    """ΔR² (pooled and within) for every metric pair, on the same resamples (§5.1 step 4)."""
-    conds = retriever_conditions(df)
-    mats = {m: wide(df, m, conds) for m in metrics}
-    Yw = wide(df, outcome, conds)
-    idx = complete(pd.concat([Yw] + list(mats.values()), axis=1)).index
-    Y = Yw.loc[idx].to_numpy(float)
-    Xs = {m: w.loc[idx].to_numpy(float) for m, w in mats.items()}
-    B = boot_indices(len(Y), n_boot, seed)
+def risk_difference(df: pd.DataFrame, metric: str = "hit@5", outcome: str = PRIMARY,
+                    query_set: str = "confirmation", cluster: str = "query", n_boot: int = 5000,
+                    seed: int = 0) -> dict:
+    """The main question's estimate β_W = P(correct | hit) − P(correct | miss) within the same query:
+    the slope of a linear probability model with query fixed effects over the 11 retriever
+    conditions, with a cluster-bootstrap 95 % CI. `cluster="document"` resamples documents instead
+    of queries, the robustness row."""
+    _check_one_generator(df)
+    df = _query_set(df, query_set)
+    (X, Y), idx, conds = _paired(df, [metric, outcome], retriever_conditions(df))
+    dx, dy = _centered(X, Y)
+    units = _units(df, idx, cluster)
+    point, boots = _fe_ols(dx[..., None], dy, _weights(units, n_boot, seed))
+    return {"metric": metric, "outcome": outcome, "query_set": query_set, "cluster": cluster,
+            "n_queries": len(idx), "n_clusters": len(set(units)), "n_conditions": len(conds),
+            "risk_difference": float(point[0]), "ci95": ci(boots[:, 0])}
+
+
+def _auc_parts(X: np.ndarray, Y: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Per query, over its (correct, incorrect) trial pairs: the pairs the metric orders right, ties
+    counting half, and the number of pairs."""
+    D = X[:, :, None] - X[:, None, :]
+    P = Y[:, :, None] * (1 - Y[:, None, :])
+    return (P * ((D > 0) + 0.5 * (D == 0))).sum(axis=(1, 2)), P.sum(axis=(1, 2))
+
+
+def metric_comparison(df: pd.DataFrame, metrics: tuple[str, ...] = METRICS, outcome: str = PRIMARY,
+                      query_set: str = "confirmation", n_boot: int = 5000, seed: int = 0) -> pd.DataFrame:
+    """The metric comparison: each metric's within-query AUC, the probability that it ranks a
+    correct trial above an incorrect one of the same query, over the 11 retriever conditions. Each
+    other metric's AUC difference to Hit@5 has a paired query-bootstrap 95 % CI and a
+    verdict: better (CI above 0) / equivalent (CI inside ±AUC_MARGIN) / inconclusive."""
+    _check_one_generator(df)
+    if "hit@5" not in metrics:
+        raise ValueError("the metric comparison contrasts every metric with hit@5; include it")
+    df = _query_set(df, query_set)
+    (Y, *Xs), idx, conds = _paired(df, [outcome, *metrics], retriever_conditions(df))
+    W = _weights(idx.to_numpy(), n_boot, seed)
+    parts = [_auc_parts(X, Y) for X in Xs]
+    auc = [num.sum() / den.sum() for num, den in parts]
+    boots = [(W @ num) / (W @ den) for num, den in parts]
+    ref = metrics.index("hit@5")
     rows = []
-    for a, b in combinations(metrics, 2):
-        pa, pb = _assoc(Xs[a], Y), _assoc(Xs[b], Y)
-        dp, dw = [], []
-        for r in B:
-            xa, xb = _assoc(Xs[a][r], Y[r]), _assoc(Xs[b][r], Y[r])
-            dp.append(xa["R2_pooled"] - xb["R2_pooled"])
-            dw.append(xa["R2_within"] - xb["R2_within"])
-        rows.append({"A": a, "B": b, "dR2_pooled": pa["R2_pooled"] - pb["R2_pooled"], "dR2_pooled_ci95": ci(np.array(dp)),
-                     "dR2_within": pa["R2_within"] - pb["R2_within"], "dR2_within_ci95": ci(np.array(dw))})
+    for j, m in enumerate(metrics):
+        row = {"metric": m, "n_queries": len(idx), "n_conditions": len(conds), "query_set": query_set,
+               "auc": float(auc[j]), "auc_ci95": ci(boots[j]), "diff_vs_hit5": np.nan, "diff_ci95": None,
+               "verdict": None}
+        if j != ref:
+            lo, hi = ci(boots[j] - boots[ref])
+            row |= {"diff_vs_hit5": float(auc[j] - auc[ref]), "diff_ci95": [lo, hi],
+                    "verdict": "better" if lo > 0 else "equivalent" if -AUC_MARGIN < lo and hi < AUC_MARGIN
+                    else "inconclusive"}
+        rows.append(row)
     return pd.DataFrame(rows)
+
+
+def bridge(df: pd.DataFrame, metric: str = "hit@5", outcome: str = PRIMARY, query_set: str = "confirmation",
+           n_boot: int = 5000, seed: int = 0) -> pd.DataFrame:
+    """The bridge: each block-0 embedding model's effect on correctness against the best one, in a
+    linear probability model with query fixed effects, once in total and once with Hit@5 held
+    fixed. The share of the total effect that runs through Hit@5, 1 − adjusted/total, is reported
+    only where the total effect is at least FREEDMAN_SE bootstrap SEs (Freedman et al. 1992). It is
+    no causal mediation: Hit@5 is itself a consequence of the model."""
+    _check_one_generator(df)
+    df = _query_set(df, query_set)
+    (X, Y), idx, conds = _paired(df, [metric, outcome], embedding_conditions(df))
+    best = conds[int(np.argmax(Y.mean(axis=0)))]
+    others = [c for c in conds if c != best]
+    dummies = np.eye(len(conds))[:, [conds.index(c) for c in others]]
+    Zc = np.broadcast_to(dummies - dummies.mean(axis=0), (len(idx), *dummies.shape))
+    dx, dy = _centered(X, Y)
+    W = _weights(idx.to_numpy(), n_boot, seed)
+    total, total_b = _fe_ols(Zc, dy, W)
+    adj, adj_b = _fe_ols(np.concatenate([Zc, dx[..., None]], axis=2), dy, W)
+    rows = []
+    for j, m in enumerate(others):
+        se = float(total_b[:, j].std(ddof=1))
+        gate = bool(abs(total[j]) >= FREEDMAN_SE * se)
+        rows.append({"model": m, "total": float(total[j]), "total_se": se, "total_ci95": ci(total_b[:, j]),
+                     "adjusted": float(adj[j]), "adjusted_ci95": ci(adj_b[:, j]), "freedman": gate,
+                     "share": float(1 - adj[j] / total[j]) if gate else np.nan,
+                     "share_ci95": ci(1 - adj_b[:, j] / total_b[:, j]) if gate else None})
+    out = pd.DataFrame(rows)
+    out.attrs |= {"reference": best, "metric": metric, "query_set": query_set, "n_queries": len(idx),
+                  "hit_coef": float(adj[-1]), "hit_coef_ci95": ci(adj_b[:, -1])}
+    return out
 
 
 def disattenuate(r: float, reliability: float) -> float:
@@ -440,6 +623,32 @@ def saturation(df: pd.DataFrame, outcome: str = PRIMARY, k: int = 5, sesoi: floa
         else:
             break
     out.attrs["saturation_rank"] = r_star
+    return out
+
+
+# --------------------------------------------------------------------------- the pre-registered set
+
+def pre_registered(df: pd.DataFrame, outcome: str = PRIMARY, n_boot: int = 5000, n_perm: int = 10000,
+                   seed: int = 0) -> dict[tuple[str, str], dict]:
+    """Review board recommendation 5, once per (dataset, generator): the main question on the
+    confirmation queries with all queries as secondary (`*_all`), the document bootstrap where the
+    dataset has documents (RepLiQA), and the model comparison on all queries, its 9 contrasts also
+    on the confirmation queries alone (r4/experiment-auditor.md §1)."""
+    out = {}
+    for (dataset, generator), g in df.groupby(["dataset", "generator"], sort=False):
+        kw = {"outcome": outcome, "n_boot": n_boot, "seed": seed}
+        has_docs = "document_id" in g and g.document_id.notna().all()
+        out[(dataset, generator)] = {
+            "risk_difference": risk_difference(g, **kw),
+            "risk_difference_all": risk_difference(g, query_set="all", **kw),
+            "risk_difference_documents": risk_difference(g, cluster="document", **kw) if has_docs else None,
+            "bridge": bridge(g, **kw),
+            "bridge_all": bridge(g, query_set="all", **kw),
+            "metric_comparison": metric_comparison(g, **kw),
+            "metric_comparison_all": metric_comparison(g, query_set="all", **kw),
+            "vs_best": vs_best(g, n_perm=n_perm, **kw),
+            "vs_best_confirmation": vs_best(g, query_set="confirmation", n_perm=n_perm, **kw),
+            "pair_matrix": pair_matrix(g, **kw)}
     return out
 
 
