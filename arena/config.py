@@ -18,6 +18,7 @@ SAMPLE_SEED = 0
 SECOND_DRAW_SEED = SAMPLE_SEED + 1  # the 700 queries added to the first 700 (spec amendments §7.1)
 ANNOTATION_SEED = 7      # judge-validation sample (spec §7)
 ANALYSIS_SEED = 0        # bootstrap / permutation seed in arena/stats.py
+CKA_CHUNKS = 5000        # corpus rows linear CKA compares, drawn with ANALYSIS_SEED (spec amendments §6.1)
 CHUNK_WORDS = 250        # RepLiQA windows (spec §1)
 
 
