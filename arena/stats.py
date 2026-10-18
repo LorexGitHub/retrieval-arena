@@ -7,7 +7,8 @@ Ground rules implemented here:
 - a sensitivity condition (config.SENSITIVITY) enters no analysis but `sensitivity`;
 - every pre-registered analysis stays on block 0; block 1 enters only the stopping rule and the size
   comparison (spec amendments §4.4);
-- every analysis runs per dataset, per outcome and per generator (spec amendments §0).
+- every analysis runs per dataset, per outcome and per generator (spec amendments §0); only
+  `ranking_agreement` compares one generator with another (§2.3).
 
 Intervals are bootstrap percentile intervals (the plan names BCa as standard with percentile as
 control; percentile is used throughout here for the clustered case).
@@ -25,6 +26,7 @@ from . import config
 
 PRIMARY = "judge_correct"
 SESOI = 0.05
+MIN_HEADROOM = 0.20  # a headroom CI below it answers TF1 in correctness points (spec amendments §2.3)
 RETRIEVER_KINDS = ("embedding", "bm25")
 logger = logging.getLogger(__name__)
 
@@ -120,45 +122,62 @@ def condition_table(df: pd.DataFrame, cols: list[str], n_boot: int = 2000, seed:
 
 # --------------------------------------------------------------------------- TF1: headroom
 
-def headroom(df: pd.DataFrame, outcome: str = PRIMARY, n_boot: int = 5000, seed: int = 0) -> dict:
+def headroom(df: pd.DataFrame, outcome: str = PRIMARY, sesoi: float = SESOI, n_boot: int = 5000,
+             seed: int = 0) -> dict:
     """Headroom share H_c = (Q_c - Q_none) / (Q_oracle - Q_none), ratio of means over the same
     queries; spread S = H_best - H_worst over embedding models, best/worst re-chosen in every
-    resample (against the winner's curse)."""
+    resample (against the winner's curse).
+
+    Headroom first (spec amendments §2.3): if the headroom's CI lies partly below MIN_HEADROOM, the
+    ratio is unstable (Fieller 1954), so the shares and S are not reportable. TF1 is then answered by
+    the same spread in correctness points, Q_best - Q_worst, read as evaluation-design.md §4.2 reads a
+    difference: below the SESOI if its 90% CI is (TOST; the spread is never negative), above it if
+    its 95% CI is, else inconclusive."""
     conds = ["no_context", "oracle"] + retriever_conditions(df)
     Y = complete(wide(df, outcome, conds))
     emb = [c for c in embedding_conditions(df) if c in Y.columns]
     M = Y.to_numpy(float)
     col = {c: i for i, c in enumerate(Y.columns)}
+    emb_cols = [col[c] for c in emb]
 
     def shares(rows):
         m = M[rows].mean(axis=0)
         hr = m[col["oracle"]] - m[col["no_context"]]
         h = {c: (m[col[c]] - m[col["no_context"]]) / hr if hr != 0 else np.nan for c in Y.columns}
         e = np.array([h[c] for c in emb])
-        return hr, h, np.nanmax(e) - np.nanmin(e), 1 - np.nanmax(e)
+        q = m[emb_cols]
+        return hr, h, np.nanmax(e) - np.nanmin(e), 1 - np.nanmax(e), q.max() - q.min()
 
-    hr, h, spread, gap = shares(np.arange(len(M)))
+    hr, h, spread, gap, points = shares(np.arange(len(M)))
     B = boot_indices(len(M), n_boot, seed)
     bh: dict[str, list[float]] = {c: [] for c in Y.columns}
     bhr: list[float] = []
     bs: list[float] = []
     bg: list[float] = []
+    bp: list[float] = []
     for rows in B:
-        a, b, s, g = shares(rows)
+        a, b, s, g, p = shares(rows)
         bhr.append(a)
         bs.append(s)
         bg.append(g)
+        bp.append(p)
         for c in Y.columns:
             bh[c].append(b[c])
-    best = max(emb, key=lambda c: h[c])
-    worst = min(emb, key=lambda c: h[c])
+    mean = {c: float(M[:, col[c]].mean()) for c in Y.columns}
+    best = max(emb, key=mean.get)
+    worst = min(emb, key=mean.get)
+    headroom_ci95 = ci(np.array(bhr))
+    points_ci95, points_ci90 = ci(np.array(bp)), ci(np.array(bp), 0.90)
     return {
-        "n_queries": len(M), "outcome": outcome,
-        "mean": {c: float(M[:, col[c]].mean()) for c in Y.columns},
-        "headroom": float(hr), "headroom_ci95": ci(np.array(bhr)),
+        "n_queries": len(M), "outcome": outcome, "mean": mean,
+        "headroom": float(hr), "headroom_ci95": headroom_ci95,
+        "shares_reportable": headroom_ci95[0] >= MIN_HEADROOM,
         "share": {c: float(h[c]) for c in Y.columns if c not in ("oracle", "no_context")},
         "share_ci95": {c: ci(np.array(bh[c])) for c in Y.columns if c not in ("oracle", "no_context")},
         "spread_S": float(spread), "spread_ci95": ci(np.array(bs)), "best": best, "worst": worst,
+        "spread_points": float(points), "spread_points_ci95": points_ci95, "spread_points_ci90": points_ci90,
+        "spread_points_vs_sesoi": ("below" if points_ci90[1] < sesoi else "above" if points_ci95[0] > sesoi
+                                   else "inconclusive"),
         "residual_gap": float(gap), "residual_gap_ci95": ci(np.array(bg)),
         "bm25_share": float(h["bm25"]) if "bm25" in h else None,
     }
@@ -207,6 +226,49 @@ def _verdict(r: pd.Series, sesoi: float) -> str:
     if lo95 > -sesoi:
         return "A non-inferior"
     return "inconclusive"
+
+
+# --------------------------------------------------------------------------- across generators
+
+def ranking_agreement(df: pd.DataFrame, outcome: str = PRIMARY, n_boot: int = 2000, seed: int = 0) -> pd.DataFrame:
+    """Kendall's τ-b between each pair of generators' rankings of the block-0 embedding models by
+    mean outcome, with a 95% CI from one query bootstrap that every generator shares. The generators
+    rank the embedding models alike, attrs["alike"], if every pairwise lower bound lies above 0 (spec
+    amendments §2.3)."""
+    emb = embedding_conditions(df)
+    gens = sorted(df.generator.unique())
+    Y = complete(pd.concat({g: wide(df[df.generator == g], outcome, emb) for g in gens}, axis=1))
+    M = {g: Y[g][emb].to_numpy(float) for g in gens}
+    B = boot_indices(len(Y), n_boot, seed)
+    boot_means = {g: np.array([m[rows].mean(axis=0) for rows in B]) for g, m in M.items()}
+
+    def tau(x, y):
+        return float(sps.kendalltau(x, y, variant="b").statistic)
+
+    rows = []
+    for a, b in combinations(gens, 2):
+        boots = np.array([tau(x, y) for x, y in zip(boot_means[a], boot_means[b])])
+        rows.append({"A": a, "B": b, "n_queries": len(Y), "tau": tau(M[a].mean(axis=0), M[b].mean(axis=0)),
+                     "tau_ci95": ci(boots)})
+    out = pd.DataFrame(rows)
+    out.attrs["alike"] = bool(len(out)) and all(lo > 0 for lo, _ in out.tau_ci95)
+    return out
+
+
+def claims_table(claims: dict[str, dict[str, bool]]) -> pd.DataFrame:
+    """Whether each claim holds for each configured generator. A claim holds only if it holds for
+    every one of them, so no correction across generators is added (an intersection–union test;
+    Berger, Technometrics 1982). `fails_for` names each generator for which it does not, a missing
+    result included (spec amendments §2.3)."""
+    gens = list(config.GENERATORS)
+    rows = {}
+    for claim, by_generator in claims.items():
+        unknown = sorted(set(by_generator) - set(gens))
+        if unknown:
+            raise ValueError(f"claim {claim!r} names generators that are not configured: {unknown}")
+        holds = {g: bool(by_generator.get(g, False)) for g in gens}
+        rows[claim] = holds | {"holds": all(holds.values()), "fails_for": [g for g, h in holds.items() if not h]}
+    return pd.DataFrame.from_dict(rows, orient="index")
 
 
 # --------------------------------------------------------------------------- sensitivity conditions

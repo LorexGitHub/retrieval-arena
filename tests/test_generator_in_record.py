@@ -121,6 +121,7 @@ ANALYSES = {
     "stopping_rule": lambda df: stats.stopping_rule(df, n_boot=10),
     "size_ladders": lambda df: stats.size_ladders(df, n_perm=10, n_boot=10),
     "size_scatter": lambda df: stats.size_scatter(df),
+    "ranking_agreement": lambda df: stats.ranking_agreement(df, n_boot=10),
 }
 
 
@@ -138,7 +139,7 @@ def test_every_analysis_function_is_covered():
     public = {name for name, f in vars(stats).items()
               if callable(f) and getattr(f, "__module__", None) == stats.__name__ and not name.startswith("_")}
     helpers = {"wide", "complete", "retriever_conditions", "embedding_conditions", "boot_indices", "ci", "holm",
-               "icc1", "disattenuate", "block_2_decision"}
+               "icc1", "disattenuate", "block_2_decision", "claims_table"}
     assert public - helpers == set(ANALYSES)
 
 
