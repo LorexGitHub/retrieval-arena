@@ -7,6 +7,7 @@ Order of a full run (one dataset):
 Every command resumes where it stopped. Run `smoke` first on a new machine.
 generate, judge and similarity take `--set exploration | confirmation` (spec amendments §7.1); retrieve
 and score always cover every query, and trials.parquet carries the `exploration` flag.
+No confirmation query is judged or scored before the tag prereg-analysis (arena/prereg.py).
 generate runs every generator and judge every judge of config.py, or the one `--generator` /
 `--judge` names (spec amendments §0).
 """
@@ -19,7 +20,7 @@ import platform
 import sys
 import time
 
-from . import config
+from . import config, prereg
 
 
 def log(*a):
@@ -140,6 +141,8 @@ def cmd_generate(a):
 def cmd_judge(a):
     from . import datasets, judge
     ds = datasets.load(a.dataset, a.query_set)
+    if not all(q["exploration"] for q in ds.queries):  # a verdict already reveals correctness
+        prereg.require_frozen()
     for j in [a.judge] if a.judge else config.JUDGES:
         judge.run(ds, _llm(j), secondary=not a.no_secondary, limit=a.limit, log=log)
 
@@ -151,7 +154,11 @@ def cmd_similarity(a):
 
 def cmd_score(a):
     from . import datasets, score
+    from .io import read_jsonl
     ds = datasets.load(a.dataset)
+    confirmation = {q["qid"] for q in ds.queries if not q["exploration"]}
+    if any(r["qid"] in confirmation for r in read_jsonl(config.dataset_dir(a.dataset) / "judgments.jsonl")):
+        prereg.require_frozen()
     score.write_trials(ds, log=log)
     cmd_manifest(a)
 
@@ -204,12 +211,12 @@ def cmd_manifest(a):
 
 
 def cmd_smoke(a):
-    """End-to-end with two small embedding models, generating and judging 20 queries, in data/v2-smoke."""
+    """End-to-end with two small embedding models, generating and judging 20 exploration queries, in data/v2-smoke."""
     main_cache = config.CACHE_DIR  # share corpus vectors with the main run (same corpus hash)
     config.DATA_DIR = config.ROOT / "data" / "v2-smoke"
     config.CACHE_DIR = main_cache
     a.models, a.skip_bm25, a.bm25_only = "minilm-l6,bge-small", False, False
-    a.query_set, a.conditions, a.limit, a.no_secondary, a.make = None, None, 20, False, False
+    a.query_set, a.conditions, a.limit, a.no_secondary, a.make = "exploration", None, 20, False, False
     a.generator, a.judge, a.embeddings, a.no_ollama = None, None, False, False
     steps = [("check", cmd_check), ("corpus", cmd_corpus), ("retrieve", cmd_retrieve), ("generate", cmd_generate),
              ("judge", cmd_judge), ("similarity", cmd_similarity), ("score", cmd_score)]
@@ -278,7 +285,11 @@ def main(argv=None):
     add("manifest", cmd_manifest, "write manifest.json")
     s = add("smoke", cmd_smoke, "20-query end-to-end test in data/v2-smoke")
     a = p.parse_args(argv)
-    return a.fn(a) or 0
+    try:
+        return a.fn(a) or 0
+    except prereg.NotFrozen as e:
+        log(str(e))
+        return 1
 
 
 if __name__ == "__main__":

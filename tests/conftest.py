@@ -4,7 +4,7 @@ import re
 import numpy as np
 import pytest
 
-from arena import config
+from arena import config, prereg
 from arena.datasets import Dataset
 
 
@@ -55,4 +55,5 @@ def tmp_data(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "CACHE_DIR", tmp_path / "v2" / "cache")
     monkeypatch.setattr(config, "GENERATORS", ("fake-gen",))  # the fakes of test_pipeline
     monkeypatch.setattr(config, "JUDGES", ("fake-judge",))
+    monkeypatch.setattr(prereg, "require_frozen", lambda root=None: None)  # tests/test_prereg.py tests the guard
     return tmp_path
