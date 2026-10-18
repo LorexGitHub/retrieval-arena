@@ -1,7 +1,7 @@
 """Command line: python -m arena <command> --dataset repliqa|mirage
 
 Order of a full run (one dataset):
-  check → corpus → retrieve → generate → judge → similarity → score
+  check → corpus → check-models (on the HPC, spec amendments §9 step 2) → retrieve → generate → judge → similarity → score
   → annotate --make (once both datasets have generated the exploration queries) → annotate → retest → agreement
 Every command resumes where it stopped. Run `smoke` first on a new machine.
 generate, judge and similarity take `--set exploration | confirmation` (spec amendments §7.1); retrieve
@@ -80,6 +80,19 @@ def _check_embeddings(specs) -> bool:
             log(f"embedding {spec.key:36s} block {spec.block}  FAILED: {r['error']}")
             ok = False
     return ok
+
+
+def cmd_check_models(a):
+    from . import datasets, manifest, model_check
+    report = model_check.run(datasets.load(a.dataset), _llm, log=log)
+    path = config.dataset_dir(a.dataset) / "model_check.json"
+    path.write_text(json.dumps(report, indent=1))
+    digests = {r["model"]: r["digest"] for r in report}
+    log("wrote", path, "and", manifest.write(a.dataset, digests.get))
+    ok = model_check.passed(report)
+    log("every model accepted the request, returned no reasoning and has a digest" if ok
+        else "check-models found problems (see above)")
+    return 0 if ok else 1
 
 
 def cmd_corpus(a):
@@ -227,6 +240,7 @@ def main(argv=None):
                    help="also load every embedding model and encode 8 chunks (board step 6; downloads several GB)")
     s.add_argument("--models", help="with --embeddings: comma-separated roster keys (default: every model)")
     s.add_argument("--no-ollama", action="store_true", help="skip the generator and judge checks")
+    add("check-models", cmd_check_models, "the run's request to every generator and judge at OLLAMA_URL, 20 trials")
     add("corpus", cmd_corpus, "build corpus + query sample from Hugging Face")
     s = add("retrieve", cmd_retrieve, "BM25 + embedding-model rankings (embeds corpus once per model)")
     s.add_argument("--models", help="comma-separated roster keys (default: whole roster)")

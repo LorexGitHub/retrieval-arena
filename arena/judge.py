@@ -112,9 +112,14 @@ def in_secondary_sample(qid: str) -> bool:
     return int(sha(f"secondary|{qid}", 8), 16) % config.SECONDARY_EVERY == 0
 
 
-def judge_one(llm: LLM, query: str, refs: list[str], answer: str) -> dict:
+def ask(llm: LLM, query: str, refs: list[str], answer: str) -> dict:
+    """The judge request of every verdict (spec §6); `check-models` sends it too."""
     system, user = prompts.judge_prompt(query, refs, answer)
-    res = llm.chat(system, user, options=config.JUDGE_OPTIONS, schema=prompts.JUDGE_SCHEMA)
+    return llm.chat(system, user, options=config.JUDGE_OPTIONS, schema=prompts.JUDGE_SCHEMA)
+
+
+def judge_one(llm: LLM, query: str, refs: list[str], answer: str) -> dict:
+    res = ask(llm, query, refs, answer)
     verdict = parse_correct(res["text"])
     return {"correct": None if verdict is None else int(verdict),
             "status": "ok" if verdict is not None else "parse_error", "raw": res["text"][:300],

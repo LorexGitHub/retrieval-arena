@@ -41,6 +41,13 @@ def check_families(generators: tuple[str, ...], judges: tuple[str, ...]) -> None
                                f"every judge needs a family of its own (spec amendments §0)")
 
 
+def reasoning_text(message: dict) -> str:
+    """Reasoning a model returned although thinking is off: Ollama's `thinking` field, or a <think>
+    block in the answer, closed or cut off by the output limit."""
+    block = re.search(r"<think>(.*?)(?:</think>|$)", message.get("content", ""), re.DOTALL)
+    return ((message.get("thinking") or "") + (block.group(1) if block else "")).strip()
+
+
 class LLM(Protocol):
     model: str
 
@@ -51,10 +58,10 @@ class OllamaLLM:
     """Retries with exponential back-off (wait_s, 2*wait_s, ... capped at max_wait_s): the pilot saw
     the server crash 4 times in ~770 calls and come back after a restart."""
 
-    def __init__(self, model: str, url: str = config.OLLAMA_URL, retries: int = 8, wait_s: float = 10.0,
+    def __init__(self, model: str, url: str | None = None, retries: int = 8, wait_s: float = 10.0,
                  max_wait_s: float = 300.0, timeout_s: float = 600.0, log: Callable = print,
                  sleep: Callable[[float], None] = time.sleep):
-        self.model, self.url, self.retries, self.timeout_s, self.log = model, url, retries, timeout_s, log
+        self.model, self.url, self.retries, self.timeout_s, self.log = model, url or config.OLLAMA_URL, retries, timeout_s, log
         self.wait_s, self.max_wait_s, self.sleep = wait_s, max_wait_s, sleep
 
     def _post(self, path: str, body: dict | None, method: str = "POST") -> dict:
@@ -76,10 +83,13 @@ class OllamaLLM:
                 d = self._post("/api/chat", body)
                 return {"text": d["message"]["content"].strip(), "wall_s": round(time.time() - t0, 3),
                         "prompt_tokens": d.get("prompt_eval_count"), "output_tokens": d.get("eval_count"),
-                        "model": d.get("model", self.model)}
+                        "model": d.get("model", self.model), "reasoning": reasoning_text(d["message"])}
             except urllib.error.HTTPError as e:
                 if e.code == 404:
                     raise LLMError(f"model {self.model!r} not found in Ollama: run `ollama pull {self.model}`") from e
+                if e.code < 500 and e.code not in (408, 429):  # refused: asking again gets the same answer
+                    raise LLMError(f"Ollama refused the request to {self.model!r}: HTTP {e.code} "
+                                   f"{e.read().decode(errors='replace')}") from e
                 last = e
             except (urllib.error.URLError, ConnectionError, TimeoutError, OSError) as e:
                 last = e
@@ -117,7 +127,7 @@ class FakeLLM:
     def chat(self, system: str, user: str, *, options: dict, schema: dict | None = None) -> dict:
         self.calls.append((system, user))
         return {"text": self.responder(system, user), "wall_s": 0.0, "prompt_tokens": len(user.split()),
-                "output_tokens": 1, "model": self.model}
+                "output_tokens": 1, "model": self.model, "reasoning": ""}
 
     def digest(self) -> str:
         return "fake"
