@@ -114,8 +114,8 @@ def test_stats_run_on_trials(run_all):
     df = pd.read_parquet(config.dataset_dir("repliqa") / "trials.parquet")
     h = stats.headroom(df, n_boot=200)
     assert h["headroom"] == pytest.approx(1.0) and h["share"]["good"] >= h["share"]["bad"]
-    pw = stats.pairwise(df, n_perm=500, n_boot=200)
-    assert len(pw) == 1
+    assert len(stats.vs_best(df, n_perm=500, n_boot=200)) == 1 and len(stats.pair_matrix(df, n_boot=200)) == 1
+    assert stats.risk_difference(df, query_set="all", cluster="document", n_boot=200)["n_conditions"] == 3
     pv = stats.predictive_validity(df, "hit@5", n_boot=200)
     assert pv["n_conditions"] == 3
     sat = stats.saturation(df, n_boot=100)

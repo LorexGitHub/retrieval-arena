@@ -72,7 +72,8 @@ def build_trials(ds: Dataset) -> pd.DataFrame:
         gold = q["gold"]
         row = {"dataset": ds.name, "query_id": qid, "condition": cond, "kind": condition_kind(cond),
                "block": block_of(cond), "n_gold": len(gold), "answer": g["answer"], "generator": gen,
-               "gen_wall_s": g.get("wall_s"), "prompt_tokens": g.get("prompt_tokens"), "exploration": q["exploration"]}
+               "gen_wall_s": g.get("wall_s"), "prompt_tokens": g.get("prompt_tokens"), "exploration": q["exploration"],
+               "document_id": q.get("document_id")}  # RepLiQA only: the unit of the document bootstrap
         if cond in runs and qid in runs[cond]:
             ranked = runs[cond][qid]["ids"]
             fr = metrics.first_gold_rank(ranked, gold)
