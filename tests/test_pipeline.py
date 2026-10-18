@@ -12,6 +12,8 @@ from arena.llm import FakeLLM
 
 from .conftest import HashEncoder, make_dataset
 
+FAKE_SPEC = {"revision": "fake", "family": "fake", "n_parameters": 1}  # a spec for a fake encoder
+
 
 def fake_generator(system, user):
     """Answers with the first statue phrase it sees in the context; no context → guess."""
@@ -34,7 +36,7 @@ def run_all(tmp_data):
     ds = datasets.load("repliqa")
     retrieve.run_bm25(ds, log=lambda *a: None)
     for key, noise in (("good", 0.0), ("bad", 0.25)):
-        retrieve.run_embedding(ds, EmbeddingSpec(key, f"fake/{key}", revision="fake"), HashEncoder(noise=noise, seed=3),
+        retrieve.run_embedding(ds, EmbeddingSpec(key, f"fake/{key}", **FAKE_SPEC), HashEncoder(noise=noise, seed=3),
                                log=lambda *a: None)
     gen = FakeLLM(fake_generator, "fake-gen")
     jud = FakeLLM(fake_judge, "fake-judge")
@@ -50,6 +52,7 @@ def test_trial_table_shape_and_anchors(run_all):
     df = pd.read_parquet(config.dataset_dir("repliqa") / "trials.parquet")
     assert set(df.condition) == {"oracle", "no_context", "bm25", "good", "bad"}
     assert len(df) == 40 * 5 and not df.duplicated(["query_id", "condition"]).any()
+    assert (df.block == 0).all()
     anchors = df[df.kind == "anchor"]
     assert anchors["hit@5"].isna().all(), "anchors must not carry retrieval metrics"
     assert (df.loc[df.condition == "oracle", "judge_correct"] == 1).all()
@@ -85,7 +88,7 @@ def test_corpus_embedding_is_cached(run_all, tmp_data):
 def test_vectors_cached_at_one_length_are_not_reused_at_another(tmp_data, monkeypatch):
     """Board step 2: the cache key carries the max length the loaded model really uses."""
     ds = make_dataset(10)
-    spec = EmbeddingSpec("minilm-l12", "fake/minilm-l12", revision="fake")
+    spec = EmbeddingSpec("minilm-l12", "fake/minilm-l12", **FAKE_SPEC)
     first = retrieve.run_embedding(ds, spec, HashEncoder(max_seq_length=128), log=lambda *a: None)
     monkeypatch.setattr(config, "DATA_DIR", tmp_data / "other-run")  # same cache dir
     second = retrieve.run_embedding(ds, spec, HashEncoder(max_seq_length=512), log=lambda *a: None)
@@ -148,7 +151,7 @@ def test_throughput_is_kept_when_corpus_vectors_come_from_cache(tmp_data, monkey
     """The smoke run and the main run share the vector cache; the cost tie-breaker (spec §2)
     still needs chunks/s for a model whose vectors were cached by the earlier run."""
     ds = make_dataset(10)
-    spec = EmbeddingSpec("good", "fake/good", revision="fake")
+    spec = EmbeddingSpec("good", "fake/good", **FAKE_SPEC)
     first = retrieve.run_embedding(ds, spec, HashEncoder(), log=lambda *a: None)
     meta1 = json.loads(first.with_suffix(".meta.json").read_text())
     monkeypatch.setattr(config, "DATA_DIR", tmp_data / "other-run")  # same cache dir
@@ -171,8 +174,29 @@ def test_encoder_reads_at_native_length_capped_at_512_unless_the_spec_sets_one(m
             self.max_seq_length = native
 
     monkeypatch.setattr(sentence_transformers, "SentenceTransformer", Stub)
-    enc = retrieve.SentenceTransformerEncoder(EmbeddingSpec("m", "fake/m", max_len=max_len, revision="fake"))
+    enc = retrieve.SentenceTransformerEncoder(EmbeddingSpec("m", "fake/m", max_len=max_len, **FAKE_SPEC))
     assert enc.max_seq_length == expected
+
+
+def test_a_static_embedding_model_has_no_length_to_cap(monkeypatch):
+    """A StaticEmbedding reads every token: its max_seq_length is inf and has no setter."""
+    import math
+
+    import sentence_transformers
+
+    class Static:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        @property
+        def max_seq_length(self):
+            return math.inf
+
+    monkeypatch.setattr(sentence_transformers, "SentenceTransformer", Static)
+    spec = EmbeddingSpec("static", "fake/static", **FAKE_SPEC)
+    enc = retrieve.SentenceTransformerEncoder(spec)
+    assert enc.max_seq_length is None
+    assert "|len=native|" in spec.fingerprint(enc.max_seq_length)
 
 
 def test_test_retest_is_reported_on_the_validation_set(run_all):
@@ -249,7 +273,7 @@ def test_retrieval_is_redone_for_a_sample_that_grew(tmp_data):
     small = datasets.Dataset(ds.name, ds.chunks, ds.queries[:20])
     for d in (small, ds):
         retrieve.run_bm25(d, log=lambda *a: None)
-        retrieve.run_embedding(d, EmbeddingSpec("good", "fake/good", revision="fake"), HashEncoder(),
+        retrieve.run_embedding(d, EmbeddingSpec("good", "fake/good", **FAKE_SPEC), HashEncoder(),
                                log=lambda *a: None)
     runs = retrieve.load_runs("repliqa")
     assert len(runs["bm25"]) == len(runs["good"]) == 40

@@ -1,0 +1,184 @@
+key	hf_id	mteb_revision	n_parameters	mean_ndcg10	cell	adapted_from	reason
+sentence_croissant_alpha_v0.4	manu/sentence_croissant_alpha_v0.4	0ce6372e6a3c21134dcf26dcde13cca869c767fc	1279887360	0.4318	T2 > 1B	croissantllm/CroissantCool-v0.2	chosen
+multilingual-e5-small	intfloat/multilingual-e5-small	fd1525a9fd15316a2d503bf26ab031a61d056e98	118000000	0.4643	T2 100M-1B	microsoft/Multilingual-MiniLM-L12-H384	chosen
+	aari1995/German_Semantic_STS_V2	22912542b0ec7a7ef369837e28ffe6352a27afc9	335736320	0.1777	T1 100M-1B	/content/drive/MyDrive/Stanford_NLU/Project/false_friends/gbert_large_sts_only	skipped: no sentence-transformers config (modules.json) at 22912542b0ec7a7ef369837e28ffe6352a27afc9
+	Tarka-AIR/Tarka-Embedding-150M-V1	b0ffecc4ef0d873e517507ed080e43b88b2704b9	155714304	0.5152	T2 100M-1B		not reached: cell filled by intfloat/multilingual-e5-small
+labse	sentence-transformers/LaBSE	e34fab64a3011d2176c99545a93d5cbddc9a91b7	470926848	0.1805	T1 100M-1B		chosen
+	deepfile/embedder-100p	aa02f08f11517977fbcdc94dc9dbf9a1ca152d9b	278043648	0.4055	T2 100M-1B	sentence-transformers/paraphrase-multilingual-mpnet-base-v2	not reached: cell filled by intfloat/multilingual-e5-small
+	Omartificial-Intelligence-Space/Arabic-MiniLM-L12-v2-all-nli-triplet	6916465c43b984e955aa6dc72851474f0128f428	117653760	0.2937	T1 100M-1B	sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2	not reached: cell filled by sentence-transformers/LaBSE
+static-retrieval-mrl-en-v1	sentence-transformers/static-retrieval-mrl-en-v1	f60985c706f192d45d218078e49e5a8b6f15283a	31254528	0.3495	T1 < 100M		chosen
+granite-embedding-125m-english	ibm-granite/granite-embedding-125m-english	e48d3a5b47eaa18e3fe07d4676e187fd80f32730	124645632	0.5565	T3 100M-1B		chosen
+	nomic-ai/nomic-embed-text-v2-moe	1066b6599d099fbb93dfcb64f9c37a7c9e503e85	475292928	0.5481	T3 100M-1B	nomic-ai/nomic-xlm-2048	not reached: cell filled by ibm-granite/granite-embedding-125m-english
+	Omartificial-Intelligence-Space/Arabic-mpnet-base-all-nli-triplet	2628cb641e040f44328195fadcdfb58e6d5cffa7	109486464	0.0702	T1 100M-1B	tomaarsen/mpnet-base-all-nli-triplet	not reached: cell filled by sentence-transformers/LaBSE
+	manu/sentence_croissant_alpha_v0.2	4610b8cea65d7dd59e0b04af50753933fe5b29b2	1279887360	0.4062	T2 > 1B	croissantllm/CroissantCool	not reached: cell filled by manu/sentence_croissant_alpha_v0.4
+	sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2	e8f8c211226b894fcb81acc59f3b34ba3efd5f42	117653760	0.3593	T1 100M-1B		not reached: cell filled by sentence-transformers/LaBSE
+	VPLabs/SearchMap_Preview	69de17ef48278ed08ba1a4e65ead8179912b696e	435000000	0.5221	T2 100M-1B	NovaSearch/stella_en_400M_v5	not reached: cell filled by intfloat/multilingual-e5-small
+	Haon-Chen/speed-embedding-7b-instruct	c167e9a8144b397622ce47b85d9edcdeecef3d3f	7110660096	0.3906	T1 > 1B	mistralai/Mistral-7B-v0.1	skipped: no sentence-transformers config (modules.json) at c167e9a8144b397622ce47b85d9edcdeecef3d3f
+	deepvk/USER-bge-m3	0cc6cfe48e260fb0474c753087a69369e88709ae	359026688	0.4655	T2 100M-1B	BAAI/bge-m3	not reached: cell filled by intfloat/multilingual-e5-small
+	sergeyzh/rubert-tiny-turbo	8ce0cf757446ce9bb2d5f5a4ac8103c7a1049054	29200000	0.1862	T1 < 100M	cointegrated/rubert-tiny2	not reached: cell filled by sentence-transformers/static-retrieval-mrl-en-v1
+	Alibaba-NLP/gte-Qwen2-1.5B-instruct	c6c1b92f4a3e1b92b326ad29dd3c8433457df8dd	1543268864	0.5025	T2 > 1B		not reached: cell filled by manu/sentence_croissant_alpha_v0.4
+slx-v0.1	brahmairesearch/slx-v0.1	688c83fd1a7f34b25575a2bc26cfd87c11b4ce71	22713216	0.4292	T2 < 100M		chosen
+	jinaai/jina-embeddings-v5-text-small	dd76d535f5447ca3897a9c893fb1e612ead98192	596049920	0.6007	T3 100M-1B	Qwen/Qwen3-0.6B	not reached: cell filled by ibm-granite/granite-embedding-125m-english
+	avsolatorio/GIST-large-Embedding-v0	7831200e2f7819b994490c091cf3258a2b821f0c	335141888	0.5452	T3 100M-1B		not reached: cell filled by ibm-granite/granite-embedding-125m-english
+	jinaai/jina-embeddings-v2-base-en	6e85f575bc273f1fd840a658067d0157933c83f0	137368320	0.2668	T1 100M-1B	jina-bert-base-en-v1	not reached: cell filled by sentence-transformers/LaBSE
+	deepvk/deberta-v1-base	bdd30b0e19757e6940c92c7aff19e8fc0a60dff4	124000000	0.0212	T1 100M-1B		not reached: cell filled by sentence-transformers/LaBSE
+	intfloat/multilingual-e5-large	ab10c1a7f42e74530fe7ae5be82e6d4f11a719eb	560000000	0.5153	T2 100M-1B	FacebookAI/xlm-roberta-large	not reached: cell filled by intfloat/multilingual-e5-small
+	HIT-TMG/KaLM-embedding-multilingual-mini-instruct-v1	45e42c89990c40aca042659133fc8b13c28634b5	494032768	0.4438	T2 100M-1B	Qwen/Qwen2-0.5B	not reached: cell filled by intfloat/multilingual-e5-small
+	manu/sentence_croissant_alpha_v0.3	4ac16754f3d81aba76cc32955dc9ee4122df96eb	1279887360	0.4261	T2 > 1B	croissantllm/CroissantCool-v0.2	not reached: cell filled by manu/sentence_croissant_alpha_v0.4
+	shibing624/text2vec-base-multilingual	6633dc49e554de7105458f8f2e96445c6598e9d1	117653760	0.2463	T1 100M-1B	sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2	not reached: cell filled by sentence-transformers/LaBSE
+gemma-2b-embeddings	Jaume/gemma-2b-embeddings	86431f65d7c3f66b2af096c61e614a2958f191f1	2506172416	0.0788	T1 > 1B	google/gemma-2b	chosen
+	DeepPavlov/rubert-base-cased	4036cab694767a299f2b9e6492909664d9414229	1280000000	0.0237	T1 > 1B	google/bert_uncased_L-12_H-768_A-12	not reached: cell filled by Jaume/gemma-2b-embeddings
+	sdadas/mmlw-roberta-large	36ff7df7f0813041796f0ea49d974c07f086304e	434961408	0.3969	T1 100M-1B	sdadas/polish-roberta-large-v2	not reached: cell filled by sentence-transformers/LaBSE
+	infgrad/stella-base-en-v2	c9e80ff9892d80b39dc54e30a7873f91ea161034	109482240	0.5156	T2 100M-1B		not reached: cell filled by intfloat/multilingual-e5-small
+granite-embedding-small-english-r2	ibm-granite/granite-embedding-small-english-r2	54a8d2616a0844355a5164432d3f6dafb37b17a3	47662464	0.5393	T3 < 100M		chosen
+	cointegrated/rubert-tiny2	dad72b8f77c5eef6995dd3e4691b758ba56b90c3	29400000	0.0911	T1 < 100M	cointegrated/rubert-tiny	not reached: cell filled by sentence-transformers/static-retrieval-mrl-en-v1
+	sentence-transformers/static-similarity-mrl-multilingual-v1	7264ea07c5365a11d7e6d87dbb6195889a13054f	108420096	0.2881	T1 100M-1B		not reached: cell filled by sentence-transformers/LaBSE
+	Lajavaness/bilingual-embedding-small	ed4a1dd814de0db81d4a4e287c296a03194463e3	117653760	0.4168	T2 100M-1B	dangvantuan/bilingual_impl	not reached: cell filled by intfloat/multilingual-e5-small
+	NovaSearch/stella_en_400M_v5	1bb50bc7bb726810eac2140e62155b88b0df198f	435000000	0.5273	T2 100M-1B		not reached: cell filled by intfloat/multilingual-e5-small
+	NovaSearch/stella_en_1.5B_v5	d03be74b361d4eb24f42a2fe5bd2e29917df4604	1540000000	0.5242	T2 > 1B		not reached: cell filled by manu/sentence_croissant_alpha_v0.4
+	KiteFishAI/Nano-Em1-0.6B-v2.1	abc564a007cc237cfc2bb0550da22c5753e5db2b	596049920	0.4663	T2 100M-1B	Qwen/Qwen3-0.6B	not reached: cell filled by intfloat/multilingual-e5-small
+inf-retriever-v1-1.5b	infly/inf-retriever-v1-1.5b	c9c05c2dd50707a486966ba81703021ae2094a06	1543268864	0.6083	T3 > 1B	Alibaba-NLP/gte-Qwen2-1.5B-instruct	chosen
+	MongoDB/mdbr-leaf-mt	66c47ba6d753efc208d54412b5af6c744a39a4df	22713216	0.5138	T2 < 100M	nreimers/MiniLM-L6-H384-uncased	not reached: cell filled by brahmairesearch/slx-v0.1
+	GritLM/GritLM-8x7B	7f089b13e3345510281733ca1e6ff871b5b4bc76	57920000000	0.5246	T2 > 1B		not reached: cell filled by manu/sentence_croissant_alpha_v0.4
+	Mihaiii/Bulbasaur	6876f839e18ae36224049a41194a431953f08747	17389824	0.3696	T1 < 100M	Mihaiii/dwsdwass	not reached: cell filled by sentence-transformers/static-retrieval-mrl-en-v1
+	jinaai/jina-embedding-s-en-v1	5ac6cd473e2324c6d5f9e558a6a9f65abb57143e	35330816	0.4167	T2 < 100M	google-t5/t5-small	not reached: cell filled by brahmairesearch/slx-v0.1
+	cointegrated/rubert-tiny	5441c5ea8026d4f6d7505ec004845409f1259fb1	11900000	0.0631	T1 < 100M	google-bert/bert-base-multilingual-cased	not reached: cell filled by sentence-transformers/static-retrieval-mrl-en-v1
+	Omartificial-Intelligence-Space/Marbert-all-nli-triplet-Matryoshka	ecf3274e164f057c4a3dd70691cae0265d87a9d0	162841344	0.0468	T1 100M-1B	UBC-NLP/MARBERTv2	not reached: cell filled by sentence-transformers/LaBSE
+	ibm-granite/granite-embedding-30m-english	eddbb57470f896b5f8e2bfcb823d8f0e2d2024a5	30295296	0.5182	T2 < 100M		not reached: cell filled by brahmairesearch/slx-v0.1
+	GeoGPT-Research-Project/GeoEmbedding	29803c28ea7ef6871194a8ebc85ad7bfe174928e	7110660096	0.6091	T3 > 1B		not reached: cell filled by infly/inf-retriever-v1-1.5b
+	intfloat/multilingual-e5-large-instruct	baa7be480a7de1539afce709c8f13f833a510e0a	560000000	0.5347	T2 100M-1B	FacebookAI/xlm-roberta-large	not reached: cell filled by intfloat/multilingual-e5-small
+	ibm-granite/granite-embedding-english-r2	6e7b8ce0e76270394ac4669ba4bbd7133b60b7f9	149014272	0.5643	T3 100M-1B		not reached: cell filled by ibm-granite/granite-embedding-125m-english
+	GritLM/GritLM-7B	13f00a0e36500c80ce12870ea513846a066004af	7240000000	0.5495	T3 > 1B		not reached: cell filled by infly/inf-retriever-v1-1.5b
+	ibm-granite/granite-embedding-107m-multilingual	47db56afe692f731540413c67dd818ff492277e7	106994304	0.4791	T2 100M-1B		not reached: cell filled by intfloat/multilingual-e5-small
+	WhereIsAI/UAE-Large-V1	369c368f70f16a613f19f5598d4f12d9f44235d4	335141888	0.5591	T3 100M-1B		not reached: cell filled by ibm-granite/granite-embedding-125m-english
+	Lajavaness/bilingual-embedding-large	e83179d7a66e8aed1b3015e98bb5ae234ed89598	559890432	0.4686	T2 100M-1B	dangvantuan/bilingual_impl	not reached: cell filled by intfloat/multilingual-e5-small
+	KiteFishAI/Nano-Em1-0.6B-v2	910d7de4086239ce5bc1c55e4a2e56395b3f04b9	596049920	0.4325	T2 100M-1B	Qwen/Qwen3-0.6B	not reached: cell filled by intfloat/multilingual-e5-small
+	codefuse-ai/F2LLM-v2-8B	5ac7d57351026337281e8e6a23e05cce16e79415	7568405504	0.5982	T3 > 1B		not reached: cell filled by infly/inf-retriever-v1-1.5b
+	mixedbread-ai/mxbai-embed-large-v1	990580e27d329c7408b3741ecff85876e128e203	335141888	0.5540	T3 100M-1B		not reached: cell filled by ibm-granite/granite-embedding-125m-english
+	jinaai/jina-embeddings-v2-small-en	44e7d1d6caec8c883c2d4b207588504d519788d0	32690688	0.2647	T1 < 100M	jina-bert-smalll-en-v1	not reached: cell filled by sentence-transformers/static-retrieval-mrl-en-v1
+	OrdalieTech/Solon-embeddings-large-0.1	9f6465f6ea2f6d10c6294bc15d84edf87d47cdef	559890432	0.4751	T2 100M-1B	solon-large-06-BIG	not reached: cell filled by intfloat/multilingual-e5-small
+	Alibaba-NLP/gte-Qwen2-7B-instruct	e26182b2122f4435e8b3ebecbf363990f409b45b	7069121024	0.5809	T3 > 1B		not reached: cell filled by infly/inf-retriever-v1-1.5b
+	DeepPavlov/distilrubert-small-cased-conversational	e348066b4a7279b97138038299bddc6580a9169a	107000000	0.0708	T1 100M-1B	DeepPavlov/distilrubert-base-cased-conversational	not reached: cell filled by sentence-transformers/LaBSE
+	McGill-NLP/LLM2Vec-Mistral-7B-Instruct-v2-mntp-supervised	0ae69bdd5816105778b971c3138e8f8a18eaa3ae	7152603136	0.5127	T2 > 1B		not reached: cell filled by manu/sentence_croissant_alpha_v0.4
+	nvidia/NV-Embed-v2	7604d305b621f14095a1aa23d351674c2859553a	7850000000	0.6284	T3 > 1B		not reached: cell filled by infly/inf-retriever-v1-1.5b
+	codefuse-ai/F2LLM-v2-1.7B	3766d46e7a68545ed6190c15330983f9b39ab718	1720574976	0.5665	T3 > 1B		not reached: cell filled by infly/inf-retriever-v1-1.5b
+	codefuse-ai/F2LLM-1.7B	fdce0e09655f42cea26f7f66f5a70cd4507ea45c	1720574976	0.5783	T3 > 1B		not reached: cell filled by infly/inf-retriever-v1-1.5b
+	ai-forever/ru-en-RoSBERTa	89fb1651989adbb1cfcfdedafd7d102951ad0555	404000000	0.4314	T2 100M-1B	ai-forever/ruRoberta-large	not reached: cell filled by intfloat/multilingual-e5-small
+	cointegrated/LaBSE-en-ru	cf0714e606d4af551e14ad69a7929cd6b0da7f7e	129000000	0.1658	T1 100M-1B	sentence-transformers/LaBSE	not reached: cell filled by sentence-transformers/LaBSE
+	KaLM-Embedding/KaLM-embedding-multilingual-mini-instruct-v2.5	6a4cfc1084cb459ebd4729b53a8656a61448c720	494032768	0.5846	T3 100M-1B	HIT-TMG/KaLM-embedding-multilingual-mini-instruct-v2	not reached: cell filled by ibm-granite/granite-embedding-125m-english
+	codefuse-ai/F2LLM-4B	9fe95901ed2b6b59dd7673d6e93c9d76766a1e25	4022468096	0.5963	T3 > 1B		not reached: cell filled by infly/inf-retriever-v1-1.5b
+	Alibaba-NLP/gte-multilingual-base	ca1791e0bcc104f6db161f27de1340241b13c5a4	305368320	0.5087	T2 100M-1B		not reached: cell filled by intfloat/multilingual-e5-small
+	codefuse-ai/F2LLM-v2-14B	e42037a37e12999db44ce8e1a0e63c366c273f6a	13990394880	0.6063	T3 > 1B		not reached: cell filled by infly/inf-retriever-v1-1.5b
+	infgrad/Jasper-Token-Compression-600M	06a100f753a5a96d9e583b3af79c6fcdfacc4719	607312896	0.6619	T3 100M-1B		not reached: cell filled by ibm-granite/granite-embedding-125m-english
+	ICT-TIME-and-Querit/ICT-TIME-and-Querit-embedding-v1	250cb18f3676bb942a3caf0ec390cf26458227b5	4021774336	0.5937	T3 > 1B	Qwen/Qwen3-4B	not reached: cell filled by infly/inf-retriever-v1-1.5b
+	google/embeddinggemma-300m	64614b0b8b64f0c6c1e52b07e4e9a4e8fe4d2da2	307581696	0.5569	T3 100M-1B		not reached: cell filled by ibm-granite/granite-embedding-125m-english
+	Mihaiii/Venusaur	0dc817f0addbb7bab8feeeeaded538f9ffeb3419	15615360	0.2524	T1 < 100M	Mihaiii/test14	not reached: cell filled by sentence-transformers/static-retrieval-mrl-en-v1
+	avsolatorio/NoInstruct-small-Embedding-v0	b38747000553d8268915c95a55fc87e707c9aadd	33360000	0.5371	T2 < 100M		not reached: cell filled by brahmairesearch/slx-v0.1
+	NovaSearch/jasper_en_vision_language_v1	d6330ce98f8a0d741e781df845904c9484f00efa	1564914432	0.5605	T3 > 1B		not reached: cell filled by infly/inf-retriever-v1-1.5b
+	sdadas/mmlw-e5-base	f10628ed55b5ec400502aff439bd714a6da0af30	278043648	0.4021	T1 100M-1B	intfloat/multilingual-e5-base	not reached: cell filled by sentence-transformers/LaBSE
+	sdadas/mmlw-e5-large	5c143fb045ebed664fd85b43fc45155999eb110f	559890432	0.4137	T2 100M-1B	intfloat/multilingual-e5-large	not reached: cell filled by intfloat/multilingual-e5-small
+	Mihaiii/Ivysaur	65914d976f45beb4bda7485c39d88865b4ce6554	22713216	0.4583	T2 < 100M	Mihaiii/jhjghjgh	not reached: cell filled by brahmairesearch/slx-v0.1
+	Kingsoft-LLM/QZhou-Embedding	f1e6c03ee3882e7b9fa5cec91217715272e433b8	7070619136	0.6712	T3 > 1B		not reached: cell filled by infly/inf-retriever-v1-1.5b
+	DeepPavlov/rubert-base-cased-sentence	78b5122d6365337dd4114281b0d08cd1edbb3bc8	107000000	0.0334	T1 100M-1B		not reached: cell filled by sentence-transformers/LaBSE
+	bigscience/sgpt-bloom-7b1-msmarco	dc579f3d2d5a0795eba2049e16c3e36c74007ad3	7068205056	0.3945	T1 > 1B	/gpfsscratch/rech/six/commun/commun/experiments/muennighoff/bloomckpt/6b3/bloom-7b1	not reached: cell filled by Jaume/gemma-2b-embeddings
+	avsolatorio/GIST-small-Embedding-v0	d6c4190f9e01b9994dc7cac99cf2f2b85cfb57bc	33360000	0.5200	T2 < 100M		not reached: cell filled by brahmairesearch/slx-v0.1
+	consciousAI/cai-lunaris-text-embeddings	8332c464d13505968ff7a6e2213f36fd8730b4c7	335141888	0.2600	T1 100M-1B	/root/.cache/torch/sentence_transformers/intfloat_e5-large-v2	not reached: cell filled by sentence-transformers/LaBSE
+	Linq-AI-Research/Linq-Embed-Mistral	0c1a0b0589177079acc552433cad51d7c9132379	7110660096	0.6014	T3 > 1B	intfloat/e5-mistral-7b-instruct	not reached: cell filled by infly/inf-retriever-v1-1.5b
+	jinaai/jina-embedding-b-en-v1	32aa658e5ceb90793454d22a57d8e3a14e699516	109628544	0.4638	T2 100M-1B	google-t5/t5-base	not reached: cell filled by intfloat/multilingual-e5-small
+	ai-forever/sbert_large_nlu_ru	af977d5dfa46a3635e29bf0ef383f2df2a08d47a	427000000	0.0317	T1 100M-1B	google/bert_uncased_L-12_H-768_A-12	not reached: cell filled by sentence-transformers/LaBSE
+	Lajavaness/bilingual-embedding-base	0bfc54bb2aa2666dd84715289c7ef58a95eb4d8d	278043648	0.4325	T2 100M-1B	dangvantuan/bilingual_impl	not reached: cell filled by intfloat/multilingual-e5-small
+	sdadas/mmlw-roberta-base	3afc79f75b26629881f9991571b0a444d5d22fa4	124442880	0.4015	T1 100M-1B	sdadas/polish-roberta-base-v2	not reached: cell filled by sentence-transformers/LaBSE
+	intfloat/e5-mistral-7b-instruct	07163b72af1488142a360786df853f237b1a3ca1	7111000000	0.5762	T3 > 1B	mistralai/Mistral-7B-v0.1	not reached: cell filled by infly/inf-retriever-v1-1.5b
+	ibm-granite/granite-embedding-278m-multilingual	84e3546b88b0cb69f8078608a1df558020bcbf1f	278043648	0.5145	T2 100M-1B		not reached: cell filled by intfloat/multilingual-e5-small
+	Snowflake/snowflake-arctic-embed-l-v2.0	edc2df7b6c25794b340229ca082e7c78782e6374	567754752	0.5856	T3 100M-1B	BAAI/bge-m3-retromae	not reached: cell filled by ibm-granite/granite-embedding-125m-english
+	Alibaba-NLP/gte-Qwen1.5-7B-instruct	07d27e5226328010336563bc1b564a5e3436a298	7098994688	0.5619	T3 > 1B		not reached: cell filled by infly/inf-retriever-v1-1.5b
+	ai-sage/Giga-Embeddings-instruct-3B-0826	fc038d2185236427de311026532be6c167e4030b	3150605312	0.5945	T3 > 1B		not reached: cell filled by infly/inf-retriever-v1-1.5b
+	codefuse-ai/F2LLM-0.6B	36416618b83d4bd84a8ca30c2ee01ed518f9f2e7	596049920	0.5570	T3 100M-1B		not reached: cell filled by ibm-granite/granite-embedding-125m-english
+	annamodels/LGAI-Embedding-Preview	5e0b2316acc8c2e2941ded6b9cb200b1cb313e65	7110000000	0.6618	T3 > 1B	mistralai/Mistral-7B-v0.1	not reached: cell filled by infly/inf-retriever-v1-1.5b
+	Salesforce/SFR-Embedding-2_R	91762139d94ed4371a9fa31db5551272e0b83818	7110660096	0.5375	T2 > 1B	intfloat/e5-mistral-7b-instruct	not reached: cell filled by manu/sentence_croissant_alpha_v0.4
+	deepvk/USER-base	436a489a2087d61aa670b3496a9915f84e46c861	427000000	0.2432	T1 100M-1B	https://huggingface.co/deepvk/deberta-v1-base	not reached: cell filled by sentence-transformers/LaBSE
+	nvidia/NV-Embed-v1	570834afd5fef5bf3a3c2311a2b6e0a66f6f4f2c	7850000000	0.6013	T3 > 1B		not reached: cell filled by infly/inf-retriever-v1-1.5b
+	McGill-NLP/LLM2Vec-Mistral-7B-Instruct-v2-mntp-unsup-simcse	2c055a5d77126c0d3dc6cd8ffa30e2908f4f45f8	7152603136	0.3105	T1 > 1B		not reached: cell filled by Jaume/gemma-2b-embeddings
+	Tarka-AIR/Tarka-Embedding-350M-V1	a850d6a329145474727424fed6b12b62096b8ba3	354483968	0.5515	T3 100M-1B		not reached: cell filled by ibm-granite/granite-embedding-125m-english
+	infly/inf-retriever-v1	cb70ca7c31dfa866b2eff2dad229c144d8ddfd91	7069121024	0.6407	T3 > 1B	Alibaba-NLP/gte-Qwen2-7B-instruct	not reached: cell filled by infly/inf-retriever-v1-1.5b
+	Snowflake/snowflake-arctic-embed-m-v2.0	f2a7d59d80dfda5b1d14f096f3ce88bb6bf9ebdc	305000000	0.5841	T3 100M-1B	Alibaba-NLP/gte-multilingual-base	not reached: cell filled by ibm-granite/granite-embedding-125m-english
+	manu/bge-m3-custom-fr	ed3ef88678ba83ddf4c0fab71a93cb90d89a9078	567754752	0.4591	T2 100M-1B	BAAI/bge-m3	not reached: cell filled by intfloat/multilingual-e5-small
+	sergeyzh/LaBSE-ru-turbo	1940b046c6b5e125df11722b899130329d0a46da	129000000	0.3418	T1 100M-1B	cointegrated/LaBSE-en-ru	not reached: cell filled by sentence-transformers/LaBSE
+	Omartificial-Intelligence-Space/Arabic-labse-Matryoshka	ee6d5e33c78ed582ade47fd452a74ea52aa5bfe2	470926848	0.2421	T1 100M-1B	sentence-transformers/LaBSE	not reached: cell filled by sentence-transformers/LaBSE
+	Omartificial-Intelligence-Space/Arabic-all-nli-triplet-Matryoshka	1ca467cc576bd76666a4d21b24ee43afa914dd10	278043648	0.3380	T1 100M-1B	sentence-transformers/paraphrase-multilingual-mpnet-base-v2	not reached: cell filled by sentence-transformers/LaBSE
+	ibm-granite/granite-embedding-97m-multilingual-r2	c61e626a6255c490879d0af885078b61929d51f6	97441152	0.5009	T2 < 100M		not reached: cell filled by brahmairesearch/slx-v0.1
+	omarelshehy/arabic-english-sts-matryoshka	763d116fbe8bf7883c64635c862feeaa3768bb64	559890432	0.1574	T1 100M-1B	FacebookAI/xlm-roberta-large	not reached: cell filled by sentence-transformers/LaBSE
+	ai-sage/Giga-Embeddings-instruct-480M-0826	f85e3c09fb4bf55cf370e322b97ac454c716f79d	483717632	0.5630	T3 100M-1B		not reached: cell filled by ibm-granite/granite-embedding-125m-english
+	HIT-TMG/KaLM-embedding-multilingual-mini-v1	8a82a0cd2b322b91723e252486f7cce6fd8ac9d3	494032768	0.5422	T3 100M-1B	Qwen/Qwen2-0.5B	not reached: cell filled by ibm-granite/granite-embedding-125m-english
+	codefuse-ai/F2LLM-v2-80M	6faa7738f343cd4321f9b2fa92fdb7cae3c117a5	80084288	0.4754	T2 < 100M		not reached: cell filled by brahmairesearch/slx-v0.1
+	Mihaiii/gte-micro	6fd2397cb9dfa7c901aedf9a2a44d3c888ccafdd	17389824	0.2766	T1 < 100M		not reached: cell filled by sentence-transformers/static-retrieval-mrl-en-v1
+	ai-forever/sbert_large_mt_nlu_ru	05300876c2b83f46d3ddd422a7f17e45cf633bb0	427000000	0.0382	T1 100M-1B		not reached: cell filled by sentence-transformers/LaBSE
+	geevec-ai/geevec-embeddings-1.0-lite	e62d287818e2da9d647c77d6eb2e13c50e50f9eb	366000000	0.6223	T3 100M-1B		not reached: cell filled by ibm-granite/granite-embedding-125m-english
+	Salesforce/SFR-Embedding-Mistral	938c560d1c236aa563b2dbdf084f28ab28bccb11	7110660096	0.5933	T3 > 1B		not reached: cell filled by infly/inf-retriever-v1-1.5b
+	ai-sage/Giga-Embeddings-instruct	0ad5b29bfecd806cecc9d66b927d828a736594dc	3227176961	0.5968	T3 > 1B		not reached: cell filled by infly/inf-retriever-v1-1.5b
+	ICT-TIME-and-Querit/BOOM_4B_v1	447ab88574d27e67c428acc2b429d7d4580a4ea7	4021774336	0.5700	T3 > 1B	Qwen/Qwen3-4B	not reached: cell filled by infly/inf-retriever-v1-1.5b
+	codefuse-ai/F2LLM-v2-0.6B	54b4e2dc74e01be7126d4cf5f016af6b21edc563	596049920	0.5431	T3 100M-1B		not reached: cell filled by ibm-granite/granite-embedding-125m-english
+	Omartificial-Intelligence-Space/Arabert-all-nli-triplet-Matryoshka	d0361a36f6fe69febfc8550d0918abab174f6f30	135193344	0.0596	T1 100M-1B	aubmindlab/bert-base-arabertv02	not reached: cell filled by sentence-transformers/LaBSE
+	sdadas/mmlw-e5-small	ff1298cb6d997f18b794d2f3d73cad2ba2ad739a	117653760	0.3636	T1 100M-1B	intfloat/multilingual-e5-small	not reached: cell filled by sentence-transformers/LaBSE
+	sentence-transformers/paraphrase-multilingual-mpnet-base-v2	79f2382ceacceacdf38563d7c5d16b9ff8d725d6	278043648	0.3714	T1 100M-1B		not reached: cell filled by sentence-transformers/LaBSE
+	malenia1/ternary-weight-embedding	a1208fb7f646647bb62639fd2e1eb6cc2ef3738e	98688000	0.0178	T1 < 100M	ternary-weight-embedding	not reached: cell filled by sentence-transformers/static-retrieval-mrl-en-v1
+	Mihaiii/Wartortle	14caca5253414d38a7d28b62d1b7c30ef3293a87	17389824	0.2691	T1 < 100M	Mihaiii/test22	not reached: cell filled by sentence-transformers/static-retrieval-mrl-en-v1
+	avsolatorio/GIST-all-MiniLM-L6-v2	ea89dfad053bba14677bb784a4269898abbdce44	22713216	0.4742	T2 < 100M		not reached: cell filled by brahmairesearch/slx-v0.1
+	jinaai/jina-embeddings-v3	215a6e121fa0183376388ac6b1ae230326bfeaed	572310396	0.5429	T3 100M-1B	XLM-RoBERTa	not reached: cell filled by ibm-granite/granite-embedding-125m-english
+	intfloat/multilingual-e5-base	d13f1b27baf31030b7fd040960d60d909913633f	278000000	0.4897	T2 100M-1B	FacebookAI/xlm-roberta-base	not reached: cell filled by intfloat/multilingual-e5-small
+	Snowflake/snowflake-arctic-embed-m-v1.5	97eab2e17fcb7ccb8bb94d6e547898fa1a6a0f47	109482240	0.5805	T3 100M-1B		not reached: cell filled by ibm-granite/granite-embedding-125m-english
+	codefuse-ai/F2LLM-v2-330M	e8ef9a8eb907a9dffdd9442424a967ba73e70d31	334349184	0.5334	T2 100M-1B		not reached: cell filled by intfloat/multilingual-e5-small
+	codefuse-ai/F2LLM-v2-160M	4013fb02c4b37ae14fc567fb190051b6cad652f6	159185024	0.4933	T2 100M-1B		not reached: cell filled by intfloat/multilingual-e5-small
+	Gameselo/STS-multilingual-mpnet-base-v2	449f917af30f590fc31f9ffb226c94f21a2f47b8	278043648	0.2554	T1 100M-1B	sentence-transformers/paraphrase-multilingual-mpnet-base-v2	not reached: cell filled by sentence-transformers/LaBSE
+	silma-ai/silma-embeddding-matryoshka-v0.1	a520977a9542ebdb8a7206df6b7ff6977f1886ea	135193344	0.0754	T1 100M-1B	/workspace/v3-matryoshka_aubmindlab-bert-base-arabertv02-2024-10-12_13-55-06/checkpoint-26250	not reached: cell filled by sentence-transformers/LaBSE
+	cnmoro/static-nomic-384-pten-v2-st	50fed70340b370b707f0f220010eac250bee7c18	106066176	0.2524	T1 100M-1B	nomic-ai/nomic-embed-text-v2-moe	not reached: cell filled by sentence-transformers/LaBSE
+	jinaai/jina-embeddings-v5-text-nano	4c1f9846bb85490df1d9e535834cf00ceb33823b	211766016	0.5880	T3 100M-1B	EuroBERT/EuroBERT-210m	not reached: cell filled by ibm-granite/granite-embedding-125m-english
+	prdev/mini-gte	7fbe6f9b4cc42615e0747299f837ad7769025492	66362880	0.5323	T2 < 100M	distilbert/distilbert-base-uncased	not reached: cell filled by brahmairesearch/slx-v0.1
+	mixedbread-ai/deepset-mxbai-embed-de-large-v1	cbbec43ebdf8b2d8304d3093781eee56a8cdfb69	487066624	0.5195	T2 100M-1B		not reached: cell filled by intfloat/multilingual-e5-small
+	codefuse-ai/F2LLM-v2-4B	e04d1a04f4a0e154bf43969d3dcc596bbd92b1f8	4022468096	0.5913	T3 > 1B		not reached: cell filled by infly/inf-retriever-v1-1.5b
+	minishlab/potion-multilingual-128M	73908c3438cf03b6a01bcb9611d62b23d0726f08	128000000	0.2410	T1 100M-1B	BAAI/bge-m3	not reached: cell filled by sentence-transformers/LaBSE
+	ai-sage/Giga-Embeddings-instruct-10B-A1.8B-0826	025be2d75c0f5d978c4945749e8125f12cf6e9d9	10475534400	0.6003	T3 > 1B	https://huggingface.co/ai-sage/GigaChat3-10B-A1.8B-base	not reached: cell filled by infly/inf-retriever-v1-1.5b
+	Mihaiii/Squirtle	5b991da48a9286637a256d4a35aab87a1a57b78a	15615360	0.2402	T1 < 100M	Mihaiii/test21	not reached: cell filled by sentence-transformers/static-retrieval-mrl-en-v1
+	Mihaiii/gte-micro-v4	78e1a4b348f8524c3ab2e3e3475788f5adb8c98f	19164288	0.3951	T1 < 100M		not reached: cell filled by sentence-transformers/static-retrieval-mrl-en-v1
+	ibm-granite/granite-embedding-311m-multilingual-r2	dba7b0ee9d789f330fecfb85df57699f9e7d9c42	311664384	0.5255	T2 100M-1B		not reached: cell filled by intfloat/multilingual-e5-small
+	BAAI/bge-base-en-v1.5	a5beb1e3e68b9ab74eb54cfd186867f64f240e1a	109000000	0.5475			excluded: on the roster
+	BAAI/bge-large-en-v1.5	d4aa6901d3a41ba39fb536a557fa166f842b0e09	335000000	0.5544			excluded: on the roster
+	BAAI/bge-small-en-v1.5	5c38ec7c405ec4b44b94cc5a9bb96e735b38267a	33400000	0.5386			excluded: on the roster
+	IEITYuan/Yuan-embedding-2.0-en	b2fd15da3bcae3473c8529593825c15068f09fce	595776512	0.7069		Qwen/Qwen3-Embedding-0.6B	excluded: adapted from roster model Qwen/Qwen3-Embedding-0.6B
+	ManiacLabs/miniac-embed	43ad9517b300a0af652a339d4f5f83c1bc36e255	33360000	0.4500		intfloat/e5-small-unsupervised	excluded: adapted from intfloat/e5-small-unsupervised, series e5 of the roster
+	Qwen/Qwen3-Embedding-0.6B	b22da495047858cce924d27d76261e96be6febc0	595776512	0.6183			excluded: on the roster
+	Qwen/Qwen3-Embedding-4B	636cd9bf47d976946cdbb2b0c3ca0cb2f8eea5ff	4021774336	0.6846			excluded: on the roster
+	Qwen/Qwen3-Embedding-8B	4e423935c619ae4df87b646a3ce949610c66241c	7567295488	0.6944			excluded: on the roster
+	RiverRider/motherlode-code-small-en-v0.1	eb296bfdc7842a525011d4ee68724c49e4f5f8ea	33360000	0.5055		BAAI/bge-small-en-v1.5	excluded: adapted from roster model BAAI/bge-small-en-v1.5
+	Snowflake/snowflake-arctic-embed-l	9a9e5834d2e89cdd8bb72b64111dde496e4fe78c	335141888	0.5904		intfloat/e5-base-unsupervised	excluded: adapted from intfloat/e5-base-unsupervised, series e5 of the roster
+	Snowflake/snowflake-arctic-embed-m	cc17beacbac32366782584c8752220405a0f3f40	109482240	0.5753		intfloat/e5-base-unsupervised	excluded: adapted from intfloat/e5-base-unsupervised, series e5 of the roster
+	Snowflake/snowflake-arctic-embed-m-long	89d0f6ab196eead40b90cb6f9fefec01a908d2d1	137000000	0.5702		nomic-ai/nomic-embed-text-v1-unsupervised	excluded: adapted from nomic-ai/nomic-embed-text-v1-unsupervised, series nomic-embed-text of the roster
+	Snowflake/snowflake-arctic-embed-s	d3c1d2d433dd0fdc8e9ca01331a5f225639e798f	33360000	0.5485		intfloat/e5-small-unsupervised	excluded: adapted from intfloat/e5-small-unsupervised, series e5 of the roster
+	Snowflake/snowflake-arctic-embed-xs	742da4f66e1823b5b4dbe6c320a1375a1fd85f9e	22713216	0.5265		sentence-transformers/all-MiniLM-L6-v2	excluded: adapted from roster model sentence-transformers/all-MiniLM-L6-v2
+	abhinand/MedEmbed-small-v0.1	40a5850d046cfdb56154e332b4d7099b63e8d50e	33360000	0.5285		BAAI/bge-base-en-v1.5	excluded: adapted from roster model BAAI/bge-base-en-v1.5
+	avsolatorio/GIST-Embedding-v0	bf6b2e55e92f510a570ad4d7d2da2ec8cd22590c	109482240	0.5359		BAAI/bge-large-en-v1.5	excluded: adapted from roster model BAAI/bge-large-en-v1.5
+	dwzhu/e5-base-4k	1b5664b8cb2bccd8c309429b7bfe5864402e8fbc	112234752	0.4150		intfloat/e5-base-v2	excluded: adapted from intfloat/e5-base-v2, series e5 of the roster
+	intfloat/e5-base	b533fe4636f4a2507c08ddab40644d20b0006d6a	109000000	0.4770		google-bert/bert-base-uncased	excluded: series e5 of the roster
+	intfloat/e5-base-v2	1c644c92ad3ba1efdad3f1451a637716616a20e8	109000000	0.4967		intfloat/e5-base	excluded: series e5 of the roster
+	intfloat/e5-large	4dc6d853a804b9c8886ede6dda8a073b7dc08a81	335000000	0.4964		google-bert/bert-large-uncased-whole-word-masking	excluded: series e5 of the roster
+	intfloat/e5-large-v2	b322e09026e4ea05f42beadf4d661fb4e101d311	335000000	0.4931		intfloat/e5-large	excluded: series e5 of the roster
+	intfloat/e5-small	e272f3049e853b47cb5ca3952268c6662abda68f	33000000	0.4507		sentence-transformers/all-MiniLM-L6-v2	excluded: series e5 of the roster
+	intfloat/e5-small-v2	dca8b1a9dae0d4575df2bf423a5edb485a431236	33000000	0.4846		intfloat/e5-small	excluded: on the roster
+	minishlab/M2V_base_glove	1d84d24b086580d886e36fb15f1973e0c04bad87	102000000	0.2806		BAAI/bge-base-en-v1.5	excluded: adapted from roster model BAAI/bge-base-en-v1.5
+	minishlab/M2V_base_glove_subword	26cc9fcfb6f4f144b174d6b22e4b885f73fe5cf9	103000000	0.2541		BAAI/bge-base-en-v1.5	excluded: adapted from roster model BAAI/bge-base-en-v1.5
+	minishlab/M2V_base_output	0b86653131492ba2a858911d5ccf84ae774b40f3	7560000	0.2536		BAAI/bge-base-en-v1.5	excluded: adapted from roster model BAAI/bge-base-en-v1.5
+	minishlab/potion-base-2M	389b9f64be5aa4ae7a6bc6fe95ef20ce485ae5da	2000000	0.2299		BAAI/bge-base-en-v1.5	excluded: adapted from roster model BAAI/bge-base-en-v1.5
+	minishlab/potion-base-32M	1e5a03f8eeb2c98b928fbbd846f22f816360919f	32302592	0.3267		BAAI/bge-base-en-v1.5	excluded: adapted from roster model BAAI/bge-base-en-v1.5
+	minishlab/potion-base-4M	9b3cff412d30be9ae8603fe10224c224f3401869	3780000	0.2843		BAAI/bge-base-en-v1.5	excluded: adapted from roster model BAAI/bge-base-en-v1.5
+	minishlab/potion-base-8M	bf8b056651a2c21b8d2565580b8569da283cab23	7560000	0.3111		BAAI/bge-base-en-v1.5	excluded: adapted from roster model BAAI/bge-base-en-v1.5
+	minishlab/potion-retrieval-32M	6fc8051fab2a1e0ee76689cf08c853792ac285e7	32302592	0.3506		minishlab/potion-base-32M	excluded: adapted from roster model BAAI/bge-base-en-v1.5
+	nomic-ai/nomic-embed-text-v1	0759316f275aa0cb93a5b830973843ca66babcf5	136731648	0.5072			excluded: series nomic-embed-text of the roster
+	nomic-ai/nomic-embed-text-v1-ablated	7d948905c5d5d3874fa55a925d68e49dbf411e5f	136731648	0.5081			excluded: series nomic-embed-text of the roster
+	nomic-ai/nomic-embed-text-v1-unsupervised	b53d557b15ae63852847c222d336c1609eced93c	136731648	0.4937			excluded: series nomic-embed-text of the roster
+	nomic-ai/nomic-embed-text-v1.5	b0753ae76394dd36bcfb912a46018088bca48be0	136731648	0.4797			excluded: on the roster
+	sentence-transformers/all-MiniLM-L12-v2	364dd28d28dcd3359b537f3cf1f5348ba679da62	33360000	0.4367			excluded: on the roster
+	sentence-transformers/all-MiniLM-L6-v2	8b3219a92973c328a8e22fadcfa821b5dc75636a	22713216	0.4292			excluded: on the roster
+	sentence-transformers/all-mpnet-base-v2	9a3225965996d404b775526de6dbfe85d3368642	109486464	0.4454			excluded: on the roster
+	thenlper/gte-base	c078288308d8dee004ab72c6191778064285ec0c	109482752	0.5190			excluded: on the roster
+	thenlper/gte-large	4bef63f39fcc5e2d6b0aae83089f307af4970164	335142400	0.5329			excluded: series gte of the roster
+	thenlper/gte-small	17e1f347d17fe144873b1201da91788898c639cd	33360512	0.5026			excluded: on the roster

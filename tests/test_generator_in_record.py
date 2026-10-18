@@ -40,10 +40,16 @@ def trials_path():
     return config.dataset_dir("repliqa") / "trials.parquet"
 
 
+def judge_all(ds, **kw):
+    """Every configured judge grades every answer: a trial has a panel verdict only then."""
+    for j in config.JUDGES:
+        judge.run(ds, FakeLLM(fake_judge, j), **QUIET, **kw)
+
+
 def test_two_generators_give_two_tagged_trials_per_query_and_condition(ds):
     for g in (gen_a(), gen_b()):
         generate.run(ds, g, **QUIET)
-    judge.run(ds, FakeLLM(fake_judge, "judge-x"), **QUIET)
+    judge_all(ds)
     score.run_similarity(ds, encoder=lambda t: HashEncoder().encode(t, is_query=False), **QUIET)
     score.write_trials(ds, **QUIET)
     df = pd.read_parquet(trials_path())
@@ -89,7 +95,7 @@ def test_the_trials_table_takes_its_verdict_from_the_tie_break_judge(ds):
 def test_rows_without_a_generator_read_as_qwen(ds):
     """Every row written before spec amendments §0 came from qwen3.5:9b and does not name it."""
     generate.run(ds, FakeLLM(fake_generator, "qwen3.5:9b"), **QUIET)
-    judge.run(ds, FakeLLM(fake_judge, "judge-x"), **QUIET)
+    judge_all(ds)
     score.run_similarity(ds, encoder=lambda t: HashEncoder().encode(t, is_query=False), **QUIET)
     d = config.dataset_dir("repliqa")
     for stage in ("generations", "judgments", "secondary", "similarity"):
@@ -100,7 +106,7 @@ def test_rows_without_a_generator_read_as_qwen(ds):
     assert df.judge_correct.notna().all() and df.semantic_similarity.notna().all()
     assert df.faithfulness.notna().sum() > 0
     assert generate.run(ds, FakeLLM(fake_generator, "qwen3.5:9b"), **QUIET) == 0
-    assert judge.run(ds, FakeLLM(fake_judge, "judge-x"), **QUIET) == 0
+    assert all(judge.run(ds, FakeLLM(fake_judge, j), **QUIET) == 0 for j in config.JUDGES)
     assert score.run_similarity(ds, encoder=lambda t: HashEncoder().encode(t, is_query=False), **QUIET) == 0
 
 
@@ -155,7 +161,7 @@ def test_judge_validation_keeps_the_generators_apart(ds):
     for g in (gen_a(), gen_b()):
         generate.run(ds, g, **QUIET)
     jud = FakeLLM(fake_judge, "judge-x")
-    judge.run(ds, jud, secondary=False, **QUIET)
+    judge_all(ds, secondary=False)
     score.write_trials(ds, **QUIET)
     path = annotate.make(ds)
     key = pd.read_csv(config.dataset_dir("repliqa") / "annotation_key.csv")
@@ -172,7 +178,7 @@ def test_an_annotation_key_and_retest_without_a_generator_read_as_qwen(ds):
     """The pilot's key and retest were made before spec amendments §0."""
     generate.run(ds, FakeLLM(fake_generator, "qwen3.5:9b"), **QUIET)
     jud = FakeLLM(fake_judge, "judge-x")
-    judge.run(ds, jud, secondary=False, **QUIET)
+    judge_all(ds, secondary=False)
     score.write_trials(ds, **QUIET)
     path = annotate.make(ds)
     d = config.dataset_dir("repliqa")

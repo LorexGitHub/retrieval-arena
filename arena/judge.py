@@ -1,4 +1,4 @@
-"""Stage `judge`: one judge's correctness verdict on every generation, keyed by (qid, condition,
+"""Stage `judge`: one judge's correctness vote on every generation, keyed by (qid, condition,
 generator, judge), and, from the tie-break judge only, the secondary faithfulness/relevancy call on
 a 1-in-5 query subsample of trials with context (spec §6, spec amendments §0).
 
@@ -6,12 +6,17 @@ A verdict that cannot be parsed is stored with status "parse_error", never as a 
 that looks like "not applicable". A rerun asks again for every primary verdict that is not "ok"; the new
 line supersedes the old one, since readers keep the last line per key.
 
+`panels` turns the votes of config.JUDGES into one panel verdict per trial (spec amendments §1.1).
+
 Writes data/v2/<dataset>/judgments.jsonl and secondary.jsonl, resumable.
 """
 from __future__ import annotations
 
 import json
 import re
+from collections import Counter
+from collections.abc import Iterable
+from dataclasses import dataclass
 
 from . import config, prompts
 from .datasets import Dataset
@@ -44,6 +49,62 @@ def parse_correct(text: str) -> bool | None:
     if has_f and not has_t:
         return False
     return None
+
+
+def verdict_column(judge: str) -> str:
+    """Trials-table column of one judge's vote: gemma4:12b -> verdict_gemma4_12b (spec amendments §1.4)."""
+    return "verdict_" + re.sub(r"[^0-9A-Za-z]+", "_", judge)
+
+
+@dataclass(frozen=True)
+class Panel:
+    votes: dict[str, int | None]  # every configured judge; None unless its verdict is ok
+    correct: int | None           # the panel verdict
+    status: str                   # ok | no_panel_verdict | parse_error (awaits the retry) | missing
+
+
+def panels(rows: Iterable[dict], trials: Iterable[tuple[str, str, str]]) -> dict[tuple[str, str, str], Panel]:
+    """The panel of config.JUDGES on each trial, from verdict rows (later lines win). A verdict that
+    cannot be parsed counts as invalid only once it was asked twice, i.e. after the retry of the
+    judge stage; until then the trial has no panel verdict, and none while a judge has not graded it."""
+    judges = config.JUDGES
+    latest: dict[tuple[str, str, str, str], dict] = {}
+    asked: Counter = Counter()
+    for r in rows:
+        if r["judge"] in judges:
+            latest[verdict_key(r)] = r
+            asked[verdict_key(r)] += 1
+    hashes = {r.get("prompt_hash") for r in latest.values()}
+    if len(hashes) > 1:
+        raise ValueError(f"judge outputs were made with different prompts {hashes}; re-run them consistently")
+    out = {}
+    for t in trials:
+        got = {j: latest.get((*t, j)) for j in judges}
+        votes = {j: r["correct"] if r and r["status"] == "ok" else None for j, r in got.items()}
+        if None in got.values():
+            out[t] = Panel(votes, None, "missing")
+        elif any(r["status"] != "ok" and asked[(*t, j)] < 2 for j, r in got.items()):
+            out[t] = Panel(votes, None, "parse_error")
+        else:
+            correct = panel_verdict(votes, judges[0])
+            out[t] = Panel(votes, correct, "ok" if correct is not None else "no_panel_verdict")
+    return out
+
+
+def panel_verdict(votes: dict[str, int | None], tie_break: str) -> int | None:
+    """The panel rule (spec amendments §1.1). `votes` holds every configured judge's 0 or 1, or None
+    for a verdict still unreadable after the retry. Three valid votes give the majority, two that
+    agree theirs, two that disagree the tie-break judge's if it is one of them; fewer give none.
+    A panel of one judge decides alone."""
+    if len(votes) == 1:
+        return next(iter(votes.values()))
+    valid = {j: v for j, v in votes.items() if v is not None}
+    if len(valid) < 2:
+        return None
+    ones = sum(valid.values())
+    if 2 * ones != len(valid):
+        return int(2 * ones > len(valid))
+    return valid.get(tie_break)
 
 
 def in_secondary_sample(qid: str) -> bool:

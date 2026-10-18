@@ -2,7 +2,7 @@
 
 Order of a full run (one dataset):
   check → corpus → check-models (on the HPC, spec amendments §9 step 2) → retrieve → generate → judge → similarity → score
-  → annotate --make → annotate → retest → agreement
+  → annotate --make (once both datasets have generated the exploration queries) → annotate → retest → agreement
 Every command resumes where it stopped. Run `smoke` first on a new machine.
 generate, judge and similarity take `--set exploration | confirmation` (spec amendments §7.1); retrieve
 and score always cover every query, and trials.parquet carries the `exploration` flag.
@@ -38,6 +38,11 @@ def cmd_check(a):
         except md.PackageNotFoundError:
             log(f"{pkg:22s} MISSING")
             ok = False
+    if a.embeddings:
+        ok &= _check_embeddings(_models(a.models))
+    if a.no_ollama:
+        log("check passed" if ok else "check found problems (see above)")
+        return 0 if ok else 1
     from .llm import LLMError, OllamaLLM, check_families
     try:
         check_families(config.GENERATORS, config.JUDGES)
@@ -57,6 +62,24 @@ def cmd_check(a):
             ok = False
     log("check passed" if ok else "check found problems (see above)")
     return 0 if ok else 1
+
+
+def _check_embeddings(specs) -> bool:
+    """Board step 6: every embedding model loads at its pin and encodes; one line per model."""
+    import gc
+
+    from .retrieve import load_and_encode
+    ok = True
+    for spec in specs:
+        r = load_and_encode(spec)
+        gc.collect()
+        if r["ok"]:
+            log(f"embedding {spec.key:36s} block {spec.block}  max_seq_length {r['max_seq_length'] or 'none':>4}  "
+                f"dim {r['dimension']:5d}  {r['seconds_per_chunk']:.3f} s/chunk  OK")
+        else:
+            log(f"embedding {spec.key:36s} block {spec.block}  FAILED: {r['error']}")
+            ok = False
+    return ok
 
 
 def cmd_check_models(a):
@@ -133,12 +156,13 @@ def cmd_score(a):
 
 
 def cmd_annotate(a):
-    from . import annotate, datasets
-    ds = datasets.load(a.dataset)
+    from . import annotate
     if a.make:
-        log("wrote", annotate.make(ds))
+        log("wrote", annotate.make_sample())
+    elif a.make_rater:
+        log("wrote", annotate.make_rater(a.make_rater))
     else:
-        annotate.interactive(ds)
+        annotate.interactive(a.sheet)
 
 
 def cmd_retest(a):
@@ -178,7 +202,7 @@ def cmd_smoke(a):
     config.CACHE_DIR = main_cache
     a.models, a.skip_bm25, a.bm25_only = "minilm-l6,bge-small", False, False
     a.query_set, a.conditions, a.limit, a.no_secondary, a.make = None, None, 20, False, False
-    a.generator, a.judge = None, None
+    a.generator, a.judge, a.embeddings, a.no_ollama = None, None, False, False
     steps = [("check", cmd_check), ("corpus", cmd_corpus), ("retrieve", cmd_retrieve), ("generate", cmd_generate),
              ("judge", cmd_judge), ("similarity", cmd_similarity), ("score", cmd_score)]
     for name, fn in steps:
@@ -202,7 +226,8 @@ def main(argv=None):
         s = sub.add_parser(name, help=help_)
         s.set_defaults(fn=fn)
         if name != "check":
-            s.add_argument("--dataset", required=name != "smoke", default="repliqa", choices=["repliqa", "mirage"])
+            s.add_argument("--dataset", required=name not in ("smoke", "annotate"), default="repliqa",
+                           choices=["repliqa", "mirage"])
         return s
 
     def add_set(s):
@@ -210,7 +235,11 @@ def main(argv=None):
                        help="only the exploration or only the confirmation queries (default: all)")
         return s
 
-    add("check", cmd_check, "verify packages and Ollama models")
+    s = add("check", cmd_check, "verify packages and Ollama models")
+    s.add_argument("--embeddings", action="store_true",
+                   help="also load every embedding model and encode 8 chunks (board step 6; downloads several GB)")
+    s.add_argument("--models", help="with --embeddings: comma-separated roster keys (default: every model)")
+    s.add_argument("--no-ollama", action="store_true", help="skip the generator and judge checks")
     add("check-models", cmd_check_models, "the run's request to every generator and judge at OLLAMA_URL, 20 trials")
     add("corpus", cmd_corpus, "build corpus + query sample from Hugging Face")
     s = add("retrieve", cmd_retrieve, "BM25 + embedding-model rankings (embeds corpus once per model)")
@@ -227,10 +256,12 @@ def main(argv=None):
     s.add_argument("--limit", type=int)
     add_set(add("similarity", cmd_similarity, "semantic similarity answer vs reference"))
     add("score", cmd_score, "write trials.parquet + manifest.json")
-    s = add("annotate", cmd_annotate, "judge-validation sample: --make, then label")
-    s.add_argument("--make", action="store_true")
-    add("retest", cmd_retest, "judge re-scores the annotated items")
-    add("agreement", cmd_agreement, "Cohen's kappa judge vs human")
+    s = add("annotate", cmd_annotate, "label sample of both datasets: --make, --make-rater NAME, then label")
+    s.add_argument("--make", action="store_true", help="draw the label sample from the exploration generations")
+    s.add_argument("--make-rater", metavar="NAME", help="write annotation_NAME.csv, the items in the rater's own order")
+    s.add_argument("--sheet", default="annotation.csv", help="sheet to label in the terminal")
+    add("retest", cmd_retest, "tie-break judge re-scores the annotated items")
+    add("agreement", cmd_agreement, "Cohen's kappa panel and judges vs human, Fleiss' kappa among judges")
     add("status", cmd_status, "progress of a dataset")
     add("manifest", cmd_manifest, "write manifest.json")
     s = add("smoke", cmd_smoke, "20-query end-to-end test in data/v2-smoke")

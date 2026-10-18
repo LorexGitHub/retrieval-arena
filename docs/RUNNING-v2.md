@@ -76,16 +76,20 @@ python -m arena retrieve --dataset repliqa --models gte-base --skip-bm25
 This validates the judge **before** spending ~14 h on judging.
 
 ```powershell
-python -m arena generate --dataset repliqa --set exploration
+python -m arena generate --dataset repliqa --set exploration   # every generator
+python -m arena generate --dataset mirage  --set exploration
+python -m arena annotate --make                  # the 150-trial label sample of both datasets, blind
+python -m arena annotate --make-rater anna       # one sheet per further rater, own order
+python -m arena annotate                         # label in the terminal: 1 / 0 / s / q
 python -m arena judge    --dataset repliqa --set exploration
 python -m arena score    --dataset repliqa
-python -m arena annotate --dataset repliqa --make     # 30 dev + 120 validation trials, blind
-python -m arena annotate --dataset repliqa            # label in the terminal: 1 / 0 / s / q
 ```
 
-(Or fill the `human_correct` column of `data/v2/repliqa/annotation.csv` in Excel. Don't open
-`annotation_key.csv` until you're done: it holds the conditions and the judge's verdicts.)
-Label against the reference answer: correct = states its essential information.
+The sample is drawn before any judge runs and needs no verdict. Raters label by
+[labelling-rule.md](labelling-rule.md), the `dev` rows first. Each fills `human_correct` in their own
+`data/v2/labels/annotation_<NAME>.csv` (the author in `annotation.csv`), in Excel or with
+`annotate --sheet annotation_<NAME>.csv`. Nobody opens `annotation_key.csv`: it holds the condition,
+generator and dataset of every item. `annotate --make` refuses to overwrite an existing sample.
 
 ```powershell
 python -m arena retest    --dataset repliqa      # judge re-scores the 150 items (test-retest)
@@ -124,7 +128,8 @@ data/v2/<dataset>/
   generations.jsonl, judgments.jsonl, secondary.jsonl, similarity.jsonl
   trials.parquet / trials.csv                one row per trial (query, condition, generator)
   manifest.json                              versions, model digests, prompts, seeds
-  annotation.csv, annotation_key.csv, retest.jsonl, judge_validation.json
+  retest.jsonl, judge_validation.json
+data/v2/labels/                              annotation.csv, annotation_key.csv, annotation_<NAME>.csv
 data/v2/cache/<dataset>/*.npy                corpus vectors per embedding model
 ```
 
