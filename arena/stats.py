@@ -127,8 +127,9 @@ def headroom(df: pd.DataFrame, outcome: str = PRIMARY, sesoi: float = SESOI, n_b
 
     Headroom first (spec amendments §2.3): if the headroom's CI lies partly below MIN_HEADROOM, the
     ratio is unstable (Fieller 1954), so the shares and S are not reportable. TF1 is then answered by
-    the same spread in correctness points, Q_best - Q_worst, whose whole CI lies below or above the
-    SESOI or is inconclusive."""
+    the same spread in correctness points, Q_best - Q_worst, read as evaluation-design.md §4.2 reads a
+    difference: below the SESOI if its 90% CI is (TOST; the spread is never negative), above it if
+    its 95% CI is, else inconclusive."""
     conds = ["no_context", "oracle"] + retriever_conditions(df)
     Y = complete(wide(df, outcome, conds))
     emb = [c for c in embedding_conditions(df) if c in Y.columns]
@@ -163,7 +164,7 @@ def headroom(df: pd.DataFrame, outcome: str = PRIMARY, sesoi: float = SESOI, n_b
     best = max(emb, key=mean.get)
     worst = min(emb, key=mean.get)
     headroom_ci95 = ci(np.array(bhr))
-    lo, hi = points_ci95 = ci(np.array(bp))
+    points_ci95, points_ci90 = ci(np.array(bp)), ci(np.array(bp), 0.90)
     return {
         "n_queries": len(M), "outcome": outcome, "mean": mean,
         "headroom": float(hr), "headroom_ci95": headroom_ci95,
@@ -171,8 +172,9 @@ def headroom(df: pd.DataFrame, outcome: str = PRIMARY, sesoi: float = SESOI, n_b
         "share": {c: float(h[c]) for c in Y.columns if c not in ("oracle", "no_context")},
         "share_ci95": {c: ci(np.array(bh[c])) for c in Y.columns if c not in ("oracle", "no_context")},
         "spread_S": float(spread), "spread_ci95": ci(np.array(bs)), "best": best, "worst": worst,
-        "spread_points": float(points), "spread_points_ci95": points_ci95,
-        "spread_points_vs_sesoi": "below" if hi < sesoi else "above" if lo > sesoi else "inconclusive",
+        "spread_points": float(points), "spread_points_ci95": points_ci95, "spread_points_ci90": points_ci90,
+        "spread_points_vs_sesoi": ("below" if points_ci90[1] < sesoi else "above" if points_ci95[0] > sesoi
+                                   else "inconclusive"),
         "residual_gap": float(gap), "residual_gap_ci95": ci(np.array(bg)),
         "bm25_share": float(h["bm25"]) if "bm25" in h else None,
     }
@@ -227,7 +229,7 @@ def pairwise(df: pd.DataFrame, outcome: str = PRIMARY, sesoi: float = SESOI, n_p
 def ranking_agreement(df: pd.DataFrame, outcome: str = PRIMARY, n_boot: int = 2000, seed: int = 0) -> pd.DataFrame:
     """Kendall's τ-b between each pair of generators' rankings of the block-0 embedding models by
     mean outcome, with a 95% CI from one query bootstrap that every generator shares. The generators
-    rank the models alike, attrs["alike"], if every pairwise lower bound lies above 0 (spec
+    rank the embedding models alike, attrs["alike"], if every pairwise lower bound lies above 0 (spec
     amendments §2.3)."""
     emb = embedding_conditions(df)
     gens = sorted(df.generator.unique())
@@ -237,7 +239,7 @@ def ranking_agreement(df: pd.DataFrame, outcome: str = PRIMARY, n_boot: int = 20
     boot_means = {g: np.array([m[rows].mean(axis=0) for rows in B]) for g, m in M.items()}
 
     def tau(x, y):
-        return sps.kendalltau(x, y).statistic
+        return float(sps.kendalltau(x, y, variant="b").statistic)
 
     rows = []
     for a, b in combinations(gens, 2):

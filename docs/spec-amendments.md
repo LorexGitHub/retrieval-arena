@@ -176,8 +176,9 @@ All decided 2026-10-16.
 - **Headroom first.** If a generator's headroom (Oracle − No-Context) has a 95% CI lower bound
   below 0.20, its headroom shares and their spread are not reported as results. Its sub-question is
   answered in correctness points instead: best minus worst embedding model, against SESOI 0.05.
-  Its whole 95% CI decides: below the SESOI, above it, or inconclusive (as for the κ caveat of
-  §1.3). The 0.20 is a judgement fixed now. evaluation-design.md §5.2 asks for the headroom CI first,
+  It is read as evaluation-design.md §4.2 reads a difference: below the SESOI if its 90% CI is
+  (TOST; the spread is never negative), above it if its 95% CI is, otherwise inconclusive. The
+  0.20 is a judgement fixed now. evaluation-design.md §5.2 asks for the headroom CI first,
   because the ratio is unstable near 0 (Fieller 1954).
 - **Across generators, one check:** Kendall's τ between each pair of generators' rankings of the
   10 block-0 embedding models by judge-correct share, with a query-bootstrap CI. New function:

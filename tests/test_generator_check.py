@@ -71,9 +71,19 @@ def test_too_little_headroom_answers_in_correctness_points():
     assert h["spread_points_vs_sesoi"] == "above"
 
 
+def test_a_negative_headroom_still_names_best_and_worst_by_correctness():
+    """No-Context beats the Oracle, so the order of the shares flips; the points keep their order."""
+    df = _low_headroom()
+    df.loc[df.condition == "no_context", "judge_correct"] = 1.0
+    h = stats.headroom(df, n_boot=50)
+    assert h["headroom"] < 0 and not h["shares_reportable"]
+    q = [h["mean"][c] for c in BLOCK_0]
+    assert (h["mean"][h["best"]], h["mean"][h["worst"]]) == (max(q), min(q))
+
+
 @pytest.mark.parametrize("gained, verdict", [(0, "below"), (8, "inconclusive")])
 def test_the_spread_in_points_is_read_against_the_sesoi(gained, verdict):
-    """Every model answers as the first does, but the last gets `gained` more of 150 queries right."""
+    """Every embedding model answers as the first does, but the last gets `gained` more of 150 queries right."""
     df = _low_headroom()
     emb = df.condition.isin(BLOCK_0)
     first = df[df.condition == BLOCK_0[0]].set_index("query_id").judge_correct
