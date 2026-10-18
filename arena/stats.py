@@ -30,7 +30,7 @@ PRIMARY = "judge_correct"
 SESOI = 0.05
 AUC_MARGIN = 0.02      # a metric is "equivalent" to Hit@5 if its AUC difference lies within ±0.02
 FREEDMAN_SE = 4        # the share explained is reported only for total effects of at least 4 SE
-METRICS = ("hit@5", "mrr@5", "ndcg@5", "recall@5", "hit@10")  # the first is the reference metric
+METRICS = ("hit@5", "mrr@5", "ndcg@5", "recall@5", "hit@10")
 RETRIEVER_KINDS = ("embedding", "bm25")
 logger = logging.getLogger(__name__)
 
@@ -234,14 +234,16 @@ def _sign_flip_p(D: np.ndarray, n_perm: int, rng: np.random.Generator) -> np.nda
     return (hits + 1) / (n_perm + 1)
 
 
-def vs_best(df: pd.DataFrame, outcome: str = PRIMARY, sesoi: float = SESOI, n_perm: int = 10000,
-            n_boot: int = 5000, seed: int = 0) -> pd.DataFrame:
+def vs_best(df: pd.DataFrame, outcome: str = PRIMARY, sesoi: float = SESOI, query_set: str = "all",
+            n_perm: int = 10000, n_boot: int = 5000, seed: int = 0) -> pd.DataFrame:
     """TF1's confirmatory family: each block-0 embedding model against the one with the highest
-    observed correctness, on every query. Per contrast the paired mean difference, a sign-flip
+    observed correctness on the same queries, as in practice (r3/methodologist.md F3), on every
+    query unless `query_set="confirmation"`. Per contrast the paired mean difference, a sign-flip
     randomization p-value, query-bootstrap CIs (95 % and 90 %), the minimum detectable difference
     at its SD, and Holm over the family. Verdict: worse (Holm p < 0.05) / equivalent (90 % CI
     inside ±SESOI) / inconclusive."""
     _check_one_generator(df)
+    df = _query_set(df, query_set)
     Y = complete(wide(df, outcome, embedding_conditions(df)))
     best = Y.mean().idxmax()
     others = [c for c in Y.columns if c != best]
@@ -381,23 +383,26 @@ def metric_comparison(df: pd.DataFrame, metrics: tuple[str, ...] = METRICS, outc
                       query_set: str = "confirmation", n_boot: int = 5000, seed: int = 0) -> pd.DataFrame:
     """The metric comparison: each metric's within-query AUC, the probability that it ranks a
     correct trial above an incorrect one of the same query, over the 11 retriever conditions. Each
-    metric's AUC difference to the first (Hit@5) has a paired query-bootstrap 95 % CI and a
+    other metric's AUC difference to Hit@5 has a paired query-bootstrap 95 % CI and a
     verdict: better (CI above 0) / equivalent (CI inside ±AUC_MARGIN) / inconclusive."""
     _check_one_generator(df)
+    if "hit@5" not in metrics:
+        raise ValueError("the metric comparison contrasts every metric with hit@5; include it")
     df = _query_set(df, query_set)
     (Y, *Xs), idx, conds = _paired(df, [outcome, *metrics], retriever_conditions(df))
     W = _weights(idx.to_numpy(), n_boot, seed)
     parts = [_auc_parts(X, Y) for X in Xs]
     auc = [num.sum() / den.sum() for num, den in parts]
     boots = [(W @ num) / (W @ den) for num, den in parts]
+    ref = metrics.index("hit@5")
     rows = []
     for j, m in enumerate(metrics):
         row = {"metric": m, "n_queries": len(idx), "n_conditions": len(conds), "query_set": query_set,
                "auc": float(auc[j]), "auc_ci95": ci(boots[j]), "diff_vs_hit5": np.nan, "diff_ci95": None,
                "verdict": None}
-        if j:
-            lo, hi = ci(boots[j] - boots[0])
-            row |= {"diff_vs_hit5": float(auc[j] - auc[0]), "diff_ci95": [lo, hi],
+        if j != ref:
+            lo, hi = ci(boots[j] - boots[ref])
+            row |= {"diff_vs_hit5": float(auc[j] - auc[ref]), "diff_ci95": [lo, hi],
                     "verdict": "better" if lo > 0 else "equivalent" if -AUC_MARGIN < lo and hi < AUC_MARGIN
                     else "inconclusive"}
         rows.append(row)
@@ -517,7 +522,8 @@ def pre_registered(df: pd.DataFrame, outcome: str = PRIMARY, n_boot: int = 5000,
                    seed: int = 0) -> dict[tuple[str, str], dict]:
     """Review board recommendation 5, once per (dataset, generator): the main question on the
     confirmation queries with all queries as secondary (`*_all`), the document bootstrap where the
-    dataset has documents (RepLiQA), and the model comparison on all queries."""
+    dataset has documents (RepLiQA), and the model comparison on all queries, its 9 contrasts also
+    on the confirmation queries alone (r4/experiment-auditor.md §1)."""
     out = {}
     for (dataset, generator), g in df.groupby(["dataset", "generator"], sort=False):
         kw = {"outcome": outcome, "n_boot": n_boot, "seed": seed}
@@ -531,5 +537,6 @@ def pre_registered(df: pd.DataFrame, outcome: str = PRIMARY, n_boot: int = 5000,
             "metric_comparison": metric_comparison(g, **kw),
             "metric_comparison_all": metric_comparison(g, query_set="all", **kw),
             "vs_best": vs_best(g, n_perm=n_perm, **kw),
+            "vs_best_confirmation": vs_best(g, query_set="confirmation", n_perm=n_perm, **kw),
             "pair_matrix": pair_matrix(g, **kw)}
     return out

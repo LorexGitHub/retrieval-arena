@@ -81,6 +81,16 @@ def test_within_query_auc_is_one_for_the_outcome_itself_and_one_half_for_noise()
     assert out.loc["hit@5", "auc"] > 0.7
 
 
+def test_every_metric_is_contrasted_with_hit5_wherever_it_stands():
+    df = trials(n_q=400)
+    first = stats.metric_comparison(df, n_boot=100).set_index("metric")
+    moved = stats.metric_comparison(df, metrics=("mrr@5", "hit@5"), n_boot=100).set_index("metric")
+    assert moved.loc["mrr@5", "diff_vs_hit5"] == first.loc["mrr@5", "diff_vs_hit5"]
+    assert pd.isna(moved.loc["hit@5", "diff_vs_hit5"])
+    with pytest.raises(ValueError, match="hit@5"):
+        stats.metric_comparison(df, metrics=("mrr@5", "ndcg@5"), n_boot=10)
+
+
 def test_the_metric_contrasts_against_hit5_follow_the_decision_rule():
     out = stats.metric_comparison(trials(), n_boot=300).set_index("metric")
     assert list(out.index) == ["hit@5", "mrr@5", "ndcg@5", "recall@5", "hit@10"]
@@ -208,11 +218,12 @@ def test_every_estimate_is_reported_per_generator_and_per_dataset():
         assert covers(est["risk_difference"]["ci95"], b)
         assert est["risk_difference"]["n_queries"] == 350 and est["risk_difference_all"]["n_queries"] == 500
         assert est["risk_difference_documents"]["cluster"] == "document"
-        assert est["vs_best"].n.eq(500).all() and len(est["pair_matrix"]) == 45
+        assert est["vs_best"].n.eq(500).all() and est["vs_best_confirmation"].n.eq(350).all()
+        assert len(est["pair_matrix"]) == 45
         assert est["vs_best"].p_holm.tolist() == pytest.approx(stats.holm(est["vs_best"].p.tolist()))
         assert set(est) == {"risk_difference", "risk_difference_all", "risk_difference_documents",
                             "metric_comparison", "metric_comparison_all", "bridge", "bridge_all",
-                            "vs_best", "pair_matrix"}
+                            "vs_best", "vs_best_confirmation", "pair_matrix"}
 
 
 def test_a_dataset_without_document_ids_has_no_document_row():
