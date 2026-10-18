@@ -5,9 +5,10 @@ Ground rules implemented here:
 - Oracle and No-Context enter only the headroom analysis; correlations use the 11 retriever
   conditions (embedding models + BM25);
 - a sensitivity condition (config.SENSITIVITY) enters no analysis but `sensitivity`;
-- every pre-registered analysis stays on block 0; block 1 adds models only (spec amendments §4.4);
+- every pre-registered analysis stays on block 0; block 1 enters only the stopping rule and the size
+  comparison (spec amendments §4.4);
 - every analysis runs per dataset, per outcome and per generator (spec amendments §0); only
-  `ranking_agreement` sets the generators side by side (§2.3).
+  `ranking_agreement` compares one generator with another (§2.3).
 
 Intervals are bootstrap percentile intervals (the plan names BCa as standard with percentile as
 control; percentile is used throughout here for the clustered case).
@@ -56,17 +57,19 @@ def complete(w: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
-def _retriever_trials(df: pd.DataFrame, kinds: tuple[str, ...] = RETRIEVER_KINDS) -> pd.Series:
-    """Trials of block 0's retriever conditions, the only ones a pre-registered analysis sees (§4.4)."""
-    return df.kind.isin(kinds) & (df.block == 0)
+def _retriever_trials(df: pd.DataFrame, kinds: tuple[str, ...] = RETRIEVER_KINDS,
+                      blocks: tuple[int, ...] = (0,)) -> pd.Series:
+    """Trials of the retriever conditions in `blocks`. A pre-registered analysis sees block 0 only;
+    the stopping rule and the size comparison see more (spec amendments §4.4)."""
+    return df.kind.isin(kinds) & df.block.isin(blocks)
 
 
-def retriever_conditions(df: pd.DataFrame) -> list[str]:
-    return sorted(df.loc[_retriever_trials(df), "condition"].unique())
+def retriever_conditions(df: pd.DataFrame, blocks: tuple[int, ...] = (0,)) -> list[str]:
+    return sorted(df.loc[_retriever_trials(df, blocks=blocks), "condition"].unique())
 
 
-def embedding_conditions(df: pd.DataFrame) -> list[str]:
-    return sorted(df.loc[_retriever_trials(df, ("embedding",)), "condition"].unique())
+def embedding_conditions(df: pd.DataFrame, blocks: tuple[int, ...] = (0,)) -> list[str]:
+    return sorted(df.loc[_retriever_trials(df, ("embedding",), blocks), "condition"].unique())
 
 
 def boot_indices(n: int, n_boot: int, seed: int) -> np.ndarray:
@@ -205,23 +208,24 @@ def pairwise(df: pd.DataFrame, outcome: str = PRIMARY, sesoi: float = SESOI, n_p
     if out.empty:
         return out
     out["p_holm"] = holm(out.p.tolist())
-
-    def verdict(r):
-        lo95, hi95 = r.ci95
-        lo90, hi90 = r.ci90
-        if r.p_holm < 0.05 and lo95 > 0:
-            return "A better"
-        if r.p_holm < 0.05 and hi95 < 0:
-            return "B better"
-        if -sesoi < lo90 and hi90 < sesoi:
-            return "equivalent"
-        if hi95 < sesoi:
-            return "B non-inferior"
-        if lo95 > -sesoi:
-            return "A non-inferior"
-        return "inconclusive"
-    out["verdict"] = out.apply(verdict, axis=1)
+    out["verdict"] = out.apply(_verdict, axis=1, sesoi=sesoi)
     return out
+
+
+def _verdict(r: pd.Series, sesoi: float) -> str:
+    lo95, hi95 = r.ci95
+    lo90, hi90 = r.ci90
+    if r.p_holm < 0.05 and lo95 > 0:
+        return "A better"
+    if r.p_holm < 0.05 and hi95 < 0:
+        return "B better"
+    if -sesoi < lo90 and hi90 < sesoi:
+        return "equivalent"
+    if hi95 < sesoi:
+        return "B non-inferior"
+    if lo95 > -sesoi:
+        return "A non-inferior"
+    return "inconclusive"
 
 
 # --------------------------------------------------------------------------- across generators
@@ -315,11 +319,11 @@ def _assoc(X: np.ndarray, Y: np.ndarray) -> dict:
 
 
 def predictive_validity(df: pd.DataFrame, metric: str, outcome: str = PRIMARY, n_boot: int = 2000,
-                        seed: int = 0) -> dict:
+                        seed: int = 0, blocks: tuple[int, ...] = (0,)) -> dict:
     """Pooled Pearson r (point-biserial for Hit), Kendall tau-b, repeated-measures correlation
     (Bakdash & Marusich 2017), within/between slopes (Bell & Jones 2015), R² pooled/within,
     ICC(1) of the outcome, and the share of queries whose metric varies across conditions."""
-    conds = retriever_conditions(df)
+    conds = retriever_conditions(df, blocks)
     Xw, Yw = wide(df, metric, conds), wide(df, outcome, conds)
     idx = complete(pd.concat([Xw.add_prefix("x_"), Yw.add_prefix("y_")], axis=1)).index
     X, Y = Xw.loc[idx].to_numpy(float), Yw.loc[idx].to_numpy(float)
@@ -436,4 +440,110 @@ def saturation(df: pd.DataFrame, outcome: str = PRIMARY, k: int = 5, sesoi: floa
         else:
             break
     out.attrs["saturation_rank"] = r_star
+    return out
+
+
+# --------------------------------------------------------------------------- the stopping rule
+
+STOP_DELTA = 0.03        # |S₁ − S₀| below this counts as settled (spec amendments §4.3)
+STOP_HALF_WIDTH = 0.05   # and the half-width of S₁'s 95% CI below this
+
+
+def block_2_decision(s: pd.DataFrame) -> str:
+    """'stop' if every generator's S is settled after block 1, else 'run block 2' (§4.3)."""
+    settled = [abs(r.S1 - r.S0) < STOP_DELTA and (r.S1_ci95[1] - r.S1_ci95[0]) / 2 < STOP_HALF_WIDTH
+               for r in s.itertuples()]
+    return "stop" if all(settled) else "run block 2"
+
+
+def stopping_rule(df: pd.DataFrame, n_boot: int = 2000, seed: int = 0) -> pd.DataFrame:
+    """S, the repeated-measures correlation of Hit@5 with the verdict over every retriever condition
+    so far, per generator: S₀ on block 0 and S₁ on blocks 0 and 1. Pass the RepLiQA trials of every
+    generator; each S uses one generator's trials. The decision is in `attrs["decision"]`."""
+    rows = []
+    for gen, g in df.groupby("generator", sort=False):
+        s0 = predictive_validity(g, "hit@5", n_boot=n_boot, seed=seed, blocks=(0,))
+        s1 = predictive_validity(g, "hit@5", n_boot=n_boot, seed=seed, blocks=(0, 1))
+        rows.append({"generator": gen, "S0": s0["r_rm"], "S0_ci95": s0["r_rm_ci95"], "S1": s1["r_rm"],
+                     "S1_ci95": s1["r_rm_ci95"], "delta": s1["r_rm"] - s0["r_rm"],
+                     "S1_half_width": (s1["r_rm_ci95"][1] - s1["r_rm_ci95"][0]) / 2,
+                     "n_conditions_0": s0["n_conditions"], "n_conditions_1": s1["n_conditions"]})
+    out = pd.DataFrame(rows)
+    out.attrs["decision"] = block_2_decision(out)
+    return out
+
+
+# --------------------------------------------------------------------------- size inside a family
+
+MINILM_CONFOUND = "the step also changes input length: L6 reads 256 tokens, L12 128 (trial-run finding 1)"
+
+
+def _ladders(df: pd.DataFrame) -> dict[str, list[str]]:
+    """The embedding models of each ladder family present in `df`, smallest first."""
+    specs = {s.key: s for s in config.roster()}
+    present = set(embedding_conditions(df, blocks=(0, 1)))
+    return {f: sorted((k for k in present if specs[k].family == f), key=lambda k: specs[k].n_parameters)
+            for f in config.LADDERS}
+
+
+def _shares(m: np.ndarray) -> np.ndarray:
+    """Headroom shares of columns 2.. from means whose columns 0 and 1 are No-Context and Oracle."""
+    return (m[..., 2:] - m[..., :1]) / (m[..., 1:2] - m[..., :1])
+
+
+def size_ladders(df: pd.DataFrame, outcome: str = PRIMARY, sesoi: float = SESOI, n_perm: int = 10000,
+                 n_boot: int = 5000, seed: int = 0) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Size inside the families of config.LADDERS (spec amendments §5), for one dataset's trials of
+    every generator, each generator on its own trials.
+
+    Returns the points, one row per generator and model: the mean outcome and the headroom share
+    with query-bootstrap 95% CIs, over the queries complete for the ladder and both anchors. And
+    the steps, one row per generator and adjacent pair: the paired test of `pairwise` with A the
+    larger model, Holm over every step of the generator."""
+    sizes = {s.key: s.n_parameters for s in config.roster()}
+    points, steps = [], []
+    for gen, g in df.groupby("generator", sort=False):
+        _check_one_generator(g)
+        gen_steps = []
+        for family, models in _ladders(g).items():
+            if not models:
+                continue
+            Y = complete(wide(g, outcome, ["no_context", "oracle"] + models))
+            M = Y.to_numpy(float)
+            B = boot_indices(len(M), n_boot, seed)
+            means, boots = M.mean(axis=0), np.stack([M[r].mean(axis=0) for r in B])
+            for j, c in enumerate(models):
+                points.append({"generator": gen, "family": family, "condition": c, "n_parameters": sizes[c],
+                               "log10_size": np.log10(sizes[c]), "n_queries": len(M), outcome: means[j + 2],
+                               f"{outcome}_ci95": ci(boots[:, j + 2]), "share": _shares(means)[j],
+                               "share_ci95": ci(_shares(boots)[:, j])})
+            for small, large in zip(models, models[1:]):
+                step = pairwise(g, outcome, sesoi, n_perm, n_boot, seed, conditions=[large, small])
+                gen_steps.append(step.assign(generator=gen, family=family,
+                                             note=MINILM_CONFOUND if family == "all-MiniLM" else ""))
+        if gen_steps:
+            s = pd.concat(gen_steps, ignore_index=True)
+            s["p_holm"] = holm(s.p.tolist())
+            s["verdict"] = s.apply(_verdict, axis=1, sesoi=sesoi)
+            steps.append(s)
+    cols = ["generator", "family", "A", "B", "n", "mean_diff", "p", "ci95", "ci90", "p_holm", "verdict", "note"]
+    return pd.DataFrame(points), pd.concat(steps, ignore_index=True)[cols] if steps else pd.DataFrame(columns=cols)
+
+
+def size_scatter(df: pd.DataFrame, outcome: str = PRIMARY) -> pd.DataFrame:
+    """Size against the mean outcome for every embedding model of blocks 0 and 1, one row per generator
+    and model, with Spearman's ρ and n per generator in `attrs["spearman"]`. Descriptive only: the
+    models are not a random sample of sizes (spec amendments §5)."""
+    specs = {s.key: s for s in config.roster()}
+    rows, rho = [], {}
+    for gen, g in df.groupby("generator", sort=False):
+        models = embedding_conditions(g, blocks=(0, 1))
+        m = complete(wide(g, outcome, models)).mean()
+        for c in models:
+            rows.append({"generator": gen, "condition": c, "family": specs[c].family, "block": specs[c].block,
+                         "n_parameters": specs[c].n_parameters, outcome: m[c]})
+        rho[gen] = {"rho": float(sps.spearmanr([specs[c].n_parameters for c in models], m[models]).statistic),
+                    "n": len(models)}
+    out = pd.DataFrame(rows)
+    out.attrs["spearman"] = rho
     return out

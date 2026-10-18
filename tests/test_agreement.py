@@ -1,0 +1,139 @@
+"""Judge validation against several raters (spec amendments §3.4, §1.3)."""
+import itertools
+import json
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from arena import annotate, cli, config
+from arena.io import write_jsonl
+
+from .test_label_sample import GENS, QUERIES, write_dataset
+
+JUDGES = ("judge-t", "judge-a", "judge-b")
+FLIPS = {"gen-a": (8, 8), "gen-b": (4, 3), "gen-c": (0, 0)}  # val items the panel gets wrong: (true 1, true 0)
+
+
+def test_rater_agreement_matches_a_worked_example():
+    # Fleiss: the matrix of test_panel's worked example, kappa = 4/9. Cohen per pair:
+    # author~anna p_o 4/5, p_e 0.8*0.6 + 0.2*0.4 = 0.56 -> 6/11; author~ben p_o 3/5, p_e 0.44 -> 2/7;
+    # anna~ben p_o 4/5, p_e 0.48 -> 8/13
+    wide = pd.DataFrame({"author": [1, 1, 1, 0, 1], "anna": [1, 1, 1, 0, 0], "ben": [1, 1, 0, 0, 0]})
+    res = annotate.human_agreement(wide)
+    assert res["fleiss_kappa"] == round(4 / 9, 3)
+    assert res["pairwise_kappa"] == {"author~anna": round(6 / 11, 3), "author~ben": round(2 / 7, 3),
+                                     "anna~ben": round(8 / 13, 3)}
+    assert res["mean_pairwise_kappa"] == round((6 / 11 + 2 / 7 + 8 / 13) / 3, 3)
+
+
+def test_a_single_rater_has_no_agreement_among_raters():
+    res = annotate.human_agreement(pd.DataFrame({"author": [1, 0, 1]}))
+    assert res["fleiss_kappa"] is None and res["mean_pairwise_kappa"] is None
+
+
+COMBINATIONS = list(itertools.product((0, 1), repeat=3))
+
+
+def test_the_human_majority_of_three_raters_on_every_combination():
+    labels = pd.DataFrame([{"item": i, "rater": r, "human_correct": v}
+                           for i, combo in enumerate(COMBINATIONS) for r, v in zip(("a", "b", "c"), combo)])
+    assert annotate.human_majority(labels).tolist() == [float(sum(c) >= 2) for c in COMBINATIONS]
+
+
+def test_two_raters_who_disagree_give_no_majority():
+    labels = pd.DataFrame({"item": [1, 1, 2, 2], "rater": ["a", "b", "a", "b"], "human_correct": [1, 0, 1, 1]})
+    majority = annotate.human_majority(labels)
+    assert np.isnan(majority[1]) and majority[2] == 1
+
+
+@pytest.mark.parametrize("panel, tie_break, revised, expected", [
+    (0.70, 0.50, False, "pass"),
+    (0.667, None, False, "pass"),
+    (0.60, 0.70, False, "judge-t alone"),
+    (0.60, 0.60, False, "revise the prompt once on the dev items and validate again"),
+    (0.70, 0.50, True, "pass"),
+    (0.60, 0.70, True, "stop for a new decision"),  # the second round validates the panel only
+])
+def test_the_outcome_follows_the_validation_steps(monkeypatch, panel, tie_break, revised, expected):
+    monkeypatch.setattr(config, "JUDGES", JUDGES)
+    assert annotate.outcome(panel, tie_break, revised) == expected
+
+
+@pytest.fixture
+def validation(tmp_data, monkeypatch):
+    """The label sample of three generators, three judges and three raters. The human majority is the
+    truth: author and anna label it on every item, ben differs on six val items. judge-t votes the truth;
+    judge-a and judge-b outvote it on FLIPS val items per generator."""
+    monkeypatch.setattr(config, "GENERATORS", GENS)
+    monkeypatch.setattr(config, "JUDGES", JUDGES)
+    for name, n in QUERIES.items():
+        write_dataset(name, n)
+    annotate.make_sample()
+    d = config.labels_dir()
+    key = pd.read_csv(d / "annotation_key.csv")
+    truth, panel = {}, {}
+    for (g, s), part in key.groupby(["generator", "set"]):
+        for rank, item in enumerate(sorted(part.item)):
+            truth[item] = panel[item] = rank % 2
+        if s == "val":
+            ones, zeros = FLIPS[g]
+            for item in [i for i in sorted(part.item) if truth[i]][:ones] + [i for i in sorted(part.item) if not truth[i]][:zeros]:
+                panel[item] = 1 - truth[item]
+    for name, part in key.groupby("dataset"):
+        write_jsonl(config.dataset_dir(name) / "judgments.jsonl", [
+            {"qid": r.query_id, "condition": r.condition, "generator": r.generator, "judge": j, "status": "ok",
+             "correct": truth[r.item] if j == "judge-t" else panel[r.item], "prompt_hash": "h"}
+            for r in part.itertuples() for j in JUDGES])
+    sheet = pd.read_csv(d / "annotation.csv")
+    sheet["human_correct"] = sheet.item.map(truth)
+    sheet.to_csv(d / "annotation.csv", index=False)
+    annotate.make_rater("anna")
+    annotate.make_rater("ben")
+    anna, ben = pd.read_csv(d / "annotation_anna.csv"), pd.read_csv(d / "annotation_ben.csv")
+    anna["human_correct"] = anna.item.map(truth)
+    ben["human_correct"] = ben.item.map(truth)
+    odd = ben.set.eq("val") & ben.index.isin(ben[ben.set == "val"].index[:6])
+    ben.loc[odd, "human_correct"] = 1 - ben.loc[odd, "human_correct"]
+    anna.to_csv(d / "annotation_anna.csv", index=False)
+    ben.to_csv(d / "annotation_ben.csv", index=False)
+    return truth
+
+
+def test_the_report_compares_the_panel_with_the_human_majority(validation):
+    res = annotate.agreement(n_boot=500)
+    val = res["val"]
+    assert res["raters"] == ["anna", "author", "ben"]
+    assert val["n"] == 120
+    # 23 of 120 items wrong, 59 panel ones against 60 human ones: p_e = 0.5, kappa = (97/120 - 0.5) / 0.5
+    assert val["kappa"] == round(97 / 60 - 1, 3)
+    assert val["kappa_by_judge"]["judge-t"]["kappa"] == 1.0
+    assert val["kappa_author_alone"] == {k: val[k] for k in ("n", "kappa", "kappa_95ci")}
+    assert val["panel_with_each_rater"]["by_rater"]["anna"]["kappa"] == val["kappa"]
+    assert val["human_agreement"]["raters"] == 3
+    assert val["human_agreement"]["pairwise_kappa"]["anna~author"] == 1.0
+    assert val["human_agreement"]["fleiss_kappa"] < 1
+    assert set(val["by_dataset"]) == {"repliqa", "mirage"}
+    assert val["confusion_by_generator"]["gen-a"] == {0: {0: 12, 1: 8}, 1: {0: 8, 1: 12}}
+
+
+def test_a_caveat_needs_the_whole_ci_below_the_floor(validation):
+    by_generator = annotate.agreement(n_boot=500)["val"]["by_generator"]
+    a, b, c = (by_generator[g] for g in GENS)
+    assert a["kappa"] == 0.2 and a["kappa_95ci"][1] < annotate.KAPPA_FLOOR and a["caveat"]
+    assert b["kappa"] == 0.65 and b["kappa_95ci"][1] >= annotate.KAPPA_FLOOR and not b["caveat"]
+    assert c["kappa"] == 1.0 and not c["caveat"]
+
+
+def test_the_report_states_the_outcome(validation):
+    """The panel misses 0.667, the tie-break judge named in advance reaches it; after the one prompt
+    revision a panel that misses again stops the run."""
+    cli.main(["agreement"])
+    written = json.loads((config.labels_dir() / "judge_validation.json").read_text())
+    assert written["outcome"] == "judge-t alone"
+    assert annotate.agreement(n_boot=20, revised=True)["outcome"] == "stop for a new decision"
+
+
+def test_no_rater_may_take_the_authors_name(validation):
+    with pytest.raises(ValueError, match="author"):
+        annotate.make_rater("author")
