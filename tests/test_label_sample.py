@@ -6,7 +6,7 @@ import pandas as pd
 import pytest
 
 from arena import annotate, cli, config
-from arena.io import write_jsonl
+from arena.io import read_jsonl, write_jsonl
 
 GENS = ("gen-a", "gen-b", "gen-c")
 BLOCK_0 = [*config.ANCHORS, config.BM25_KEY, *(s.key for s in config.ROSTER)]
@@ -136,12 +136,24 @@ RULE = Path(__file__).resolve().parent.parent / "docs" / "labelling-rule.md"
 def test_the_labelling_rule_fits_one_page_and_quotes_no_labelled_trial():
     text = RULE.read_text(encoding="utf-8")
     assert len(text.split()) <= 600
-    pilot = Path(__file__).resolve().parent.parent / "data" / "v2-trial" / "repliqa" / "annotation.csv"
-    if not pilot.exists():
-        pytest.skip("pilot labels not present")
+    trial_run = Path(__file__).resolve().parent.parent / "data" / "v2-trial" / "repliqa" / "annotation.csv"
+    if not trial_run.exists():
+        pytest.skip("the trial run's labels are not present")
     norm = lambda s: re.sub(r"\W+", " ", str(s)).strip().lower()  # noqa: E731
     page = norm(text)
-    labelled = pd.read_csv(pilot)
+    labelled = pd.read_csv(trial_run)
     quoted = [s for col in ("question", "reference", "answer") for s in labelled[col]
               if len(norm(s)) >= 12 and norm(s) in page]
     assert not quoted
+
+
+def test_a_generator_that_has_not_answered_every_exploration_trial_stops_the_draw(tmp_data, monkeypatch):
+    monkeypatch.setattr(config, "GENERATORS", GENS)
+    for name, n in QUERIES.items():
+        write_dataset(name, n)
+    path = config.dataset_dir("mirage") / "generations.jsonl"
+    rows = [r for r in read_jsonl(path) if not (r["generator"] == "gen-b" and r["qid"] == "mirage-q007")]
+    write_jsonl(path, rows)
+    with pytest.raises(ValueError, match="gen-b"):
+        annotate.make_sample()
+    assert not (config.labels_dir() / "annotation.csv").exists()

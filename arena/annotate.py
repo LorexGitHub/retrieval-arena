@@ -6,7 +6,7 @@
 `annotate --make-rater`  writes annotation_<NAME>.csv: the same items in an order of the rater's own (§3.3).
 `annotate`               interactive labelling in the terminal (resumable), or fill the `human_correct`
                          column of a sheet in Excel with 1 / 0. Raters follow docs/labelling-rule.md.
-`make`                   the pilot's per-dataset sample of 30 dev + 120 val trials, the one `agreement`
+`make`                   the trial run's per-dataset sample of 30 dev + 120 val trials, the one `agreement`
                          reads for now.
 `agreement`              Cohen's kappa (validation set) with a query-bootstrap CI, percent agreement,
                          confusion matrix, and the judge's test-retest rate if `retest` was run.
@@ -156,9 +156,15 @@ def make_sample(seed: int = config.ANALYSIS_SEED) -> Path:
     for name in PER_GENERATOR:
         queries[name] = {q["qid"]: q for q in datasets.load(name, "exploration").queries}
         gens = {trial_key(r): r for r in read_jsonl(config.dataset_dir(name) / "generations.jsonl")}  # later lines win
-        pool += [{"dataset": name, "query_id": qid, "condition": c, "generator": g, "answer": r["answer"]}
-                 for (qid, c, g), r in gens.items()
-                 if qid in queries[name] and c in conditions and g in config.GENERATORS]
+        trials = [{"dataset": name, "query_id": qid, "condition": c, "generator": g, "answer": r["answer"]}
+                  for (qid, c, g), r in gens.items()
+                  if qid in queries[name] and c in conditions and g in config.GENERATORS]
+        expected = len(queries[name]) * len({t["condition"] for t in trials})
+        for g in config.GENERATORS:  # all three generators answer first (§3.2); a redraw is refused later
+            missing = expected - sum(t["generator"] == g for t in trials)
+            if missing:
+                raise ValueError(f"{name}: {g} has not answered {missing} exploration trials; generate them first")
+        pool += trials
     sample = draw(pd.DataFrame(pool, columns=["dataset", "query_id", "condition", "generator", "answer"]), seed)
     sample = sample.iloc[dev_first(sample.set, random.Random(seed))].reset_index(drop=True)
     sample["item"] = range(1, len(sample) + 1)
