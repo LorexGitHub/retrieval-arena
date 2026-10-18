@@ -100,12 +100,10 @@ def run(ds: Dataset, log=print) -> Path:
     else:
         log("no trials.parquet yet: CKA and top-k overlap only, no verdict agreement")
 
+    ids = {m: {q: r["ids"] for q, r in runs[m].items()} for m in models}
     pairs = []
-    for i, j in combinations(range(len(order)), 2):
-        a, b = order[i], order[j]
-        ids_a = {q: r["ids"] for q, r in runs[a].items()}
-        ids_b = {q: r["ids"] for q, r in runs[b].items()}
-        pairs.append({"a": a, "b": b, "cka": _num(cka.loc[a, b]), "jaccard": _num(topk_jaccard(ids_a, ids_b)),
+    for a, b in combinations(order, 2):
+        pairs.append({"a": a, "b": b, "cka": _num(cka.loc[a, b]), "jaccard": _num(topk_jaccard(ids[a], ids[b])),
                       "agreement": {g: _num(verdict_agreement(w[a], w[b])) for g, w in verdicts.items()
                                     if a in w and b in w}})
     spearman = {}
