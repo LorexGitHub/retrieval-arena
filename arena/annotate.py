@@ -8,12 +8,15 @@
                          column of a sheet in Excel with 1 / 0. Raters follow docs/labelling-rule.md.
 `make`                   the trial run's per-dataset sample of 30 dev + 120 val trials, the one `agreement`
                          reads for now.
-`agreement`              Cohen's kappa of the panel (validation set) with a query-bootstrap CI, percent
-                         agreement, confusion matrix, kappa per judge, Fleiss' kappa among the judges over
-                         every trial, and the tie-break judge's test-retest rate if `retest` was run.
+`agreement`              judge validation (spec amendments §3.4): every rater sheet, the human majority, kappa
+                         of the panel and of each judge against it with query-bootstrap CIs, agreement among
+                         raters, kappa per generator and dataset with the caveat rule, Fleiss' kappa among the
+                         judges over every trial, the tie-break judge's test-retest rate if `retest` was run,
+                         and the outcome of §1.3.
 """
 from __future__ import annotations
 
+import itertools
 import random
 import re
 from collections import Counter
@@ -36,6 +39,8 @@ NO_CONTEXT_WEIGHT = 2                          # No-Context sets the floor of ev
 SHEET = ["item", "set", "question", "reference", "answer", "human_correct"]
 KEY = ["item", "set", "dataset", "query_id", "condition", "generator"]
 RATER_NAME = re.compile(r"[A-Za-z0-9_-]+")
+AUTHOR = "author"   # annotation.csv holds the author's labels (§3.3)
+KAPPA_FLOOR = 0.667  # the panel passes judge validation at or above it (spec amendments §1.3)
 
 
 def stratified_sample(trials: pd.DataFrame, n: int, seed: int, exclude: frozenset | set = frozenset()) -> pd.DataFrame:
@@ -181,8 +186,8 @@ def make_sample(seed: int = config.ANALYSIS_SEED) -> Path:
 
 def make_rater(name: str, seed: int = config.ANALYSIS_SEED) -> Path:
     """annotation_<name>.csv: the items of annotation.csv in an order of the rater's own (§3.3)."""
-    if not RATER_NAME.fullmatch(name) or name == "key":
-        raise ValueError(f"rater name {name!r}: use letters, digits, - and _, and not 'key'")
+    if not RATER_NAME.fullmatch(name) or name in ("key", AUTHOR):
+        raise ValueError(f"rater name {name!r}: use letters, digits, - and _, and neither 'key' nor '{AUTHOR}'")
     d = config.labels_dir()
     path = d / f"annotation_{name}.csv"
     if path.exists():
@@ -232,6 +237,89 @@ def fleiss_kappa(ratings: np.ndarray) -> float:
     return float((p_item.mean() - pe) / (1 - pe)) if pe < 1 else float("nan")
 
 
+def pairwise_kappa(wide: pd.DataFrame) -> dict[str, float]:
+    """Cohen's kappa of every pair of raters (columns; rows = items) on the items both labelled."""
+    out = {}
+    for a, b in itertools.combinations(wide.columns, 2):
+        both = wide[[a, b]].dropna()
+        out[f"{a}~{b}"] = cohen_kappa(both[a], both[b]) if len(both) else float("nan")
+    return out
+
+
+def human_agreement(wide: pd.DataFrame) -> dict:
+    """Agreement among the raters (spec amendments §3.4): Fleiss' kappa over the items every rater
+    labelled, and the mean Cohen's kappa over every pair; none with a single rater."""
+    if wide.shape[1] < 2:
+        return {"raters": wide.shape[1], "fleiss_kappa": None, "mean_pairwise_kappa": None}
+    full = wide.dropna()
+    pairs = pairwise_kappa(wide)
+    return {"raters": wide.shape[1], "n_items": len(full),
+            "fleiss_kappa": round(fleiss_kappa(full.to_numpy()), 3) if len(full) else None,
+            "mean_pairwise_kappa": round(float(np.nanmean(list(pairs.values()))), 3),
+            "pairwise_kappa": {p: round(k, 3) for p, k in pairs.items()}}
+
+
+def human_majority(labels: pd.DataFrame) -> pd.Series:
+    """The label most raters gave on each item of a long table (item, rater, human_correct), §3.3;
+    none on a tie, which an odd number of raters who all labelled the item never gives."""
+    votes = labels.groupby("item").human_correct.agg(["sum", "count"])
+    return (2 * votes["sum"] > votes["count"]).astype(float).where(2 * votes["sum"] != votes["count"])
+
+
+def rater_labels(d: Path) -> pd.DataFrame:
+    """Every labelled row of every sheet in d as one long table (item, rater, human_correct):
+    annotation.csv holds the author's labels, annotation_<NAME>.csv rater NAME's (§3.5)."""
+    frames = []
+    for path in sorted(d.glob("annotation*.csv")):
+        rater = AUTHOR if path.stem == "annotation" else path.stem.removeprefix("annotation_")
+        if rater == "key":
+            continue
+        sheet = pd.read_csv(path)
+        sheet = sheet[sheet.human_correct.notna()]
+        frames.append(pd.DataFrame({"item": sheet.item, "rater": rater, "human_correct": sheet.human_correct.astype(int)}))
+    return pd.concat(frames, ignore_index=True)
+
+
+def kappa_ci(a: pd.Series, b: pd.Series, queries: pd.Series, n_boot: int, seed: int) -> dict:
+    """Cohen's kappa of two binary columns with a query-bootstrap 95% CI: each resample draws queries
+    with replacement and takes every item of a drawn query."""
+    if a.empty:
+        return {"n": 0, "kappa": None, "kappa_95ci": None}
+    a, b = a.to_numpy(int), b.to_numpy(int)
+    codes, uniques = pd.factorize(queries)  # order of first appearance: one item per query resamples the items
+    k = len(uniques)
+    per_query = np.stack([np.bincount(codes, w, k) for w in (np.ones_like(a), a, b, a == b)], axis=1)
+    draws = np.random.default_rng(seed).integers(0, k, (n_boot, k))
+    times = np.zeros((n_boot, k))
+    np.add.at(times, (np.arange(n_boot)[:, None], draws), 1)
+    n, ones_a, ones_b, same = (times @ per_query).T
+    pa, pb = ones_a / n, ones_b / n
+    pe = pa * pb + (1 - pa) * (1 - pb)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        boots = np.where(pe < 1, (same / n - pe) / (1 - pe), np.nan)
+    if np.isnan(boots).all():  # one label throughout: kappa is undefined
+        return {"n": len(a), "kappa": float("nan"), "kappa_95ci": None}
+    lo, hi = np.nanpercentile(boots, [2.5, 97.5])
+    return {"n": len(a), "kappa": round(cohen_kappa(a, b), 3), "kappa_95ci": [round(lo, 3), round(hi, 3)]}
+
+
+def caveat(ci: list[float] | None) -> bool:
+    """Spec amendments §1.3: a part carries a caveat only if its whole 95% CI lies below the floor."""
+    return ci is not None and ci[1] < KAPPA_FLOOR
+
+
+def outcome(panel_kappa: float, tie_break_kappa: float | None, revised: bool) -> str:
+    """The outcome of judge validation (spec amendments §1.3). The tie-break judge alone is the
+    fallback named in advance; after the one prompt revision only the panel is validated again."""
+    if panel_kappa >= KAPPA_FLOOR:
+        return "pass"
+    if revised:
+        return "stop for a new decision"
+    if tie_break_kappa is not None and tie_break_kappa >= KAPPA_FLOOR:
+        return f"{config.JUDGES[0]} alone"
+    return "revise the prompt once on the dev items and validate again"
+
+
 def judge_agreement(votes: pd.DataFrame) -> dict:
     """Fleiss' kappa among the judges (spec amendments §1.3), one column per judge, over the trials on
     which every judge gave a valid vote; none for a panel of one."""
@@ -246,12 +334,12 @@ def _trial_keys(key: pd.DataFrame) -> list[tuple[str, str, str]]:
     return list(zip(key.query_id, key.condition, gens))
 
 
-def current_verdicts(ds: Dataset, key: pd.DataFrame) -> pd.DataFrame:
+def current_verdicts(dataset: str, key: pd.DataFrame) -> pd.DataFrame:
     """The key with each judge's vote and the panel verdict (judge_correct) taken from the current
     judgments.jsonl: after a judge-prompt revision and re-judge (spec §7), agreement must use the
     revised verdicts, not the ones frozen into the key when the sample was drawn."""
     keys = _trial_keys(key)
-    panel = panels(read_jsonl(config.dataset_dir(ds.name) / "judgments.jsonl"), keys)
+    panel = panels(read_jsonl(config.dataset_dir(dataset) / "judgments.jsonl"), keys)
     out = key.copy()
     for j in config.JUDGES:
         out[verdict_column(j)] = pd.to_numeric(pd.Series([panel[k].votes[j] for k in keys], index=key.index))
@@ -259,43 +347,71 @@ def current_verdicts(ds: Dataset, key: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
-def agreement(ds: Dataset, n_boot: int = 5000, seed: int = 0) -> dict:
-    d = config.dataset_dir(ds.name)
-    sheet = pd.read_csv(d / "annotation.csv")
-    key = current_verdicts(ds, pd.read_csv(d / "annotation_key.csv"))
-    m = sheet.merge(key, on=["item", "set"])
-    m = m[m.human_correct.notna() & m.judge_correct.notna()].copy()
-    m["human_correct"] = m.human_correct.astype(int)
-    out: dict[str, Any] = {}
+def against_humans(x: pd.DataFrame, labels: pd.DataFrame, n_boot: int, seed: int) -> dict:
+    """§3.4 on one set of items: x is the key with each judge's vote, the panel verdict (judge_correct)
+    and the human majority (human_correct); labels holds every rater's label on those items."""
+    raters = sorted(labels.rater.unique())
+    wide = labels.pivot(index="item", columns="rater", values="human_correct")
+    x = x.join(wide.add_prefix("rater_"), on="item")
+
+    def kappa(part: pd.DataFrame, judge: str = "judge_correct", human: str = "human_correct") -> dict:
+        part = part[part[human].notna() & part[judge].notna()]
+        return kappa_ci(part[human], part[judge], part.dataset + "/" + part.query_id, n_boot, seed)
+
+    def by(column: str) -> dict:
+        return {v: {**(k := kappa(part)), "caveat": caveat(k["kappa_95ci"])} for v, part in x.groupby(column)}
+
+    h, j = x.human_correct.astype(int), x.judge_correct.astype(int)
+    panel = kappa(x)
+    with_rater = {r: kappa(x, human=f"rater_{r}") for r in raters}
+    return {**panel,
+            "percent_agreement": round(float(np.mean(h == j)), 3),
+            "confusion(human x judge)": pd.crosstab(h, j).to_dict(),
+            "passes_floor_0.667": panel["kappa"] >= KAPPA_FLOOR,
+            "by_condition_agreement": x.assign(agree=h == j).groupby("condition").agree.mean().round(2).to_dict(),
+            "kappa_by_judge": {judge: kappa(x, verdict_column(judge)) for judge in config.JUDGES},
+            "human_agreement": human_agreement(wide),
+            "panel_with_each_rater": {"mean_kappa": round(float(np.mean([k["kappa"] for k in with_rater.values()])), 3),
+                                      "by_rater": with_rater},
+            "kappa_author_alone": with_rater.get(AUTHOR),
+            "by_generator": by("generator"),
+            "by_dataset": by("dataset"),
+            "confusion_by_generator": {g: pd.crosstab(h[part.index], j[part.index]).to_dict()
+                                       for g, part in x.groupby("generator")}}
+
+
+def agreement(ds: Dataset | None = None, n_boot: int = 5000, seed: int = 0, revised: bool = False) -> dict:
+    """The judge-validation report of spec amendments §3.4 and its §1.3 outcome, on the label sample
+    in labels_dir() or, given a dataset, on the trial run's sample in that dataset's directory.
+    `revised`: the verdicts come from the one revision of the judge prompt (§1.3)."""
+    d = config.labels_dir() if ds is None else config.dataset_dir(ds.name)
+    key = pd.read_csv(d / "annotation_key.csv")
+    if "dataset" not in key:  # the trial run drew a sample per dataset
+        key["dataset"] = ds.name
+    if "generator" not in key:  # ... the pilot's before the generator was in the key (§0)
+        key["generator"] = config.LEGACY_GENERATOR
+    names = list(key.dataset.unique())
+    key = pd.concat([current_verdicts(name, part) for name, part in key.groupby("dataset", sort=False)]).sort_index()
+    labels = rater_labels(d)
+    m = key.join(human_majority(labels).rename("human_correct"), on="item")
+    out: dict[str, Any] = {"raters": sorted(labels.rater.unique())}
     for s in ("dev", "val"):
-        x = m[m.set == s]
-        if x.empty:
-            continue
-        h, j = x.human_correct.to_numpy(), x.judge_correct.astype(int).to_numpy()
-        rng = np.random.default_rng(seed)
-        boots = []
-        for _ in range(n_boot):
-            idx = rng.integers(0, len(x), len(x))  # one trial per query per set, so trial = query
-            boots.append(cohen_kappa(h[idx], j[idx]))
-        lo, hi = np.nanpercentile(boots, [2.5, 97.5])
-        out[s] = {"n": int(len(x)), "kappa": round(cohen_kappa(h, j), 3), "kappa_95ci": [round(lo, 3), round(hi, 3)],
-                  "percent_agreement": round(float(np.mean(h == j)), 3),
-                  "confusion(human x judge)": pd.crosstab(x.human_correct, x.judge_correct.astype(int)).to_dict(),
-                  "passes_floor_0.667": bool(cohen_kappa(h, j) >= 0.667)}
-        out[s]["by_condition_agreement"] = x.assign(agree=(h == j)).groupby("condition").agree.mean().round(2).to_dict()
-        out[s]["kappa_by_judge"] = {}
-        for judge in config.JUDGES:
-            y = x[x[verdict_column(judge)].notna()]
-            out[s]["kappa_by_judge"][judge] = {"n": len(y), "kappa": round(cohen_kappa(
-                y.human_correct, y[verdict_column(judge)]), 3)}
-    judgments = list(read_jsonl(d / "judgments.jsonl"))
-    every = panels(judgments, {trial_key(r) for r in judgments})
-    out["among_judges"] = judge_agreement(pd.DataFrame([p.votes for p in every.values()], columns=list(config.JUDGES)))
-    rt = d / "retest.jsonl"
-    if rt.exists():
-        re_v = {trial_key(r): r["correct"] for r in read_jsonl(rt)}
+        x = m[(m.set == s) & m.human_correct.notna() & m.judge_correct.notna()]
+        if not x.empty:
+            out[s] = against_humans(x, labels[labels.item.isin(x.item)], n_boot, seed)
+    if "val" in out:
+        out["outcome"] = outcome(out["val"]["kappa"], out["val"]["kappa_by_judge"][config.JUDGES[0]]["kappa"], revised)
+    votes = []
+    for name in names:
+        judgments = list(read_jsonl(config.dataset_dir(name) / "judgments.jsonl"))
+        votes += [p.votes for p in panels(judgments, {trial_key(r) for r in judgments}).values()]
+    out["among_judges"] = judge_agreement(pd.DataFrame(votes, columns=list(config.JUDGES)))
+    retests = {(name, *trial_key(r)): r["correct"]
+               for name in names for r in read_jsonl(config.dataset_dir(name) / "retest.jsonl")}
+    if retests:
         tie_break = key[verdict_column(config.JUDGES[0])]  # the retest re-asks the tie-break judge
-        pairs = [(s, re_v[k] == j) for s, k, j in zip(key.set, _trial_keys(key), tie_break) if k in re_v]
+        trials = [(name, *t) for name, t in zip(key.dataset, _trial_keys(key))]
+        pairs = [(s, retests[t] == v) for s, t, v in zip(key.set, trials, tie_break) if t in retests]
         same = [s for _, s in pairs]
         same_val = [s for st, s in pairs if st == "val"]
         out["test_retest_identical"] = round(float(np.mean(same)), 3) if same else None  # dev + val
