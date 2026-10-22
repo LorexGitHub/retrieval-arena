@@ -112,14 +112,19 @@ def cmd_retrieve(a):
         retrieve.run_bm25(ds, log=log)
     if a.bm25_only:
         return
+    failed = []
     for spec in _models(a.models):
         try:
             retrieve.run_embedding(ds, spec, log=log)
         except Exception as e:  # one broken model must not stop the others
+            failed.append(spec.key)
             log(f"FAILED {spec.key}: {type(e).__name__}: {e}")
             if spec.key in config.FALLBACKS:
                 fb = config.FALLBACKS[spec.key]
                 log(f"-> spec fallback: run `python -m arena retrieve --dataset {a.dataset} --models {fb.key} --skip-bm25`")
+    if failed:
+        log(f"retrieve failed for {', '.join(failed)}")
+        return 1
 
 
 def _llm(model):
