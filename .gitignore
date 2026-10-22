@@ -22,3 +22,4 @@ data/v2/*/runs/
 data/v2/*/trials.csv
 data/v2/*/annotation_key.csv
 .pytest_cache/
+data/practice/

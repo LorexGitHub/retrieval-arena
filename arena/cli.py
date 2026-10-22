@@ -20,7 +20,7 @@ import platform
 import sys
 import time
 
-from . import config, prereg
+from . import config, practice, prereg
 
 
 def log(*a):
@@ -233,8 +233,15 @@ def cmd_smoke(a):
 
 
 def main(argv=None):
+    pre = argparse.ArgumentParser(add_help=False)
+    pre.add_argument("--practice", action="store_true")
+    is_practice = pre.parse_known_args(argv)[0].practice
+    if is_practice:  # before the parser below reads config.GENERATORS and config.JUDGES
+        practice.activate()
     p = argparse.ArgumentParser(prog="python -m arena", description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--practice", action="store_true",
+                   help="stand-in models and data/practice/ (arena/practice.py); never part of a real run")
     sub = p.add_subparsers(dest="cmd", required=True)
 
     def add(name, fn, help_):
@@ -286,8 +293,9 @@ def main(argv=None):
     s = add("smoke", cmd_smoke, "20-query end-to-end test in data/v2-smoke")
     a = p.parse_args(argv)
     try:
+        practice.refuse_unless_active(is_practice)
         return a.fn(a) or 0
-    except prereg.NotFrozen as e:
+    except (prereg.NotFrozen, practice.PracticeData) as e:
         log(str(e))
         return 1
 
