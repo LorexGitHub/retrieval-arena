@@ -188,12 +188,18 @@ def cmd_retest(a):
     log("re-judged", annotate.retest(datasets.load(a.dataset), _llm(config.JUDGES[0])))
 
 
+def _json_value(x):
+    """numpy scalars as JSON booleans and numbers; str(np.bool_(False)) is "False", which reads as true."""
+    return x.item() if hasattr(x, "item") else str(x)
+
+
 def cmd_agreement(a):
     from . import annotate, datasets
     res = annotate.agreement(datasets.load(a.dataset) if a.dataset else None, revised=a.revised)
-    print(json.dumps(res, indent=1, default=str))
+    text = json.dumps(res, indent=1, default=_json_value)
+    print(text)
     d = config.dataset_dir(a.dataset) if a.dataset else config.labels_dir()
-    (d / "judge_validation.json").write_text(json.dumps(res, indent=1, default=str))
+    (d / "judge_validation.json").write_text(text)
     log("judge validation:", res.get("outcome", "no labelled val items yet"))
 
 
