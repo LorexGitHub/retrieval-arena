@@ -218,13 +218,14 @@ def cmd_stopping_rule(a):
 
 
 def cmd_status(a):
-    from .io import read_jsonl
+    from .io import read_jsonl, trial_key, verdict_key
     d = config.dataset_dir(a.dataset)
     q = sum(1 for _ in read_jsonl(d / "queries.jsonl"))
     runs = sorted(p.stem for p in (d / "runs").glob("*.jsonl")) if (d / "runs").exists() else []
     conds = len(runs) + 2
-    gens = sum(1 for _ in read_jsonl(d / "generations.jsonl"))
-    jud = sum(1 for _ in read_jsonl(d / "judgments.jsonl"))
+    gens = len({trial_key(r) for r in read_jsonl(d / "generations.jsonl")})
+    latest = {verdict_key(r): r["status"] for r in read_jsonl(d / "judgments.jsonl")}  # a retry supersedes
+    jud = sum(status == "ok" for status in latest.values())
     print(f"dataset {a.dataset}: {q} queries\nretrieval runs ({len(runs)}): {', '.join(runs)}\n"
           f"generations {gens}/{q * conds * len(config.GENERATORS)}\njudgments {jud}/{gens * len(config.JUDGES)}\n"
           f"trials.parquet: {'yes' if (d / 'trials.parquet').exists() else 'no'}")
