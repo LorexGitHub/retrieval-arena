@@ -82,6 +82,22 @@ def draw_block_2() -> Path:
     return path
 
 
+def spoil(dataset: str, n_trials: int, judges: int = 1) -> int:
+    """Turns the latest verdict of `judges` panel judges on the first n_trials exploration trials into
+    an unreadable one, in place, as if that ask had failed: the schema keeps the stand-ins' replies
+    parseable, so the retry of the judge stage would otherwise never run."""
+    from .io import read_jsonl, trial_key, verdict_key, write_jsonl
+    path = config.dataset_dir(dataset) / "judgments.jsonl"
+    rows = list(read_jsonl(path))
+    trials = sorted({trial_key(r) for r in rows})[:n_trials]
+    targets = {(*t, j) for t in trials for j in config.JUDGES[1:1 + judges]}
+    last = {verdict_key(r): i for i, r in enumerate(rows)}
+    for key in targets:
+        rows[last[key]] |= {"correct": None, "status": "parse_error", "raw": "spoiled by arena.practice"}
+    write_jsonl(path, rows)
+    return len(targets)
+
+
 ERROR_RATE = {"author": 0.05, "rater_b": 0.10, "rater_c": 0.15}
 
 
@@ -131,6 +147,10 @@ def main(argv=None) -> int:
     sub = p.add_subparsers(dest="step", required=True)
     sub.add_parser("trim", help="keep a few queries per set").add_argument(
         "--dataset", required=True, choices=list(config.DATASETS))
+    s = sub.add_parser("spoil", help="make the latest verdict of a few trials unreadable, to exercise the retry")
+    s.add_argument("--dataset", required=True, choices=list(config.DATASETS))
+    s.add_argument("--trials", type=int, default=6)
+    s.add_argument("--judges", type=int, default=1, choices=[1, 2])
     sub.add_parser("label", help="scripted labels of three raters on the label sample")
     sub.add_parser("draw-block-2", help="stand-in for the block-2 draw")
     sub.add_parser("notebook", help="run notebooks/analysis_v2.ipynb on the practice data")
@@ -138,6 +158,8 @@ def main(argv=None) -> int:
     activate()
     if a.step == "trim":
         print(trim(a.dataset))
+    elif a.step == "spoil":
+        print(spoil(a.dataset, a.trials, a.judges), "verdicts spoiled")
     elif a.step == "label":
         print(*label(), sep="\n")
     elif a.step == "draw-block-2":
