@@ -41,3 +41,12 @@ def test_manifest_pins_every_dataset_and_model_revision(tmp_data):
     nomic = config.roster(["nomic"])[0]
     assert len(nomic.code_revision) == 40 and m["embedding_roster"]["nomic"]["code_revision"] == nomic.code_revision
     assert m["similarity_model"] == {"hf_id": config.SIMILARITY_MODEL, "revision": config.SIMILARITY_REVISION}
+
+
+def test_a_rewrite_without_ollama_keeps_the_recorded_digests(tmp_data):
+    manifest.write("repliqa", digest=lambda model: f"sha256:{model}")  # check-models, Ollama up
+    m = json.loads(manifest.write("repliqa", digest=lambda model: None).read_text())  # score, Ollama down
+    assert m["generators"]["digests"] == {g: f"sha256:{g}" for g in config.GENERATORS}
+    assert m["judges"]["digests"] == {j: f"sha256:{j}" for j in config.JUDGES}
+    m = json.loads(manifest.write("repliqa", digest=lambda model: "sha256:new").read_text())  # a model re-pulled
+    assert set(m["generators"]["digests"].values()) == {"sha256:new"}

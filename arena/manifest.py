@@ -61,6 +61,10 @@ def build(dataset: str, digest: Callable[[str], str | None] = ollama_digest) -> 
 
 
 def write(dataset: str, digest: Callable[[str], str | None] = ollama_digest) -> Path:
+    """A model Ollama cannot name now (e.g. `score` on a node without `ollama serve`) keeps the digest
+    the manifest already holds."""
     path = config.dataset_dir(dataset) / "manifest.json"
-    path.write_text(json.dumps(build(dataset, digest), indent=1, default=str))
+    old = json.loads(path.read_text()) if path.exists() else {}
+    known = {**old.get("generators", {}).get("digests", {}), **old.get("judges", {}).get("digests", {})}
+    path.write_text(json.dumps(build(dataset, lambda m: digest(m) or known.get(m)), indent=1, default=str))
     return path
