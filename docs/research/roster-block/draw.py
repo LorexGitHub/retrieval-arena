@@ -1,4 +1,4 @@
-"""Draw block 1 of further embedding models (spec amendments §4.1).
+"""Draw blocks 1 and 2 of further embedding models (spec amendments §4.1, §4.2).
 
     python docs/research/roster-block/draw.py [--cache DIR]
 
@@ -17,6 +17,9 @@ was chosen or skipped.
    empty and no chosen model shares its base (the at-most-one-per-base rule of §4.1 step 2). A model
    in load-failures.tsv, or one too large for the HPC GPU, is skipped, so the next draw in its cell
    replaces it.
+5. Block 2: the same walk again over the models block 1 left, one more model per cell; no model
+   shares a base with a model of either block (§4.2: "drawn the same way from the cells, without
+   the models already drawn"). Block 1 is the same as when it was drawn alone.
 
 `n_parameters` and `adapted_from` are read from the ModelMeta calls of MTEB's source with `ast`;
 an arithmetic expression such as `int(7.56 * 1e6)` counts as known.
@@ -70,8 +73,12 @@ class Candidate:
 class Row:
     candidate: Candidate
     cell: str = ""
-    chosen: bool = False
+    block: int = 0  # 0: not drawn
     reason: str = ""
+
+    @property
+    def chosen(self) -> bool:
+        return self.block > 0
 
 
 def size_band(n: float) -> str:
@@ -112,8 +119,9 @@ def _exclusion(c: Candidate, roster: tuple[str, ...], by_name: dict[str, Candida
 
 
 def draw(pool: list[Candidate], roster: tuple[str, ...], unusable: dict[str, str], seed: int,
-         gpu_gb: float = HPC_GPU_GB) -> list[Row]:
-    """One row per pool model, in draw order; excluded models last, by name."""
+         gpu_gb: float = HPC_GPU_GB, blocks: int = 1) -> list[Row]:
+    """One row per pool model, in draw order; excluded models last, by name. Each block walks the same
+    order once and fills each cell once; a row's reason is that of the last walk that saw it."""
     by_name = {c.name: c for c in pool}
     rows = {c.name: Row(c) for c in pool}
     roster_bases = {base_of(by_name.get(r, Candidate(r, 0, 0)), by_name): r for r in roster}
@@ -128,21 +136,24 @@ def draw(pool: list[Candidate], roster: tuple[str, ...], unusable: dict[str, str
     for c in eligible:
         rows[c.name].cell = f"T{1 + int(c.ndcg10 > cuts[0]) + int(c.ndcg10 > cuts[1])} {size_band(c.n_parameters)}"
     order = [eligible[i] for i in np.random.default_rng(seed).permutation(len(eligible))]
-    filled: dict[str, str] = {}
     bases: dict[str, str] = {}
-    for c in order:
-        row, base = rows[c.name], base_of(c, by_name)
-        if row.cell in filled:
-            row.reason = f"not reached: cell filled by {filled[row.cell]}"
-        elif base in bases:
-            row.reason = f"skipped: same base {base} as {bases[base]}"
-        elif c.name in unusable:
-            row.reason = f"skipped: {unusable[c.name]}"
-        elif 2 * c.n_parameters > gpu_gb * 1e9:
-            row.reason = f"skipped: 16-bit weights exceed the {gpu_gb:g} GB HPC GPU"
-        else:
-            row.chosen, row.reason = True, "chosen"
-            filled[row.cell] = bases[base] = c.name
+    for block in range(1, blocks + 1):
+        filled: dict[str, str] = {}
+        for c in order:
+            row, base = rows[c.name], base_of(c, by_name)
+            if row.chosen:
+                continue
+            if row.cell in filled:
+                row.reason = f"not reached: cell filled by {filled[row.cell]}"
+            elif base in bases:
+                row.reason = f"skipped: same base {base} as {bases[base]}"
+            elif c.name in unusable:
+                row.reason = f"skipped: {unusable[c.name]}"
+            elif 2 * c.n_parameters > gpu_gb * 1e9:
+                row.reason = f"skipped: 16-bit weights exceed the {gpu_gb:g} GB HPC GPU"
+            else:
+                row.block, row.reason = block, "chosen" if block == 1 else f"chosen for block {block}"
+                filled[row.cell] = bases[base] = c.name
     return [rows[c.name] for c in order] + [rows[c.name] for c in sorted(pool, key=lambda c: c.name)
                                              if rows[c.name].reason.startswith("excluded")]
 
@@ -279,21 +290,23 @@ def main(argv=None) -> int:
     for why in sorted(set(dropped.values())):
         print(f"  left out, {why}: {sum(1 for v in dropped.values() if v == why)}")
 
-    rows = draw(pool, roster_ids(), read_unusable(HERE / "load-failures.tsv"), config.ANALYSIS_SEED)
+    rows = draw(pool, roster_ids(), read_unusable(HERE / "load-failures.tsv"), config.ANALYSIS_SEED, blocks=2)
     print("excluded series of the roster:")
     for series in SERIES:
         names = [r.candidate.name for r in rows if r.reason == f"excluded: series {series} of the roster"]
         print(f"  {series}: {', '.join(names) or '-'}")
     with (HERE / "roster-block.tsv").open("w", encoding="utf-8", newline="") as f:
         w = csv.writer(f, delimiter="\t", lineterminator="\n")
-        w.writerow(["key", "hf_id", "mteb_revision", "n_parameters", "mean_ndcg10", "cell", "adapted_from", "reason"])
+        w.writerow(["key", "hf_id", "mteb_revision", "n_parameters", "mean_ndcg10", "cell", "adapted_from", "reason",
+                    "block"])
         for r in rows:
             c = r.candidate
             w.writerow([c.name.split("/")[-1].lower() if r.chosen else "", c.name, c.revision or "",
-                        c.n_parameters, f"{c.ndcg10:.4f}", r.cell, c.adapted_from or "", r.reason])
-    print("block 1, drawn:")
-    for r in sorted((r for r in rows if r.chosen), key=lambda r: r.cell):
-        print(f"  {r.cell:12s} {r.candidate.name:55s} {r.candidate.n_parameters / 1e6:9.0f}M {r.candidate.ndcg10:.3f}")
+                        c.n_parameters, f"{c.ndcg10:.4f}", r.cell, c.adapted_from or "", r.reason, r.block or ""])
+    for block in (1, 2):
+        print(f"block {block}, drawn:")
+        for r in sorted((r for r in rows if r.block == block), key=lambda r: r.cell):
+            print(f"  {r.cell:12s} {r.candidate.name:55s} {r.candidate.n_parameters / 1e6:9.0f}M {r.candidate.ndcg10:.3f}")
     return 0
 
 

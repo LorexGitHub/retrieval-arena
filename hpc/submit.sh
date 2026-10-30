@@ -5,11 +5,12 @@
 #
 # TARGET    chain
 #   setup       offline-check; corpus -> check-models                    (README steps 5-6, ticket 08)
+#   block2-check    offline-check of block 2's models                     (before the stopping rule needs them)
 #   17          corpus -> retrieve -> generate exploration -> verify      (ticket 17)
 #   18          judge exploration -> retest -> verify                     (ticket 18, after annotate --make)
 #   19          generate confirmation -> judge confirmation -> similarity -> score -> verify  (ticket 19)
 #   20-stop     stopping rule                                             (ticket 20 step 1)
-#   20-block2 KEYS  retrieve KEYS -> generate -> judge -> similarity -> score   (ticket 20 step 2)
+#   20-block2   retrieve block 2 -> generate -> judge -> similarity -> score   (ticket 20 step 2)
 #   20-final    geometry -> notebook -> verify                            (ticket 20 steps 3-4)
 #
 # --dry-run prints every sbatch command with made-up job ids and submits nothing; it works on a PC
@@ -31,7 +32,7 @@ while [[ $# -gt 0 ]]; do
     --dry-run) DRY_RUN=1; shift ;;
     --from) FROM="$2"; shift 2 ;;
     --until) UNTIL="$2"; shift 2 ;;
-    -h|--help) sed -n '2,22p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,23p' "$0"; exit 0 ;;
     *) break ;;
   esac
 done
@@ -49,6 +50,7 @@ else
   mkdir -p "$LOG_DIR"
 fi
 
+block2_keys() { "$PY" -c "from arena import config; print(','.join(s.key for s in config.BLOCK_2))"; }
 all_keys() { "$PY" -c "from arena import config; print(','.join([config.BM25_KEY] + [s.key for s in config.roster()]))"; }
 
 PREV=""
@@ -110,6 +112,9 @@ case "$TARGET" in
     step corpus cpu 0-1
     step check-models gpu-check ""
     ;;
+  block2-check)
+    step offline-check check "" "KEYS=$(block2_keys)"
+    ;;
   17)
     keys="$(all_keys)"
     n=$(($(tr ',' '\n' <<<"$keys" | wc -l) * 2))
@@ -138,9 +143,7 @@ case "$TARGET" in
     step stopping-rule cpu ""
     ;;
   20-block2)
-    keys="${2:?20-block2 needs the comma-separated block-2 keys, as config.py names them}"
-    "$PY" -c "import sys; from arena import config; config.roster(sys.argv[1].split(','))" "$keys" ||
-      die "add block 2 to arena/config.py first (spec amendments §4.2)"
+    keys="$(block2_keys)"
     n=$(($(tr ',' '\n' <<<"$keys" | wc -l) * 2))
     judges="$(main_judges)"
     step retrieve retrieve "0-$((n - 1))%$RETRIEVE_ARRAY_LIMIT" "KEYS=$keys"

@@ -21,9 +21,13 @@ from arena import config  # noqa: E402
 IGNORE = ["*.onnx", "onnx/*", "openvino/*", "*.msgpack", "*.h5", "tf_model*", "flax_model*", "rust_model*", "*.gguf"]
 
 
+def specs() -> list:
+    """Every embedding model the run may load: the roster, the fallbacks and block 2."""
+    return [*config.roster(), *config.FALLBACKS.values(), *config.BLOCK_2]
+
+
 def repos() -> list[tuple[str, str]]:
-    specs = [*config.roster(), *config.FALLBACKS.values()]
-    out = [(s.hf_id, s.revision) for s in specs]
+    out = [(s.hf_id, s.revision) for s in specs()]
     out.append((config.SIMILARITY_MODEL, config.SIMILARITY_REVISION))
     return list(dict.fromkeys(out))
 
@@ -31,7 +35,7 @@ def repos() -> list[tuple[str, str]]:
 def code_repos(model_dirs: dict[str, Path]) -> list[tuple[str, str]]:
     """The repos holding remote modeling code (config.json auto_map "org/repo--module.Class"), at code_revision."""
     out = []
-    for s in config.roster():
+    for s in specs():
         if not s.code_revision:
             continue
         auto_map = json.loads((model_dirs[s.hf_id] / "config.json").read_text()).get("auto_map", {})
@@ -52,7 +56,7 @@ def fetch() -> bool:
             ok = False
     # nomic's remote code loads its weights with cached_file(hf_id, name) and no revision, so it reads
     # "main"; a cache fetched by SHA has no refs/main, and offline that lookup fails. Point main at the pin.
-    for s in config.roster():
+    for s in specs():
         if s.code_revision and s.hf_id in dirs:
             ref = dirs[s.hf_id].parents[1] / "refs" / "main"
             ref.parent.mkdir(exist_ok=True)

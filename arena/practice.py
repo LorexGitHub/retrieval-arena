@@ -33,7 +33,7 @@ N_EXPLORATION, N_CONFIRMATION = 12, 40
 
 _REAL = {s.key: s for s in config.roster()}
 _REAL_SENSITIVITY = dict(config.SENSITIVITY)
-# the real run has no block 2 in config.py yet; a block-0 model stands in for the draw
+# a block-0 model stands in for the draw of block 2, so practice runs never load config.BLOCK_2
 BLOCK_2 = dataclasses.replace(_REAL["bge-small"], block=2)
 PATCHED = ("DATA_DIR", "CACHE_DIR", "GENERATORS", "JUDGES", "ROSTER", "SENSITIVITY", "BLOCK_1", "FALLBACKS",
            "LADDERS", "_BLOCKS")

@@ -35,8 +35,9 @@ log "git $(git -C "$REPO_DIR" describe --tags --always --dirty), data $ARENA_DAT
 
 case "$STAGE" in
   offline-check)
-    # board step 6 without the network: every embedding model loads at its pin from the HF cache
-    run python -m arena check --embeddings --no-ollama
+    # board step 6 without the network: every embedding model loads at its pin from the HF cache;
+    # KEYS limits it to some models (block 2)
+    run python -m arena check --embeddings --no-ollama ${KEYS:+--models "$KEYS"}
     ;;
 
   corpus)

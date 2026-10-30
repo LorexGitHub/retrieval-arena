@@ -47,7 +47,8 @@ def queries(dataset: str, query_set: str = "all") -> list[dict]:
 
 
 def expected_keys(dataset: str) -> list[str]:
-    """bm25 and every roster key; a fallback stands in for its model when only the fallback ran."""
+    """bm25 and every roster key; a fallback stands in for its model when only the fallback ran. Block 2
+    counts once any of its runs exists."""
     runs = ddir(dataset) / "runs"
     keys = []
     for spec in config.roster():
@@ -56,6 +57,9 @@ def expected_keys(dataset: str) -> list[str]:
             keys.append(fb.key)
         else:
             keys.append(spec.key)
+    block_2 = [s.key for s in config.BLOCK_2]
+    if any((runs / f"{k}.jsonl").exists() for k in block_2):
+        keys += block_2
     return [config.BM25_KEY, *keys]
 
 
@@ -86,7 +90,7 @@ def check_corpus(dataset: str) -> None:
 
 def check_retrieve(dataset: str, keys: list[str]) -> None:
     qids = {q["qid"] for q in queries(dataset)}
-    specs = {s.key: s for s in config.roster() + list(config.FALLBACKS.values())}
+    specs = {s.key: s for s in config.roster() + list(config.FALLBACKS.values()) + config.BLOCK_2}
     for key in keys:
         run = ddir(dataset) / "runs" / f"{key}.jsonl"
         ranked = {r["qid"] for r in read_jsonl(run) if r.get("ids")}

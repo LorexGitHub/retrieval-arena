@@ -71,9 +71,8 @@ tested on the HPC cluster from 2026-10-23 to 2026-10-29. The last section record
 12. **Ticket 19.** `bash hpc/submit.sh 19` reads the outcome of step 11. `pass` judges with all three
     judges, `gemma4:12b alone` judges with gemma4:12b only, and any other outcome refuses to submit.
 13. **Ticket 20.** `bash hpc/submit.sh 20-stop` writes `repliqa/stopping_rule.json`. If it says
-    `run block 2`, add block 2 to `arena/config.py` first, then run
-    `bash hpc/submit.sh 20-block2 <key1,...,key9>`. Finish with `bash hpc/submit.sh 20-final`
-    (geometry, the notebook, verify).
+    `run block 2`, run `bash hpc/submit.sh 20-block2` (the models are in `config.BLOCK_2`). Finish
+    with `bash hpc/submit.sh 20-final` (geometry, the notebook, verify).
 
 ## One command
 
@@ -84,6 +83,7 @@ the human step that comes first (`==== WAITING FOR YOU`) and stops. The order:
 | step | kind | done when |
 |---|---|---|
 | setup, ticket 17 | chain | every job COMPLETED; before `run.sh` existed, ticket 17's check passing |
+| block 2 load check | chain `submit.sh block2-check` | COMPLETED; needs `prefetch.sh` run after the block was drawn |
 | label sample | human | `labels/annotation_key.csv` exists (`annotate --make`, `--make-rater NAME`) |
 | ticket 18 judging | chain `submit.sh --until retest 18` | every job COMPLETED |
 | raters, agreement | human | `labels/judge_validation.json` exists with outcome `pass` or `gemma4:12b alone` |
@@ -91,7 +91,7 @@ the human step that comes first (`==== WAITING FOR YOU`) and stops. The order:
 | requeue test | human | `run-state/requeue-test.passed` (`bash hpc/requeue_test.sh`) |
 | prereg guard | human | `prereg.require_frozen()` passes (`git checkout -- arena/`) |
 | ticket 19, stopping rule | chains | COMPLETED |
-| block 2 | human, if the rule says `run block 2` | `bash hpc/run.sh --block2 KEYS` after `config.py` and the tag (Q1) |
+| block 2 | chain, if the rule says `run block 2` | COMPLETED |
 | ticket 20 | chains | COMPLETED; then `run.sh` prints the `tar` and `scp` for the results |
 
 Each chain's job ids go to `$ARENA_DATA_DIR/run-state/<chain>.jobs`, and `sacct` tells whether they
@@ -170,9 +170,10 @@ folder does not touch.
    but `annotate --make` writes `labels/annotation_key.csv`. `cmd_retest` in `cli.py` now reads the
    key from `labels/` and keeps the rows of its dataset, which changes no frozen file and moves no
    tag. `submit.sh 18` runs `retest` once per dataset.
-2. **Block 2 (report Q1) has no place the prereg guard allows.** Its models must go into the frozen
-   `config.py`, after which every confirmation `judge` and `score` refuses until the tag moves.
-   `submit.sh 20-block2` refuses any key that `config.roster()` does not know.
+2. **Block 2 (report Q1): drawn 2026-10-30, before ticket 19.** Its 8 models are `config.BLOCK_2`,
+   and the tag moved to that commit (docs/analysis-plan.md, last section). `roster()` leaves them
+   out unless named, so they run only in `submit.sh 20-block2`, if the stopping rule says so.
+   `submit.sh block2-check` loads each offline first; `prefetch.sh` fetches them.
 3. **Retrieval on the GPU (report Q3): not needed.** `retrieve.py` hard-codes `device="cpu"`. On
    16 <cpu-partition> cores ticket 17 measured 1.6 s per chunk for Qwen3-Embedding-8B and 0.9 s for the 4B, so
    the slowest task (8B on MIRAGE's 36,864 chunks) takes about 16 hours, inside <cpu-partition>'s 2-day limit.

@@ -65,7 +65,7 @@ class EmbeddingSpec:
     code_revision: str | None = field(default=None, kw_only=True)  # commit SHA of the repo holding remote code
     family: str = field(kw_only=True)  # the series a size ladder groups by (spec amendments §5)
     n_parameters: int = field(kw_only=True)  # MTEB's count at tag 2.24.14, embedding layer included (§5)
-    block: int = field(default=0, kw_only=True)  # 0: the roster of spec §2; 1: spec amendments §4.2
+    block: int = field(default=0, kw_only=True)  # 0: the roster of spec §2; 1 and 2: spec amendments §4.2
     dtype: str | None = field(default=None, kw_only=True)  # torch dtype to load in; None = the default float32
 
     def fingerprint(self, max_seq_length: int | None) -> str:
@@ -150,6 +150,39 @@ BLOCK_1_DRAWN = [  # in draw order; keys and sizes as in docs/research/roster-bl
                   n_parameters=1_543_268_864, block=1, dtype="bfloat16"),
 ]
 BLOCK_1 = BLOCK_1_FIXED + BLOCK_1_DRAWN
+# Block 2 (spec amendments §4.2), drawn 2026-10-30 before any confirmation verdict: the same walk of
+# draw.py once more, one model per cell; the cell T3 < 100M has no model left, so the block has 8. It
+# runs only if the stopping rule says so (§4.3), so roster() leaves it out unless named. Revisions are
+# main on 2026-10-30.
+BLOCK_2 = [  # in draw order; keys and sizes as in docs/research/roster-block/roster-block.tsv
+    EmbeddingSpec("tarka-embedding-150m-v1", "Tarka-AIR/Tarka-Embedding-150M-V1", "task: search result | query: ",
+                  "title: none | text: ", revision="5df238e46d9bf6d944063415a7967810a8f92cc8",
+                  family="Tarka-Embedding", n_parameters=155_714_304, block=2),
+    EmbeddingSpec("arabic-minilm-l12-v2-all-nli-triplet",
+                  "Omartificial-Intelligence-Space/Arabic-MiniLM-L12-v2-all-nli-triplet",
+                  revision="e956be2abf7ba32c706ab74d108efc87d59915d8", family="Arabic-MiniLM",
+                  n_parameters=117_653_760, block=2),
+    EmbeddingSpec("nomic-embed-text-v2-moe", "nomic-ai/nomic-embed-text-v2-moe", "search_query: ", "search_document: ",
+                  trust_remote_code=True, revision="1066b6599d099fbb93dfcb64f9c37a7c9e503e85",
+                  code_revision="7710840340a098cfb869c4f65e87cf2b1b70caca",  # nomic-ai/nomic-bert-2048
+                  family="nomic-embed-text-v2", n_parameters=475_292_928, block=2),
+    EmbeddingSpec("sentence_croissant_alpha_v0.2", "manu/sentence_croissant_alpha_v0.2",
+                  revision="4610b8cea65d7dd59e0b04af50753933fe5b29b2", family="sentence_croissant",
+                  n_parameters=1_279_887_360, block=2, dtype="bfloat16"),
+    EmbeddingSpec("rubert-tiny-turbo", "sergeyzh/rubert-tiny-turbo",
+                  revision="93769a3baad2b037e5c2e4312fccf6bcfe082bf1", family="rubert-tiny",
+                  n_parameters=29_200_000, block=2),
+    EmbeddingSpec("mdbr-leaf-mt", "MongoDB/mdbr-leaf-mt", BGE_Q,
+                  revision="1ed41b22ce166d66c24f88ebfc340e1f03adb20f", family="mdbr-leaf",
+                  n_parameters=22_713_216, block=2),
+    EmbeddingSpec("geoembedding", "GeoGPT-Research-Project/GeoEmbedding",  # MTEB's instruction template
+                  "Instruct: Given a web search query, retrieve relevant passages that answer the query\nQuery: ",
+                  trust_remote_code=True, revision="4334e902bda97e3b0ae8cde2c6699b99378aecae",
+                  family="GeoEmbedding", n_parameters=7_110_660_096, block=2, dtype="bfloat16"),
+    EmbeddingSpec("sgpt-bloom-7b1-msmarco", "bigscience/sgpt-bloom-7b1-msmarco",
+                  revision="dc579f3d2d5a0795eba2049e16c3e36c74007ad3", family="sgpt-bloom",
+                  n_parameters=7_068_205_056, block=2, dtype="bfloat16"),
+]
 # The families whose sizes are compared step by step (spec amendments §5); stats.size_ladders orders
 # each by n_parameters. MiniLM-L6 reads 256 tokens and L12 128, so that step also changes input length.
 LADDERS = ("bge-en-v1.5", "all-MiniLM", "Qwen3-Embedding")
@@ -159,9 +192,10 @@ BM25_KEY = "bm25"
 
 
 def roster(keys: list[str] | None = None) -> list[EmbeddingSpec]:
-    """Block 0, the sensitivity conditions, then block 1; `keys` may name fallbacks (e.g. gte-base)."""
+    """Block 0, the sensitivity conditions, then block 1; `keys` may name fallbacks (e.g. gte-base) and
+    block 2."""
     default = ROSTER + list(SENSITIVITY.values()) + BLOCK_1
-    allspecs = {s.key: s for s in default + list(FALLBACKS.values())}
+    allspecs = {s.key: s for s in default + list(FALLBACKS.values()) + BLOCK_2}
     if not keys:
         return default
     unknown = [k for k in keys if k not in allspecs]
@@ -170,7 +204,7 @@ def roster(keys: list[str] | None = None) -> list[EmbeddingSpec]:
     return [allspecs[k] for k in keys]
 
 
-_BLOCKS = {s.key: s.block for s in roster() + list(FALLBACKS.values())}
+_BLOCKS = {s.key: s.block for s in roster() + list(FALLBACKS.values()) + BLOCK_2}
 
 
 def block_of(condition: str) -> int:

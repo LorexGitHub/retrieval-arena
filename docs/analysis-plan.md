@@ -210,3 +210,25 @@ David decided these before the tag, on points the earlier plans left open or con
    the order of the conditions apart from one tie, is reported as a pilot finding.
 4. **θ sensitivity at 0.6** (section 4). The board analysis plan named θ = 0.3 and 0.7; ticket 05
    implemented 0.6, which stays.
+
+## Decision taken 2026-10-30: block 2 drawn before the confirmation set
+
+Block 2 had no place the guard allowed: its models must be in the frozen `config.py`, and adding them
+after the stopping rule would move the tag after confirmation verdicts exist (practice report Q1).
+David decided to draw block 2 now, before ticket 19 gives any confirmation verdict, and to move the
+tag `prereg-analysis` from `89067a1` to the commit that adds it. This is a deviation from the frozen code and is
+listed as one in the appendix. It changes no analysis: `stats.py` is untouched, block 2 still runs
+only if the stopping rule says so, and it enters `trials.parquet` (block 2) and the embedding-space
+figures, as before.
+
+- **The draw** (`draw.py`, step 5): the same seeded walk once more over the models block 1 left, one
+  model per cell, no model sharing a base with either block. Block 1 is unchanged.
+- **8 models, not 9.** The cell T3 < 100M held one eligible model, which block 1 took.
+- **One load failure:** `DeepPavlov/rubert-base-cased` ships no sentence-transformers config; the
+  next draw in its cell, `bigscience/sgpt-bloom-7b1-msmarco`, replaced it (`load-failures.tsv`).
+- **Close relatives, kept by the rule as written.** `sentence_croissant_alpha_v0.2` is an earlier
+  version of block 1's v0.4 but has another `adapted_from` base, and `nomic-embed-text-v2-moe` is a
+  later version of the roster's nomic v1.5. The series rule of §4.1 covers only other sizes, earlier
+  versions and pre-training stages of a roster model, so both stay.
+- **Prompts and revisions** as for block 1: MTEB's loader or the model's own sentence-transformers
+  config, at main on 2026-10-30. `hpc/submit.sh block2-check` proves each loads offline on the HPC.

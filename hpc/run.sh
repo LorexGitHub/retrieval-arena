@@ -6,10 +6,10 @@
 #   bash hpc/run.sh --dry-run          what the next call would do; submits nothing
 #   bash hpc/run.sh                    do it
 #   bash hpc/run.sh --retry            resubmit a failed chain from its failed stage (after a look at the log)
-#   bash hpc/run.sh --block2 KEYS      record the block-2 keys, once the stopping rule says "run block 2"
 #
-# Order: setup, ticket 17, the label sample (human), ticket 18 judging, raters and agreement (human),
-# ticket 18 verify, the requeue test, ticket 19, the stopping rule, block 2 if needed (human), ticket 20.
+# Order: setup, ticket 17, the load check of block 2, the label sample (human), ticket 18 judging, raters
+# and agreement (human), ticket 18 verify, the requeue test, ticket 19, the stopping rule, block 2 if the
+# rule says so, ticket 20.
 # Each chain's job ids are kept in $ARENA_DATA_DIR/run-state/<chain>.jobs; sacct tells whether it ran.
 set -euo pipefail
 
@@ -24,12 +24,7 @@ RETRY=0
 case "${1-}" in
   --dry-run) DRY_RUN=1 ;;
   --retry) RETRY=1 ;;
-  --block2)
-    mkdir -p "$ARENA_DATA_DIR/run-state"
-    echo "${2:?--block2 needs the comma-separated keys, as config.py names them}" >"$ARENA_DATA_DIR/run-state/block2.keys"
-    log "recorded the block-2 keys $2; run bash hpc/run.sh --dry-run next"
-    exit 0 ;;
-  -h|--help) sed -n '2,14p' "$0"; exit 0 ;;
+  -h|--help) sed -n '2,13p' "$0"; exit 0 ;;
   "") ;;
   *) die "unknown option $1; see --help" ;;
 esac
@@ -133,6 +128,8 @@ fi
 
 chain setup setup
 chain 17 17
+# block 2 must load before the stopping rule may ask for it; hpc/prefetch.sh fetches its models
+chain block2-check block2-check
 
 [[ -f "$LABELS/annotation_key.csv" ]] || gate "ticket 18 needs the label sample, drawn before any judge runs" \
   "python -m arena annotate --make" \
@@ -165,14 +162,12 @@ chain 20-stop 20-stop
 decision="$(python -c "import json, sys; print(json.load(open(sys.argv[1]))['decision'])" "$ARENA_DATA_DIR/repliqa/stopping_rule.json")"
 log "stopping rule: $decision"
 if [[ "$decision" == "run block 2" ]]; then
-  [[ -f "$STATE/block2.keys" ]] || gate "the stopping rule says run block 2" \
-    "1. Add block 2's models to arena/config.py and move the prereg-analysis tag (practice report Q1)." \
-    "2. bash hpc/run.sh --block2 KEY1,KEY2,...     (the keys as config.py names them)"
-  chain 20-block2 20-block2 "$(cat "$STATE/block2.keys")"
+  chain 20-block2 20-block2
 fi
 
 chain 20-final 20-final
 
 gate "the run is complete; copy the results to the PC" \
-  "tar czf ~/arena-results.tar.gz --exclude=cache -C $(dirname "$ARENA_DATA_DIR") $(basename "$ARENA_DATA_DIR")" \
-  "On the PC: scp CLUSTER-ADDRESS:arena-results.tar.gz .   (replace CLUSTER-ADDRESS with your login)"
+  "tar czf $SCRATCH_DIR/arena-results.tar.gz --exclude=cache -C $(dirname "$ARENA_DATA_DIR") $(basename "$ARENA_DATA_DIR")" \
+  "On the PC: scp CLUSTER-ADDRESS:$SCRATCH_DIR/arena-results.tar.gz .   (replace CLUSTER-ADDRESS with your login)" \
+  "(on scratch, not home: home has a 25 GB quota)"

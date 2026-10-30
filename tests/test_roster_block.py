@@ -137,3 +137,42 @@ def test_the_draw_never_counts_its_own_picks_as_roster():
     """Rerunning the draw after block 1 is in config.py must give the same table."""
     assert set(draw.roster_ids()).isdisjoint(s.hf_id for s in config.BLOCK_1_DRAWN)
     assert {"Qwen/Qwen3-Embedding-8B", "thenlper/gte-base", "BAAI/bge-small-en-v1.5"} <= set(draw.roster_ids())
+
+
+def test_block_2_fills_every_cell_once_more_and_leaves_block_1_as_it_was():
+    one = draw.draw(_pool(), roster=(), unusable={}, seed=0)
+    two = draw.draw(_pool(), roster=(), unusable={}, seed=0, blocks=2)
+    first = {r.candidate.name for r in one if r.block == 1}
+    assert first == {r.candidate.name for r in two if r.block == 1}
+    second = [r for r in two if r.block == 2]
+    assert sorted(r.cell for r in second) == sorted(r.cell for r in one if r.block == 1)
+    assert first.isdisjoint(r.candidate.name for r in second)
+    assert {r.reason for r in second} == {"chosen for block 2"}
+
+
+def test_block_2_never_takes_a_base_block_1_has():
+    pool = _pool() + [draw.Candidate(f"org/twin-{r.candidate.name[4:]}", r.candidate.n_parameters,
+                                     r.candidate.ndcg10, adapted_from=r.candidate.name)
+                      for r in draw.draw(_pool(), roster=(), unusable={}, seed=0) if r.block == 1]
+    rows = draw.draw(pool, roster=(), unusable={}, seed=0, blocks=2)
+    chosen = [r.candidate for r in rows if r.block]
+    by_name = {c.name: c for c in pool}
+    bases = [draw.base_of(c, by_name) for c in chosen]
+    assert len(bases) == len(set(bases)) == 18
+
+
+def test_block_2_matches_the_draw_table():
+    with (config.ROOT / "docs/research/roster-block/roster-block.tsv").open(encoding="utf-8") as f:
+        chosen = [r for r in csv.DictReader(f, delimiter="\t") if r["block"] == "2"]
+    assert [(r["key"], r["hf_id"], int(r["n_parameters"])) for r in chosen] == \
+        [(s.key, s.hf_id, s.n_parameters) for s in config.BLOCK_2]
+    # 8, not 9: the cell T3 < 100M has no model left after block 1
+    assert {s.block for s in config.BLOCK_2} == {2} and len(config.BLOCK_2) == 8
+
+
+def test_block_2_is_known_but_runs_only_on_request():
+    keys = [s.key for s in config.BLOCK_2]
+    assert set(keys).isdisjoint(s.key for s in config.roster())
+    assert [s.key for s in config.roster(keys)] == keys
+    assert {config.block_of(k) for k in keys} == {2}
+    assert set(draw.roster_ids()).isdisjoint(s.hf_id for s in config.BLOCK_2)

@@ -1,3 +1,4 @@
 hf_id	reason
 aari1995/German_Semantic_STS_V2	no sentence-transformers config (modules.json) at 22912542b0ec7a7ef369837e28ffe6352a27afc9
 Haon-Chen/speed-embedding-7b-instruct	no sentence-transformers config (modules.json) at c167e9a8144b397622ce47b85d9edcdeecef3d3f
+DeepPavlov/rubert-base-cased	no sentence-transformers config (modules.json) at 4036cab694767a299f2b9e6492909664d9414229
