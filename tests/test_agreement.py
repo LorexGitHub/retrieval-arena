@@ -137,3 +137,20 @@ def test_the_report_states_the_outcome(validation):
 def test_no_rater_may_take_the_authors_name(validation):
     with pytest.raises(ValueError, match="author"):
         annotate.make_rater("author")
+
+
+def test_retest_re_asks_the_tie_break_judge_on_each_datasets_part_of_the_label_key(validation, monkeypatch):
+    """Report B5: annotate --make writes one key for both datasets to labels/, not to <dataset>/."""
+    from arena.io import read_jsonl
+    from arena.llm import FakeLLM
+    monkeypatch.setattr(cli, "_llm", lambda model: FakeLLM(lambda s, u: json.dumps({"correct": True}), model))
+    key = pd.read_csv(config.labels_dir() / "annotation_key.csv")
+    for name in QUERIES:
+        assert cli.main(["retest", "--dataset", name]) == 0
+        rows = list(read_jsonl(config.dataset_dir(name) / "retest.jsonl"))
+        assert sorted((r["qid"], r["condition"], r["generator"]) for r in rows) == sorted(
+            zip(*(key[key.dataset == name][c] for c in ("query_id", "condition", "generator"))))
+        assert {r["judge"] for r in rows} == {"judge-t"}
+    assert annotate.agreement(n_boot=20)["test_retest_identical"] is not None
+    assert cli.main(["retest", "--dataset", "repliqa"]) == 0  # a rerun resumes
+    assert len(list(read_jsonl(config.dataset_dir("repliqa") / "retest.jsonl"))) == (key.dataset == "repliqa").sum()

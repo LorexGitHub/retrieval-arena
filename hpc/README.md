@@ -135,11 +135,10 @@ The practice run (`.scratch/practice-run/report.md`, 2026-10-22) ran every stage
 left four decisions that change what the HPC run can do. Each needs a change in `arena/`, which this
 folder does not touch.
 
-1. **Retest (report B5) blocks the `retest` job of ticket 18.** `annotate.retest` reads
-   `<dataset>/annotation_key.csv`, but `annotate --make` writes `labels/annotation_key.csv`. The
-   practice run failed on exactly this (`logs/retest-repliqa.log`). The report recommends a `retest`
-   in `cli.py` that reads the new key, which moves no tag. Until then, `submit.sh 18` fails at
-   `retest`; resubmit with `--from retest` after the fix.
+1. **Retest (report B5): fixed 2026-10-30.** `annotate.retest` reads `<dataset>/annotation_key.csv`,
+   but `annotate --make` writes `labels/annotation_key.csv`. `cmd_retest` in `cli.py` now reads the
+   key from `labels/` and keeps the rows of its dataset, which changes no frozen file and moves no
+   tag. `submit.sh 18` runs `retest` once per dataset.
 2. **Block 2 (report Q1) has no place the prereg guard allows.** Its models must go into the frozen
    `config.py`, after which every confirmation `judge` and `score` refuses until the tag moves.
    `submit.sh 20-block2` refuses any key that `config.roster()` does not know.
@@ -203,8 +202,7 @@ ticket 17, and the practice test (job 47569527: every step passed in 22 minutes,
 
 **Still open.**
 
-- **B5:** `retest` failed in the practice test, as expected (decision 1). Ticket 18's `retest` job
-  will fail the same way until arena is fixed.
+- **B5** is fixed in `cli.py` (decision 1), but the fix has not run on the cluster yet.
 - **qwen3.5:9b's digest changed.** The registry now gives 56671c2ab938; the trial run used
   6488c96fa5fa. The run uses the new one and records it in the manifest. gemma4:12b is unchanged.
 - **Requeue at the time limit** is untested. Ticket 18 does not need it (Size section); ticket 19's

@@ -186,7 +186,37 @@ def cmd_annotate(a):
 
 def cmd_retest(a):
     from . import annotate, datasets
-    log("re-judged", annotate.retest(datasets.load(a.dataset), _llm(config.JUDGES[0])))
+    ds, llm = datasets.load(a.dataset), _llm(config.JUDGES[0])
+    key_path = config.labels_dir() / "annotation_key.csv"
+    log("re-judged", _retest(ds, llm, key_path) if key_path.exists() else annotate.retest(ds, llm))
+
+
+def _retest(ds, llm, key_path) -> int:
+    """annotate.retest on this dataset's part of the label key that `annotate --make` writes to labels/
+    (practice report B5). annotate.retest is frozen analysis code and reads the trial run's key from
+    <dataset>/, so the trial run still goes there."""
+    import pandas as pd
+
+    from .annotate import _trial_keys
+    from .io import Appender, read_jsonl, trial_key
+    from .judge import judge_one
+    key = pd.read_csv(key_path)
+    key = key[key.dataset == ds.name]
+    d = config.dataset_dir(ds.name)
+    gens = {trial_key(g): g for g in read_jsonl(d / "generations.jsonl")}
+    qmap = {q["qid"]: q for q in ds.queries}
+    done = {trial_key(r) for r in read_jsonl(d / "retest.jsonl")}
+    n = 0
+    with Appender(d / "retest.jsonl") as w:
+        for qid, cond, gen in _trial_keys(key):
+            if (qid, cond, gen) in done:
+                continue
+            g, q = gens[(qid, cond, gen)], qmap[qid]
+            v = judge_one(llm, q["query"], q["answers"], g["answer"])
+            w.write({"qid": qid, "condition": cond, "generator": gen, "judge": v["judge"], "correct": v["correct"],
+                     "status": v["status"]})
+            n += 1
+    return n
 
 
 def _json_value(x):

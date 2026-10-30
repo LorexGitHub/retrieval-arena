@@ -112,7 +112,7 @@ case "$TARGET" in
   18)
     need_file "$ARENA_DATA_DIR/labels/annotation_key.csv" "run python -m arena annotate --make first (README step 9)"
     step judge gpu-judge 0-1 QUERY_SET=exploration
-    step retest gpu-judge ""
+    step retest gpu-judge 0-1   # the label key spans both datasets
     step verify cpu "" TICKET=18
     ;;
   19)

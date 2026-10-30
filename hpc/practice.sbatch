@@ -24,8 +24,7 @@ source "$HPC_DIR/lib.sh"
 load_env
 DRY_RUN="${DRY_RUN:-0}"
 
-# retest reads <dataset>/annotation_key.csv, annotate --make writes labels/ (practice report, bug B5)
-EXPECTED_FAIL=" retest-repliqa "
+EXPECTED_FAIL=" "   # labels of steps allowed to fail, space-separated
 PRACTICE_DIR="$REPO_DIR/data/practice"
 TSV="$LOG_DIR/practice-${SLURM_JOB_ID:-dry}.tsv"
 FAILED_EXPECTED=()
@@ -102,7 +101,9 @@ for d in "${DATASETS[@]}"; do
 done
 step spoil-repliqa P spoil --dataset repliqa --trials 6        # unreadable verdicts, so the retry runs
 step judge-retry-repliqa A judge --dataset repliqa --set exploration
-step retest-repliqa A retest --dataset repliqa
+for d in "${DATASETS[@]}"; do
+  step "retest-$d" A retest --dataset "$d"
+done
 step agreement A agreement
 
 # ticket 19: confirmation set; judge and score pass the prereg guard only on the frozen analysis code
