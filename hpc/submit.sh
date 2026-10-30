@@ -1,7 +1,7 @@
 #!/bin/bash
 # Submit one ticket's chain of stage jobs, each depending on the one before (afterok).
 #
-#   hpc/submit.sh [--dry-run] [--from STAGE] TARGET [ARGS]
+#   hpc/submit.sh [--dry-run] [--from STAGE] [--until STAGE] TARGET [ARGS]
 #
 # TARGET    chain
 #   setup       offline-check; corpus -> check-models                    (README steps 5-6, ticket 08)
@@ -14,7 +14,9 @@
 #
 # --dry-run prints every sbatch command with made-up job ids and submits nothing; it works on a PC
 # with env.sh still unfilled. --from STAGE drops the stages before STAGE from the chain, e.g. after a
-# failed job: every stage resumes, so resubmitting a finished one costs only its skip.
+# failed job: every stage resumes, so resubmitting a finished one costs only its skip. --until STAGE
+# drops the stages after STAGE. With RECORD_FILE set, each submitted stage appends "STAGE JOBID" to it
+# (run.sh reads it).
 set -euo pipefail
 
 HPC_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -23,11 +25,13 @@ source "$HPC_DIR/lib.sh"
 
 DRY_RUN=0
 FROM=""
+UNTIL=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --dry-run) DRY_RUN=1; shift ;;
     --from) FROM="$2"; shift 2 ;;
-    -h|--help) sed -n '2,19p' "$0"; exit 0 ;;
+    --until) UNTIL="$2"; shift 2 ;;
+    -h|--help) sed -n '2,22p' "$0"; exit 0 ;;
     *) break ;;
   esac
 done
@@ -51,6 +55,7 @@ PREV=""
 FAKE_ID=1000
 STARTED=0
 [[ -z "$FROM" ]] && STARTED=1
+ENDED=0
 
 # step STAGE RESOURCE_CLASS ARRAY [VAR=VALUE ...]: submit one stage after the previous one.
 step() {
@@ -60,6 +65,8 @@ step() {
     if [[ "$stage" != "$FROM" ]]; then log "skip $stage (--from $FROM)"; return 0; fi
     STARTED=1
   fi
+  if ((ENDED)); then log "skip $stage (--until $UNTIL)"; return 0; fi
+  [[ "$stage" == "$UNTIL" ]] && ENDED=1
   local cmd=(sbatch --parsable "--job-name=arena-$stage")
   mapfile -t -O "${#cmd[@]}" cmd < <(slurm_common)
   mapfile -t -O "${#cmd[@]}" cmd < <(slurm_resources "$class")
@@ -78,6 +85,8 @@ step() {
   else
     id="$("${cmd[@]}" | cut -d';' -f1)"
     log "submitted $stage as job $id${PREV:+ (after $PREV)}"
+    [[ -n "${RECORD_FILE-}" ]] && printf '%s %s
+' "$stage" "$id" >>"$RECORD_FILE"
   fi
   PREV="$id"
 }
@@ -149,3 +158,4 @@ case "$TARGET" in
   *) die "unknown target $TARGET; see --help" ;;
 esac
 ((STARTED)) || die "--from $FROM names no stage of $TARGET"
+[[ -z "$UNTIL" ]] || ((ENDED)) || die "--until $UNTIL names no stage of $TARGET"

@@ -13,6 +13,8 @@ tested on the HPC cluster from 2026-10-23 to 2026-10-29. The last section record
 - `prefetch.sh` (login node) pulls the six Ollama models and runs `prefetch_hf.py`, which fetches every
   Hugging Face model and dataset at its pinned revision and proves each loads offline.
 - `stage.sbatch` runs one stage. `submit.sh` chains the stages of a ticket with `afterok` dependencies.
+- `run.sh` is the one command for the whole run (section "One command"). It calls `submit.sh`.
+- `requeue_test.sh` and `requeue_test.sbatch` test the self-requeue at the time limit on practice data.
 - `check_outputs.py` checks each stage's outputs and each ticket's checklist. `run_notebook.py` runs
   the analysis notebook once per dataset and generator (ticket 20).
 - `practice.sbatch` runs every stage of tickets 17 to 20 in one GPU job on practice mode's stand-in
@@ -73,6 +75,35 @@ tested on the HPC cluster from 2026-10-23 to 2026-10-29. The last section record
     `bash hpc/submit.sh 20-block2 <key1,...,key9>`. Finish with `bash hpc/submit.sh 20-final`
     (geometry, the notebook, verify).
 
+## One command
+
+`bash hpc/run.sh --dry-run`, then `bash hpc/run.sh`, run again after each chain and each human step.
+Each call finds where the run stands and either submits the next chain through `submit.sh` or prints
+the human step that comes first (`==== WAITING FOR YOU`) and stops. The order:
+
+| step | kind | done when |
+|---|---|---|
+| setup, ticket 17 | chain | every job COMPLETED; before `run.sh` existed, ticket 17's check passing |
+| label sample | human | `labels/annotation_key.csv` exists (`annotate --make`, `--make-rater NAME`) |
+| ticket 18 judging | chain `submit.sh --until retest 18` | every job COMPLETED |
+| raters, agreement | human | `labels/judge_validation.json` exists with outcome `pass` or `gemma4:12b alone` |
+| ticket 18 verify | chain `submit.sh --from verify 18` | COMPLETED |
+| requeue test | human | `run-state/requeue-test.passed` (`bash hpc/requeue_test.sh`) |
+| prereg guard | human | `prereg.require_frozen()` passes (`git checkout -- arena/`) |
+| ticket 19, stopping rule | chains | COMPLETED |
+| block 2 | human, if the rule says `run block 2` | `bash hpc/run.sh --block2 KEYS` after `config.py` and the tag (Q1) |
+| ticket 20 | chains | COMPLETED; then `run.sh` prints the `tar` and `scp` for the results |
+
+Each chain's job ids go to `$ARENA_DATA_DIR/run-state/<chain>.jobs`, and `sacct` tells whether they
+ran, so `run.sh` never submits a chain twice. A failed chain prints the failed stage and its log;
+`bash hpc/run.sh --retry` then cancels the rest of the chain and resubmits from that stage.
+
+**Requeue test.** `bash hpc/requeue_test.sh` keeps practice RepLiQA's verdicts in
+`judgments.jsonl.before-requeue-test`, clears them, and re-judges under an 8-minute limit with the
+signal 3 minutes before it, so the job stops, requeues itself and resumes a few times. A check job
+waits on it with `afterok`, then confirms more than one start under one job id, a rising
+`SLURM_RESTART_COUNT`, and every verdict back. `TEST_TIME` and `TEST_LEAD` override the limit and lead.
+
 ## While it runs
 
 `squeue -u $USER` shows the chain, and `hpc/logs/arena-<stage>-<jobid>[_<task>].out` the progress.
@@ -118,8 +149,8 @@ generation for the three judges together, a small sample.
 | generate, ticket 19 | about 38 h | about 29 h | one job each, RepLiQA close to the limit |
 | judge, ticket 19 | about 65 to 80 h | about 65 to 80 h | one or two requeues each |
 
-Ticket 19 is the first stage that relies on a requeue at the time limit, which has not happened on
-the cluster yet.
+Ticket 19 is the first stage that relies on a requeue at the time limit. The requeue test passed
+on the cluster (section "What the cluster confirmed").
 
 **Where arrays help.** Retrieval is one task per (dataset, model), because each model writes its own
 `runs/<model>.jsonl` and cache file. Generation and judging are one task per dataset. Within a dataset,
@@ -146,8 +177,11 @@ folder does not touch.
    16 <cpu-partition> cores ticket 17 measured 1.6 s per chunk for Qwen3-Embedding-8B and 0.9 s for the 4B, so
    the slowest task (8B on MIRAGE's 36,864 chunks) takes about 16 hours, inside <cpu-partition>'s 2-day limit.
    A kill still restarts a model from chunk 0.
-4. **The notebook (report Q5) lacks items of spec amendments §10.** `run_notebook.py` runs it as it
-   is, once per dataset and generator.
+4. **The notebook (report Q5): filled 2026-10-30.** Sections 9 to 12 add judge validation (panel,
+   per-judge, per-generator and human κ, Fleiss' κ among the judges), the CKA heatmap
+   (`fig_cka.pdf`), the replication prediction and the claims table. Each run writes its claims to
+   `claims/<dataset>.<generator>.json`; the last run's table covers all six. The notebook is not
+   frozen, so this changes no analysis.
 
 Two smaller points. One output file per generator and per judge in arena would allow the per-model
 arrays of the Size section. Report Q2 (one exploration query is not a trial-run query) needs a note,
@@ -202,10 +236,14 @@ ticket 17, and the practice test (job 47569527: every step passed in 22 minutes,
 
 **Still open.**
 
-- **B5** is fixed in `cli.py` (decision 1), but the fix has not run on the cluster yet.
+- **B5** is fixed in `cli.py` (decision 1) and passed on the cluster: practice job 47595792 retested
+  both datasets.
 - **qwen3.5:9b's digest changed.** The registry now gives 56671c2ab938; the trial run used
   6488c96fa5fa. The run uses the new one and records it in the manifest. gemma4:12b is unchanged.
-- **Requeue at the time limit** is untested. Ticket 18 does not need it (Size section); ticket 19's
-  judging does.
+- **Requeue at the time limit: passed 2026-10-30** (`requeue_test.sh`, jobs 47597708 and 47597709).
+  The work job started three times under one id, with restart counts 0, 1 and 2, and every
+  verdict came back. The dependent job waited through both requeues. A requeued job goes back
+  into the queue: the first restart waited almost two hours for an H200, so each requeue of
+  ticket 19 can add hours.
 - **Judge speed** comes from 60 `check-models` requests per judge. Ticket 18's `judgments.jsonl` will
   give the real figure before ticket 19.
