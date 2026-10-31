@@ -224,8 +224,13 @@ figures, as before.
 - **The draw** (`draw.py`, step 5): the same seeded walk once more over the models block 1 left, one
   model per cell, no model sharing a base with either block. Block 1 is unchanged.
 - **8 models, not 9.** The cell T3 < 100M held one eligible model, which block 1 took.
-- **One load failure:** `DeepPavlov/rubert-base-cased` ships no sentence-transformers config; the
-  next draw in its cell, `bigscience/sgpt-bloom-7b1-msmarco`, replaced it (`load-failures.tsv`).
+- **Load failures, each replaced by the next draw in its cell** (`load-failures.tsv`):
+  `DeepPavlov/rubert-base-cased` and `GritLM/GritLM-7B` ship no sentence-transformers config, and
+  `GeoGPT-Research-Project/GeoEmbedding`'s remote code fails under the pinned transformers
+  (`'MistralDualModel' object has no attribute '_update_causal_mask'`, HPC load check
+  2026-10-31). Their cells now hold `bigscience/sgpt-bloom-7b1-msmarco` and
+  `codefuse-ai/F2LLM-v2-8B`. The tag moved a second time for this, still before any confirmation
+  verdict.
 - **Close relatives, kept by the rule as written.** `sentence_croissant_alpha_v0.2` is an earlier
   version of block 1's v0.4 but has another `adapted_from` base, and `nomic-embed-text-v2-moe` is a
   later version of the roster's nomic v1.5. The series rule of §4.1 covers only other sizes, earlier
