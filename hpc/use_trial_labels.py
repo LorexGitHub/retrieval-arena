@@ -25,6 +25,11 @@ DATASET = "repliqa"
 
 
 def main(trial_dir: Path) -> int:
+    generations = config.dataset_dir(DATASET) / "generations.jsonl"
+    print(f"data directory: {config.DATA_DIR}")
+    if not generations.exists():
+        print(f"no {generations}: export ARENA_DATA_DIR (hpc/env.sh) before running this by hand")
+        return 1
     labels = config.labels_dir()
     if (labels / "annotation_key.csv").exists():
         print(f"{labels / 'annotation_key.csv'} exists: move labels/ aside first")
@@ -37,7 +42,7 @@ def main(trial_dir: Path) -> int:
     key = key.assign(dataset=DATASET, generator=config.LEGACY_GENERATOR)[
         ["item", "set", "dataset", "query_id", "condition", "generator"]]
 
-    gens = {trial_key(g): g["answer"] for g in read_jsonl(config.dataset_dir(DATASET) / "generations.jsonl")}
+    gens = {trial_key(g): g["answer"] for g in read_jsonl(generations)}
     trials = list(zip(key.query_id, key.condition, key.generator))
     missing = [t for t in trials if t not in gens]
     same = sum(gens[t].strip() == a.strip() for t, a in zip(trials, sheet.answer) if t in gens)
