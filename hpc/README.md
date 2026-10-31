@@ -94,6 +94,12 @@ the human step that comes first (`==== WAITING FOR YOU`) and stops. The order:
 | block 2 | chain, if the rule says `run block 2` | COMPLETED |
 | ticket 20 | chains | COMPLETED; then `run.sh` prints the `tar` and `scp` for the results |
 
+**A test run on the trial-run labels.** `python hpc/use_trial_labels.py TRIAL_DIR` writes the
+author's 150 trial-run labels (RepLiQA, qwen3.5:9b) to `labels/` in the format of `annotate --make`,
+with a `PROVISIONAL` marker, and counts how many of those answers this run reproduced. The label-sample
+gate then passes and the run goes on as usual. For the final run, move `labels/` aside and make the
+real sample.
+
 Each chain's job ids go to `$ARENA_DATA_DIR/run-state/<chain>.jobs`, and `sacct` tells whether they
 ran, so `run.sh` never submits a chain twice. A failed chain prints the failed stage and its log;
 `bash hpc/run.sh --retry` then cancels the rest of the chain and resubmits from that stage.
