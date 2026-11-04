@@ -38,8 +38,9 @@ gate() {
   printf '\n==== WAITING FOR YOU: %s\n' "$1"
   shift
   printf '  %s\n' "$@"
-  printf '\nA command typed by hand needs, once per login:\n  source %s/bin/activate\n  export ARENA_DATA_DIR=%s\n' \
-    "$VENV_DIR" "$ARENA_DATA_DIR"
+  printf '\nA command typed by hand needs, once per login:\n'
+  [[ -z "$HPC_MODULES" ]] || printf '  module load %s\n' "$HPC_MODULES"
+  printf '  source %s/bin/activate\n  export ARENA_DATA_DIR=%s\n  cd %s\n' "$VENV_DIR" "$ARENA_DATA_DIR" "$REPO_DIR"
   printf '\nThen run bash hpc/run.sh --dry-run again.\n'
   exit 0
 }

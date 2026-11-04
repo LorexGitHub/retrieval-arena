@@ -185,7 +185,8 @@ folder does not touch.
    the slowest task (8B on MIRAGE's 36,864 chunks) takes about 16 hours, inside <cpu-partition>'s 2-day limit.
    A kill still restarts a model from chunk 0.
 4. **The notebook (report Q5): filled 2026-10-30.** Sections 9 to 12 add judge validation (panel,
-   per-judge, per-generator and human κ, Fleiss' κ among the judges), the CKA heatmap
+   per-judge, per-generator and human κ, Fleiss' κ among the judges; ticket 21 switches all of
+   them to Krippendorff's α), the CKA heatmap
    (`fig_cka.pdf`), the replication prediction and the claims table. Each run writes its claims to
    `claims/<dataset>.<generator>.json`; the last run's table covers all six. The notebook is not
    frozen, so this changes no analysis.
@@ -209,8 +210,10 @@ ticket 17, and the practice test (job 47569527: every step passed in 22 minutes,
 - Account `<account>`. GPU jobs go to `<gpu-partition>`: one whole H200 (141 GB) per job, 7-day limit. `<mig-partition>`
   has only 33 GB MIG slices, too small for llama3.3:70b. CPU jobs go to `<cpu-partition>` (192 cores, 2-day limit).
 - `JobRequeue=1`, so a job may requeue itself at its time limit.
-- AlmaLinux 9, no modules needed. `python3.12` is on the path; the plain `python3` is 3.9 and too old
-  for arena. `install.sh` builds the venv in 2.5 minutes, and the test suite passes (278 passed, 1 skipped).
+- AlmaLinux 9. At first `python3.12` was on the path, but a system update around 2026-11-02 removed it
+  (left: 3.9, too old for arena, and 3.14), which broke the venv built on it. The venv now comes from the
+  module `Python/3.12.3` (`HPC_MODULES` in `env.sh`); every job loads it before activating the venv.
+  `install.sh` builds the venv in 2.5 minutes, and the test suite passes (278 passed, 1 skipped).
 - Home has a 25 GB quota. Scratch (`/scratch/$USER`) has 5 TB and 1M files, with no purge policy
   in the motd. The data of ticket 17 is 213 MB.
 - Login and compute nodes both reach Hugging Face, GitHub, PyPI and the Ollama registry. Jobs still run

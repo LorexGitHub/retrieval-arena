@@ -11,11 +11,10 @@ load_env
 require_filled HPC_MODULES REPO_DIR SCRATCH_DIR ARENA_DATA_DIR
 mkdir -p "$SCRATCH_DIR" "$ARENA_DATA_DIR" "$ARENA_CACHE_DIR" "$HF_HOME" "$OLLAMA_DIR" "$OLLAMA_MODELS" "$LOG_DIR"
 
-if command -v module >/dev/null 2>&1; then
-  for m in $HPC_MODULES; do module load "$m"; done
-fi
+load_modules
 export PIP_CACHE_DIR="$SCRATCH_DIR/pip-cache"   # not the 25 GB home
 [[ -d "$VENV_DIR" ]] || "$PYTHON" -m venv "$VENV_DIR"
+"$VENV_DIR/bin/python" --version || die "the venv's Python does not run (was its interpreter removed?): move $VENV_DIR aside and rerun"
 # shellcheck source=/dev/null
 source "$VENV_DIR/bin/activate"
 python --version

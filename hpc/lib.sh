@@ -31,12 +31,16 @@ load_env() {
   OLLAMA_BIN="$OLLAMA_DIR/bin/ollama"
 }
 
+load_modules() {
+  [[ -n "$HPC_MODULES" ]] || return 0
+  command -v module >/dev/null 2>&1 || die "HPC_MODULES is set, but this shell has no module command"
+  local m
+  for m in $HPC_MODULES; do module load "$m" || die "module load $m failed"; done
+}
+
 activate() {
   require_filled HPC_MODULES REPO_DIR SCRATCH_DIR ARENA_DATA_DIR
-  if command -v module >/dev/null 2>&1; then
-    local m
-    for m in $HPC_MODULES; do module load "$m" || die "module load $m failed"; done
-  fi
+  load_modules
   # shellcheck source=/dev/null
   source "$VENV_DIR/bin/activate" || die "no venv at $VENV_DIR: run hpc/install.sh on the login node"
   export OMP_NUM_THREADS="${SLURM_CPUS_PER_TASK:-4}" MKL_NUM_THREADS="${SLURM_CPUS_PER_TASK:-4}"
