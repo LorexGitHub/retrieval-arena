@@ -6,6 +6,7 @@
 #   bash hpc/run.sh --dry-run          what the next call would do; submits nothing
 #   bash hpc/run.sh                    do it
 #   bash hpc/run.sh --retry            resubmit a failed chain from its failed stage (after a look at the log)
+#   bash hpc/run.sh --retry --dry-run  what the retry would submit
 #
 # Order: setup, ticket 17, the load check of block 2, the label sample (human), ticket 18 judging, raters
 # and agreement (human), ticket 18 verify, the requeue test, ticket 19, the stopping rule, block 2 if the
@@ -21,13 +22,14 @@ activate
 
 DRY_RUN=0
 RETRY=0
-case "${1-}" in
-  --dry-run) DRY_RUN=1 ;;
-  --retry) RETRY=1 ;;
-  -h|--help) sed -n '2,13p' "$0"; exit 0 ;;
-  "") ;;
-  *) die "unknown option $1; see --help" ;;
-esac
+for arg in "$@"; do
+  case "$arg" in
+    --dry-run) DRY_RUN=1 ;;
+    --retry) RETRY=1 ;;
+    -h|--help) sed -n '2,14p' "$0"; exit 0 ;;
+    *) die "unknown option $arg; see --help" ;;
+  esac
+done
 
 STATE="$ARENA_DATA_DIR/run-state"
 LABELS="$ARENA_DATA_DIR/labels"
