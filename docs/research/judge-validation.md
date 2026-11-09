@@ -2,6 +2,8 @@
 
 Results from the trial run of 2026-10-08 ([trial-run.md](trial-run.md)), with the 150 human labels added on 2026-10-09. The annotator is the thesis author. [trial-run/judge_agreement.py](trial-run/judge_agreement.py) computes every number in this note, and [trial-run/judge-agreement.md](trial-run/judge-agreement.md) is its output.
 
+**Since 2026-10-31 judge validation uses Krippendorff's α, not Cohen's κ** ([analysis-plan.md](../analysis-plan.md), last section). The κ figures below stay as measured. On the same labels the judge's α is 0.873 [0.773, 0.949] on val and 0.842 over all 150. Exact match drops from κ 0.177 to α −0.022, because it calls 13% of the trials correct where the human calls 61%.
+
 ## Question
 
 How do we validate the evaluation system as a whole? How well do the human correctness labels agree with the LLM judge's verdicts? And why does the thesis grade answers with an LLM judge instead of a token metric?

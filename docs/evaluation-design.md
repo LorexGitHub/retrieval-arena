@@ -78,12 +78,12 @@ Das Judge-LLM bekommt pro Trial die Frage, die generierte Antwort und die Refere
 
 ### 3.2 Validierung gegen menschliche Annotationen
 
-1. **Stichprobe:** mindestens 100 Trials, geschichtet über alle Bedingungen einschließlich Oracle und No-Context. Bei 50 Trials ist κ nur auf etwa ±0,20 genau, bei 100 auf etwa ±0,14 (berechnet in [judging.md](research/judging.md) §4). ARES empfiehlt „at least 50 examples but several hundred examples is ideal“ ([Saad-Falcon et al., NAACL 2024][ares]).
+1. **Stichprobe:** mindestens 100 Trials, geschichtet über alle Bedingungen einschließlich Oracle und No-Context. Bei 50 Trials ist die Übereinstimmung nur auf etwa ±0,20 genau, bei 100 auf etwa ±0,14 (berechnet in [judging.md](research/judging.md) §4). ARES empfiehlt „at least 50 examples but several hundred examples is ideal“ ([Saad-Falcon et al., NAACL 2024][ares]).
 2. **Blind annotieren:** Der Annotator sieht weder Bedingung noch Judge-Urteil (Vorschlag).
-3. **Übereinstimmung:** Cohens κ für binäre Labels ([Cohen 1960][cohen-1960]), gewichtetes κ oder Krippendorffs α für ordinale Labels. Prozentuale Übereinstimmung allein reicht nicht: „high percent agreement can still give scores that differ 10-20 points from human-assigned scores“ ([Thakur et al.][thakur]).
-4. **Schwelle (vorregistriert):** α bzw. κ ≥ 0,667 als Untergrenze, 0,80 als Ziel ([Krippendorff 2004][krippendorff]; Map #1; die Schwellen sind laut [judging.md](research/judging.md) noch nicht am Primärtext geprüft). Zum Vergleich: Judges mit 7–14B Parametern erreichen auf binärer, referenzgeführter Kurzantwort-QA Scott's π von 0,67–0,78, Menschen untereinander 0,96 ([Thakur et al.][thakur]).
+3. **Übereinstimmung:** Krippendorffs α, für die binären Labels auf nominalem Niveau (entschieden 2026-10-31, [analysis-plan.md](analysis-plan.md), letzter Abschnitt). Cohens κ ([Cohen 1960][cohen-1960]) entfällt: Krippendorff lehnt κ als Reliabilitätsmaß ab und gibt seine Schwellen nur für α an. Prozentuale Übereinstimmung allein reicht nicht: „high percent agreement can still give scores that differ 10-20 points from human-assigned scores“ ([Thakur et al.][thakur]).
+4. **Schwelle (vorregistriert):** α ≥ 0,667 als Untergrenze, 0,80 als Ziel ([Krippendorff 2004][krippendorff], „Recommendations“ (iii) und Endnote 14, am Autorenmanuskript geprüft 2026-10-31; ursprünglich aus seinem Buch *Content Analysis*, 2. Aufl., S. 241; Map #1). Zum Vergleich: Judges mit 7–14B Parametern erreichen auf binärer, referenzgeführter Kurzantwort-QA Scott's π von 0,67–0,78, Menschen untereinander 0,96 ([Thakur et al.][thakur]).
 5. **Test-Retest und Bias-Proben:** denselben Satz zweimal bewerten lassen; zusätzlich aufgeblähte Antworten, Dummy-Antworten und vertauschte Referenzreihenfolge testen. LLM-Judges zeigen „low intra-rater reliability … across different runs“ ([Haldar & Hockenmaier, EMNLP 2025][haldar]).
-6. **Prompt-Entwicklung trennen:** Wird der Judge-Prompt iterativ verbessert, geschieht das auf einem eigenen Entwicklungssatz (z. B. 30 Trials). Das berichtete κ stammt aus dem unberührten Validierungssatz (Vorschlag).
+6. **Prompt-Entwicklung trennen:** Wird der Judge-Prompt iterativ verbessert, geschieht das auf einem eigenen Entwicklungssatz (z. B. 30 Trials). Das berichtete α stammt aus dem unberührten Validierungssatz (Vorschlag).
 
 **Folge für die Hauptfrage.** Messfehler im Judge schwächt jede beobachtete Korrelation ab, ungefähr um den Faktor √(Reliabilität) ([Spearman 1904][spearman]). Beispiel (berechnet): Bei einer wahren Korrelation von 0,30 und einer Judge-Reliabilität von 0,70 beobachtet man nur etwa 0,25. Die Reliabilität aus dem Test-Retest fließt deshalb in eine Sensitivitätsanalyse mit minderungskorrigierten Werten (Abschnitt 5.1).
 
@@ -239,7 +239,7 @@ Jede dieser Aussagen gilt pro Datensatz und wird nur verallgemeinert, wenn die R
 
 | Bedrohung | Wirkung | Gegenmaßnahme | Quelle |
 |---|---|---|---|
-| Messfehler im Judge | Schwächt alle Korrelationen ab | Validierung (κ/α), Test-Retest, Minderungskorrektur | [Thakur et al.][thakur]; [Spearman 1904][spearman] |
+| Messfehler im Judge | Schwächt alle Korrelationen ab | Validierung (Krippendorffs α), Test-Retest, Minderungskorrektur | [Thakur et al.][thakur]; [Spearman 1904][spearman] |
 | Selbstpräferenz des Judges | Bevorzugt Antworten der eigenen Modellfamilie | Judge aus anderer Familie als der Generator | [Zheng et al.][zheng]; [Panickssery et al.][panickssery] |
 | Unvollständige Gold-Labels | Ein anderer Chunk enthält die Antwort, zählt aber als Fehltreffer; Korrelation sinkt | Zweites Label (Antworthaltigkeit); Judged@k auf MIRAGE | [Arabzadeh et al.][arabzadeh]; [eRAG][erag]; [Thakur et al., BEIR][beir] |
 | Lexikalische Verzerrung (RepLiQA) | Bevorzugt BM25 | Überlappung als Kovariate; Replikation auf MIRAGE | [Monteiro et al.][repliqa]; [Karpukhin et al., EMNLP 2020][dpr] |
@@ -264,7 +264,7 @@ Pro Datensatz (Vorschlag):
 4. **Vergleichsmatrix** der 45 Paare mit den Urteilen besser / äquivalent / nicht unterlegen / unentschieden.
 5. **Korrelationstabelle** pro Retrieval-Metrik: gepooltes r und τ-b, r_rm, die drei R²-Werte, ICC, ΔR²-Vergleiche, minderungskorrigierte Werte.
 6. **Sättigungskurve:** Antwortqualität je Rang des ersten Gold-Chunks, isotonisch, mit TOST-Ergebnis.
-7. **Judge-Validierung:** κ/α mit KI, Test-Retest, Bias-Proben, Konfusionsmatrix gegen menschliche Labels.
+7. **Judge-Validierung:** Krippendorffs α mit KI, Test-Retest, Bias-Proben, Konfusionsmatrix gegen menschliche Labels.
 8. **Kosten:** Parameter, Dimension, Einbettungszeit pro Embedding-Modell.
 
 ## 8. Reihenfolge der Arbeitsschritte

@@ -87,9 +87,17 @@ python -m arena score    --dataset repliqa
 
 The sample is drawn before any judge runs and needs no verdict. Raters label by
 [labelling-rule.md](labelling-rule.md), the `dev` rows first. Each fills `human_correct` in their own
-`data/v2/labels/annotation_<NAME>.csv` (the author in `annotation.csv`), in Excel or with
-`annotate --sheet annotation_<NAME>.csv`. Nobody opens `annotation_key.csv`: it holds the condition,
-generator and dataset of every item. `annotate --make` refuses to overwrite an existing sample.
+`data/v2/labels/annotation_<NAME>.csv` (the author in `annotation.csv`, with `annotate`). Nobody opens
+`annotation_key.csv`: it holds the condition, generator and dataset of every item. `annotate --make`
+refuses to overwrite an existing sample.
+
+**Handing out a sheet.** Raters need no Python. Zip one folder per rater with `rater-kit/label.bat`,
+`rater-kit/label.ps1`, `docs/labelling-rule.md` and their `annotation_<NAME>.csv`, and send it. The
+rater unzips it and double-clicks `label.bat`, which runs the PowerShell labeller built into Windows 10
+and 11 without changing any Windows setting. It shows one item at a time (1 / 0, b = back, s = skip,
+q = quit), saves every answer at once and resumes where the rater stopped. The finished sheet is UTF-8
+with the same columns; put the returned file back into `data/v2/labels/` and `agreement` reads it. The
+kit is Windows only.
 
 ```powershell
 python -m arena retest    --dataset repliqa      # judge re-scores the 150 items (test-retest)
@@ -98,11 +106,13 @@ python -m arena agreement                        # every rater sheet against the
 ```
 
 `agreement` reads every sheet in `data/v2/labels/` and compares the panel with the human majority on the
-120 `val` items (spec amendments §3.4): κ of the panel and of each judge with CIs, Fleiss' κ and the
-mean pairwise κ among raters, the panel against each rater and against the author alone, κ per generator
-and per dataset with a `caveat` flag, and one 2 × 2 table per generator. Its `outcome` line follows §1.3:
+120 `val` items (spec amendments §3.4): Krippendorff's α of the panel and of each judge with CIs, α over
+all raters and the mean pairwise α among raters, the panel against each rater and against the author alone,
+α per generator and per dataset with a `caveat` flag, and one 2 × 2 table per generator. Its `outcome` line
+follows §1.3. Until ticket 21 lands, `agreement` still prints Cohen's and Fleiss' κ under its old keys; run
+it for the main run only after ticket 21.
 
-- **`pass`:** the panel reaches κ ≥ 0.667; continue.
+- **`pass`:** the panel reaches α ≥ 0.667; continue.
 - **`gemma4:12b alone`:** the panel fails, the tie-break judge reaches 0.667; its verdicts are the outcome.
 - **`revise the prompt …`:** look at the `dev` disagreements only, revise `JUDGE_SYSTEM` in
   `arena/prompts.py` once, delete `judgments.jsonl` and `retest.jsonl`, re-judge, re-run `retest`, then

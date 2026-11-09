@@ -110,7 +110,7 @@ Retries and reasoning tokens come on top. My arithmetic.
 - Customary thresholds:
   - Landis & Koch bands: 0.41–0.60 moderate, 0.61–0.80 substantial, above 0.80 almost perfect ([1977](https://doi.org/10.2307/2529310)).
   - Krippendorff: rely on α ≥ .800, and use .667 ≤ α < .800 only for tentative conclusions ([2004](https://doi.org/10.1111/j.1468-2958.2004.tb00738.x)).
-  - Both are *unverified from the primary text here*; see Open questions.
+  - Landis & Koch is *unverified from the primary text here*; see Open questions. Krippendorff was checked on 2026-10-31 in the author's manuscript ([Penn repository](https://repository.upenn.edu/handle/20.500.14332/1886)), "Recommendations" (iii) and endnote 14. The thresholds are stated for α only, and (ii) rejects Cohen's κ for reliability. The project switched judge validation to α on that basis (analysis-plan.md, decision of 2026-10-31).
 - Judge papers mostly benchmark against human–human agreement rather than a fixed cut-off (Zheng; Thakur).
 - Thakur et al. show "high percent agreement can still give scores that differ 10-20 points from human-assigned scores". Report a chance-corrected statistic, not percent agreement alone.
 
@@ -177,6 +177,6 @@ JUDGE-BENCH found open 70B-class LLMs close to GPT-4o on some tasks. It also fou
 - **Open: a second annotator.** Is there one, to measure the human–human ceiling on a subset? Without one, only judge–human agreement is reportable.
 - **Open: TypeScript vs Python.** The harness can reuse the TS ports (older RAGAS prompts), or call RAGAS 0.4.3 from Python.
 - **Unverified here.** These are cited by DOI but were not re-read from the primary text in this session:
-  - Landis & Koch's bands and Krippendorff's .667/.800 wording: Penn's repository returned 403, the other copy 404.
+  - Landis & Koch's bands. (Krippendorff's .667/.800 wording was checked on 2026-10-31; see §4.)
   - Spearman's attenuation formula.
 - **Unverified here.** Thakur et al.'s per-judge π values and Zheng et al.'s bias figures were read from arXiv HTML through a summariser. Check them against the tables before quoting in the thesis.

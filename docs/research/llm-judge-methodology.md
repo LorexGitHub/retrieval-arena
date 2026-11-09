@@ -85,7 +85,7 @@ From [trial-run/judge-correction.md](trial-run/judge-correction.md), correctness
 
 **Methods, judge.** Name the model and its family (it differs from the generator's), the binary verdict against the reference answer, temperature 0, the JSON schema, and that the judge is blind to the condition. Cite [Zheng et al.][zheng] and [Thakur et al.][thakur].
 
-**Methods, validation.** Example wording:
+**Methods, validation.** Example wording. It predates the switch to Krippendorff's α on 2026-10-31 ([analysis-plan.md](../analysis-plan.md), last section). Read "Krippendorff's α" for "Cohen's κ", and use the pilot α of 0.873 (95% CI 0.773 to 0.949).
 
 > "A human annotator labelled a stratified, blinded sample of 150 trials (30 development, 120 validation) without seeing the condition or the judge's verdict. The acceptance criterion, fixed before labelling, was Cohen's κ ≥ 0.667 on the validation set. The judge reached κ = 0.873 (95% CI 0.772 to 0.949; 94.2% agreement; sensitivity 0.97, specificity 0.89), above the threshold and comparable to judges reported by Thakur et al."
 

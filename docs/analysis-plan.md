@@ -47,10 +47,13 @@ Each line names where the choice is argued and where the code implements it. Ter
   enters no confirmatory analysis and no correlation set. `stats.sensitivity` reports it in one
   line next to minilm-l12.
 - **Block 1:** Qwen3-Embedding-4B and 8B, then the 9 models `draw.py` drew (spec amendments §4.1,
-  `config.BLOCK_1`). It enters only the stopping rule, the size comparison and the geometry
-  figures. **Every pre-registered analysis stays on block 0** (§4.4; `stats._retriever_trials`).
-- Correlations and the main question use the 11 retriever conditions: the 10 block-0 models and
-  BM25. Oracle and No-Context enter only the headroom (spec §9).
+  `config.BLOCK_1`).
+- **Block 2:** the 8 models drawn on 2026-10-30 (`config.BLOCK_2`). It always runs (decision of
+  2026-11-06).
+- **Every pre-registered analysis uses all three blocks** (decision of 2026-11-06, which replaces
+  "every pre-registered analysis stays on block 0"; ticket 22 changes `stats._retriever_trials`).
+  With all 29 models loaded that is 30 retriever conditions: the embedding models of blocks 0–2
+  and BM25. Oracle and No-Context enter only the headroom (spec §9). `minilm-l12-512` stays out.
 
 ## 3. Outcome
 
@@ -60,18 +63,20 @@ Each line names where the choice is argued and where the code implements it. Ter
   with the same prompt at temperature 0. The majority of the valid votes decides. When two valid
   votes disagree, gemma4:12b's vote decides if it is one of them. A trial with fewer valid votes
   has no verdict and drops out.
+- **Agreement statistic:** Krippendorff's α for nominal data, for every agreement figure below
+  (changed from Cohen's κ on 2026-10-31; see the last section).
 - **Validation path** (§1.3; `annotate.agreement`, `annotate.outcome`):
-  1. The panel must reach κ ≥ 0.667 against the human majority on the 120 val items.
-  2. If it fails, gemma4:12b alone becomes the outcome if it reaches κ ≥ 0.667 on the same items.
+  1. The panel must reach α ≥ 0.667 against the human majority on the 120 val items.
+  2. If it fails, gemma4:12b alone becomes the outcome if it reaches α ≥ 0.667 on the same items.
      It is named in advance, not picked as the judge that scores best.
   3. If gemma4:12b fails too, the judge prompt is revised once on the 30 dev items and the panel
      is validated once more on the val items. The thesis reports both rounds. If that fails as
      well, the run stops for a new decision.
-- **Per generator,** the panel's κ on that generator's 40 val items is reported. A caveat attaches
+- **Per generator,** the panel's α on that generator's 40 val items is reported. A caveat attaches
   to that generator's conclusions only if the whole 95% CI lies below 0.667
   (`annotate.caveat`).
-- **Also reported:** Fleiss' κ among the three judges over every main-run trial. Also gemma4:12b
-  alone as a sensitivity outcome. The pilot κ of 0.873 is reported as the pilot result only.
+- **Also reported:** α among the three judges over every main-run trial. Also gemma4:12b
+  alone as a sensitivity outcome. The pilot α of 0.873 is reported as the pilot result only.
 - **No correction of verdicts by the human labels** (decision 3 below). The labels validate the
   judges; they do not adjust their scores.
 
@@ -92,13 +97,14 @@ Resampling unit is the query: cluster bootstrap with 5,000 draws, percentile int
 `config.ANALYSIS_SEED`. On RepLiQA a bootstrap over documents is the robustness row.
 
 - **(a) Risk difference** β_W = P(correct | Hit@5) − P(correct | miss) within the same query: a
-  linear probability model with query fixed effects over the 11 retriever conditions
-  (`stats.risk_difference`).
-- **(b) Bridge.** Each block-0 model's effect on correctness against the best one, total and with
+  linear probability model with query fixed effects over the retriever conditions of blocks 0–2
+  and BM25 (`stats.risk_difference`).
+- **(b) Bridge.** Each embedding model's effect on correctness against the best one, total and with
   Hit@5 held fixed. The share that runs through Hit@5 is reported only where the total effect is
   at least 4 bootstrap SEs (Freedman et al. 1992). It is not a causal mediation claim
   (`stats.bridge`).
-- **(c) Metric comparison.** Within-query AUC of Hit@5, MRR@5, nDCG@5, Recall@5 and Hit@10.
+- **(c) Metric comparison.** Within-query AUC of Hit@1, Hit@3, Hit@5, Hit@10, MRR@5, nDCG@5 and
+  Recall@5 (Hit@1 and Hit@3 added on 2026-11-06).
   Each other metric is contrasted with Hit@5 by name, with a paired bootstrap 95% CI of the AUC
   difference (`stats.metric_comparison`).
 - **Reading rule for (c):** a metric is *better* than Hit@5 if the 95% CI of its AUC difference
@@ -122,18 +128,25 @@ Confirmatory, on all 1,400 queries, per dataset and per generator.
 
 - **Headroom first** (§2.3; `stats.headroom`): headroom = Oracle − No-Context.
   - If its 95% CI lower bound is at least 0.20, the headroom shares and their spread
-    S = H_best − H_worst are reported. Best and worst are re-chosen in every resample.
+    S = H_best − H_worst are reported, over every embedding model of blocks 0–2 (the pooled
+    estimate, which answers the sub-question). Best and worst are re-chosen in every resample.
   - Below 0.20, shares and S are not reported as results. The sub-question is then answered in
     correctness points, Q_best − Q_worst. It is below the SESOI if its 90% CI is, above it if
     its 95% CI is, and inconclusive otherwise.
+- **Per block, the consistency check** (decision of 2026-11-06). The headroom is the same for every
+  block, so only best and worst change. For each block on its own: S (or Q_best − Q_worst below
+  0.20) and the standard deviation of its models' correctness, which depends less on the number of
+  models than S does. The blocks *agree* if each block's S lies inside the 95% CI of the pooled S
+  (below 0.20, the same on the points scale). Any other pattern across the blocks is exploratory.
 - **SESOI 0.05** on the 0–1 correctness scale (`stats.SESOI`).
-- **Contrast family:** 9 contrasts, each block-0 embedding model against the one with the highest
-  observed correctness on the same queries (`stats.vs_best`). The test is a paired sign-flip
-  randomization test with 10,000 permutations. Holm (α = 0.05) runs within each generator's
-  family of 9.
+- **Contrast family:** every embedding model of blocks 0–2 against the one with the highest
+  observed correctness on the same queries, 28 contrasts if all 29 models load (`stats.vs_best`).
+  The test is a paired sign-flip randomization test with 10,000 permutations. Holm (α = 0.05) runs
+  within each generator's family.
 - **Verdicts:** *worse* if Holm p < 0.05. *Equivalent* if the 90% CI lies within ±0.05 (TOST).
-  Otherwise *inconclusive*. The 9 contrasts are also reported on the confirmation set alone.
-- The 45 pairwise comparisons (`stats.pair_matrix`, `stats.pairwise`) are descriptive only.
+  Otherwise *inconclusive*. The contrasts are also reported on the confirmation set alone.
+- All pairwise comparisons, 406 with 29 models (`stats.pair_matrix`, `stats.pairwise`), are
+  descriptive only.
 - **Per dataset.** Raw values are not averaged across datasets. A model counts as better overall
   only if both datasets show the same sign (evaluation-design §4.2).
 
@@ -153,18 +166,21 @@ All from §2.3, decided 2026-10-16.
   1982), so no correction across generators is added. Where a claim fails for a generator, the
   thesis names it (`stats.claims_table`).
 - **Across generators, one check:** Kendall's τ-b between each pair of generators' rankings of
-  the 10 block-0 models by correctness, with a shared query-bootstrap CI. The generators rank the
+  the embedding models of blocks 0–2 by correctness, with a shared query-bootstrap CI. The generators rank the
   models alike if every pairwise lower bound lies above 0 (`stats.ranking_agreement`).
 - The generator's own effect on correctness is not estimated.
 
-## 9. Block 2, size and embedding spaces
+## 9. Stability across blocks, size and embedding spaces
 
-- **Stopping rule** (§4.3; `stats.stopping_rule`, `stats.block_2_decision`):
+- **Stability check** (§4.3; `stats.stopping_rule`), reported, no longer a gate (decision of
+  2026-11-06):
   - S is the rmcorr of Hit@5 with the verdict on RepLiQA, per generator, over every retriever
-    condition so far. S₀ uses block 0, S₁ uses blocks 0 and 1.
-  - Stop if, for every generator, |S₁ − S₀| < 0.03 and the half-width of S₁'s 95% CI is below
-    0.05. Otherwise run block 2 and stop after it.
-  - Every block is reported, whatever the rule decides.
+    condition so far. S₀ uses block 0, S₁ blocks 0–1, S₂ blocks 0–2.
+  - A block leaves the result *stable* if, for every generator, its S differs from the one before
+    by less than 0.03 and the half-width of its 95% CI is below 0.05.
+  - In principle, blocks are added until one leaves the result stable. This thesis runs all three
+    blocks and stops after block 2 whatever the check says. If S₂ is not stable, the thesis says
+    the result has not settled.
 - **Size** (§5; `stats.size_ladders`, `stats.size_scatter`): three ladders, bge-en-v1.5,
   all-MiniLM and Qwen3-Embedding, ordered by MTEB `n_parameters`. Adjacent steps get the paired
   test at SESOI 0.05, with Holm over the steps of each generator and dataset. One scatter of
@@ -185,8 +201,9 @@ These are labelled as such in the thesis:
 - token recall and ROUGE-L as outcomes
 - gemma4:12b alone
 - correction for judge unreliability (`stats.disattenuate`, reliability from the test-retest)
-- condition-level correlations over the 11 retriever conditions (n = 11, ecological) and the
-  comparison with MTEB ranks
+- condition-level correlations over the retriever conditions (n = 30 with all models, ecological)
+  and the comparison with MTEB ranks
+- the main question and the metric comparison on block 0 alone, the scope before 2026-11-06
 
 ## Decisions taken 2026-10-18
 
@@ -237,3 +254,89 @@ figures, as before.
   versions and pre-training stages of a roster model, so both stay.
 - **Prompts and revisions** as for block 1: MTEB's loader or the model's own sentence-transformers
   config, at main on 2026-10-30. `hpc/submit.sh block2-check` proves each loads offline on the HPC.
+
+## Decision taken 2026-10-31: Krippendorff's α replaces Cohen's κ in judge validation
+
+David decided that every agreement figure of section 3 is Krippendorff's α for nominal data, and
+that the pass mark is α ≥ 0.667. The rule is otherwise unchanged.
+
+- **Why.** The 0.667 comes from Krippendorff, who states it for α only. In "Recommendations" (iii)
+  of [Krippendorff (2004), *Human Communication Research* 30(3), 411–433](https://doi.org/10.1111/j.1468-2958.2004.tb00738.x)
+  he writes: "I suggested elsewhere to require α ≥ .800, and where tentative conclusions are still
+  acceptable, α ≥ .667 (Krippendorff, 2004, p. 241)". The "elsewhere" is his book *Content
+  Analysis* (2nd ed., 2004), p. 241. Endnote 14 adds: "These standards were suggested for α, and
+  the experiments that led to them concerned α only. Other coefficients may require different
+  standards." Recommendation (ii) rejects Cohen's κ as "incompatible with reliability concerns in
+  content analysis". A κ pass mark therefore had no source for its number. Read in the author's
+  manuscript on the [Penn repository](https://repository.upenn.edu/handle/20.500.14332/1886), p. 12
+  and endnote 14 on p. 15; it does not show the journal's page numbers.
+- **What changes.** The panel and each judge against the human majority, with query-bootstrap
+  CIs. The per-generator and per-dataset figures with their caveat rule. Agreement among the
+  raters: α over all raters replaces Fleiss' κ, and the mean pairwise α replaces the mean pairwise
+  Cohen's κ. The mean α of the panel with each single rater. Agreement among the three judges over
+  every trial: α replaces Fleiss' κ.
+- **What it does to the numbers.** α and κ differ only when the two sides call "correct" at
+  different rates. On the pilot's 120 val trials, gemma4:12b's α equals its κ: 0.873, 95% CI
+  [0.773, 0.949], against κ's [0.772, 0.949]. Over all 150 pilot trials both are 0.842. This was
+  computed on 2026-10-31 by a one-off script that uses `annotate.kappa_ci`'s query bootstrap (seed 0,
+  5,000 draws) and reproduces κ exactly. Across every possible 2 × 2 table of 120 items with
+  κ ≥ 0.667, α is at most 0.008 lower (enumerated). Exact match is the exception. It calls 13% of
+  the 150 pilot trials correct where the human calls 61%, so its κ of 0.177 becomes α = −0.022.
+- **Why now.** No human label of the main run exists yet (ticket 18), so nobody has seen an
+  agreement value that this choice could be fitted to.
+- **The code follows in ticket 21.** `annotate.py` is frozen and still computes κ. Ticket 21
+  changes it and moves the tag `prereg-analysis` a third time, before ticket 18 computes any
+  agreement and before any confirmation verdict. This is a deviation from the frozen code and is
+  listed as one in the appendix.
+- **What 0.667 does not show.** Krippendorff set it for human coders in content analysis, writes
+  that "there are no magical numbers", and allows only "tentative conclusions" between 0.667 and
+  0.800. No study of LLM judges found so far tests 0.667 as the point from which a judge may
+  replace human labels. [Calderon et al. (ACL 2025)](https://arxiv.org/abs/2501.10970) note that for
+  such a pass mark "there is no universal standard".
+
+## Decision taken 2026-11-06: every block always runs and enters every analysis
+
+David decided that blocks 1 and 2 always run, and that the main question, the metric comparison
+and sub-question 1 use the embedding models of all three blocks. This replaces "every
+pre-registered analysis stays on block 0" (section 2; spec amendments §4.4).
+
+- **Why.** The blocks follow the supervisor's suggestion of 2026-10-13: start with 10 models, add
+  about 10 at a time from MTEB, and stop when the results stop changing
+  ([research/professor-feedback.md](research/professor-feedback.md), item 4). Their purpose is to
+  answer the questions on more models than the ten chosen by hand, which the block-0 scope left
+  out. Block 0 was a choice made on 2026-10-16, not a constraint.
+- **Optional stopping.** Every block runs whatever the data show, so no block's inclusion depends
+  on a result. The stopping rule becomes a reported stability check (section 9). In principle
+  blocks are added until a new block leaves the result stable; this thesis caps the run at block 2.
+- **Sub-question 1.** The pooled S over all blocks answers it. S per block, with the standard
+  deviation of the models' correctness, is the consistency check of section 6. S grows with the
+  number of models and with weak ones such as models built for other languages, and the thesis says
+  so when it reports S.
+- **What it costs.** The contrast family grows from 9 to 28, so Holm is stricter and more contrasts
+  may end inconclusive. Block 2 adds 67,200 trials and 201,600 verdicts (spec amendments §7.2). The
+  human labels cover block-0 conditions only; the judge never sees the condition, so the
+  validation is assumed to carry over (inference), and the thesis states it as a limitation.
+- **The code follows in ticket 22.** `stats.py` is frozen. Ticket 22 changes it and moves the tag
+  `prereg-analysis` a fourth time, before any confirmation verdict (ticket 19). This is a deviation
+  from the frozen code and is listed as one in the appendix. The block-0 scope is reported as a
+  sensitivity analysis (section 10).
+- **Why now.** No confirmation query has a verdict yet, and tickets 17 to 20 are still open, so no
+  block 1 or block 2 trial has been judged. Nobody has seen a result this choice could be fitted to.
+
+## Decision taken 2026-11-06: Hit@1 and Hit@3 join the metric comparison
+
+David decided that the metric comparison of section 5 (c) contrasts Hit@1 and Hit@3 with Hit@5, by
+the same within-query AUC and the same reading rule as the other metrics.
+
+- **Why.** Chapter 1 of the thesis compares Hit at 1, 3, 5 and 10. Hit@1 and Hit@3 ask whether a
+  gold chunk sits near the top of the five the generator reads, which links the metric comparison
+  to sub-question 2. Without this decision the thesis would have to call them exploratory.
+- **What changes.** `config.CUTOFFS` becomes (1, 3, 5, 10), so scoring adds hit@1 and hit@3 (and,
+  as a side effect, MRR, nDCG and Recall at 1 and 3, which no analysis uses). `stats.METRICS` adds
+  hit@1 and hit@3. Hit@5 stays the reference metric of (a), (b) and the stability check.
+- **What it costs.** Two more contrasts in (c). Each is read on its own interval, as before, with
+  no correction across metrics.
+- **The code follows in ticket 22.** `config.py` and `stats.py` are frozen, so the change moves the
+  tag together with the block decision above, before any confirmation verdict. It is listed as a
+  deviation in the appendix.
+- **Why now.** No confirmation query has a verdict yet, so no metric comparison has been seen.

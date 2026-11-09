@@ -84,7 +84,7 @@ per judge and no backup judge; only the panel as a whole must pass validation (�
 
 | slot | judge | family |
 |---|---|---|
-| 1 | gemma4:12b, tie-break (pilot: κ = 0.873 on val) | Gemma (Google) |
+| 1 | gemma4:12b, tie-break (pilot: α = 0.873 on val) | Gemma (Google) |
 | 2 | llama3.3:70b | Llama (Meta) |
 | 3 | mistral-small3.2:24b | Mistral |
 
@@ -94,21 +94,24 @@ favour Nemotron's answers.
 
 ### 1.3 Validation
 
-- On the 120 val items of the label sample (§3.2): κ of each judge and of the panel against the
-  human majority (§3.3). The panel must reach κ ≥ 0.667. κ against the author's labels alone is
+- **Agreement is Krippendorff's α** for nominal data, in every figure of this section and of §3.4
+  (decided 2026-10-31; reasons in [analysis-plan.md](analysis-plan.md), last section; code in
+  ticket 21).
+- On the 120 val items of the label sample (§3.2): α of each judge and of the panel against the
+  human majority (§3.3). The panel must reach α ≥ 0.667. α against the author's labels alone is
   reported next to it.
 - **If the panel fails,** two steps, fixed now:
-  1. gemma4:12b alone becomes the outcome if it reaches κ ≥ 0.667 on the same items. It is named
+  1. gemma4:12b alone becomes the outcome if it reaches α ≥ 0.667 on the same items. It is named
      in advance, not picked as the judge that scores best on val.
   2. If gemma4:12b fails too, the judge prompt is revised once on the 30 dev items and the panel
      is validated once more on the 120 val items. The thesis reports both rounds. If that fails
      as well, the rest of the run waits for a new decision.
-- **Per generator,** κ of the panel on that generator's 40 val items is reported. Only if the whole
+- **Per generator,** α of the panel on that generator's 40 val items is reported. Only if the whole
   95% CI lies below 0.667 does every conclusion that includes that generator carry a caveat: the
   judges are not shown to grade its answers reliably (decided 2026-10-16). A point estimate below
   0.667 alone triggers nothing, since 40 items leave about ±0.2.
-- Fleiss' κ among the three judges over every trial of the main run. It needs no human labels.
-- gemma4:12b alone is a sensitivity outcome. The pilot κ = 0.873 stays in the thesis as the pilot
+- α among the three judges over every trial of the main run. It needs no human labels.
+- gemma4:12b alone is a sensitivity outcome. The pilot α = 0.873 stays in the thesis as the pilot
   result, not as validation of this run.
 
 ### 1.4 Code
@@ -181,7 +184,7 @@ All decided 2026-10-16.
   0.20 is a judgement fixed now. evaluation-design.md §5.2 asks for the headroom CI first,
   because the ratio is unstable near 0 (Fieller 1954).
 - **Across generators, one check:** Kendall's τ between each pair of generators' rankings of the
-  10 block-0 embedding models by judge-correct share, with a query-bootstrap CI. New function:
+  embedding models of blocks 0–2 (decision 13; block 0 only before 2026-11-06) by judge-correct share, with a query-bootstrap CI. New function:
   `stats.ranking_agreement`. The generators rank the models alike if the lower CI bound of every
   pairwise τ is above 0. The τ values are reported. The hit/miss gap is part of each generator's
   main question and is shown side by side, not tested again.
@@ -232,8 +235,8 @@ earlier draft, which came to 320 labels.
   share of any other condition, because it sets the floor of every headroom share.
 - **Dev and val.** 10 dev and 40 val trials per generator: 30 dev and 120 val in total, split at
   random within the strata (seed `config.ANALYSIS_SEED`).
-- **Precision.** The panel's κ over the 120 val trials is the pre-registered check, as precise as
-  in the pilot. Per generator, κ rests on 40 val trials, about ±0.2 (evaluation-design.md §3.2
+- **Precision.** The panel's α over the 120 val trials is the pre-registered check, as precise as
+  in the pilot. Per generator, α rests on 40 val trials, about ±0.2 (evaluation-design.md §3.2
   gives ±0.20 at 50 trials), and is reported as descriptive.
 - **Dropped with the extra sets:** the verdict-stratified floor check (`nc_pos`, `nc_neg`) and the
   false-accept check on retriever trials (`retr_pos`). Oversampling No-Context inside the 150 is
@@ -254,7 +257,8 @@ Up to five people can label (confirmed 2026-10-16). Every rater labels the same 
   blind. Nobody discusses a val item before every rater is done.
 - **Sheets.** `annotate --make-rater NAME` writes `annotation_<NAME>.csv`: the items and item
   numbers of `annotation.csv` in an order shuffled per rater, with an empty `human_correct`.
-  Raters fill it in Excel or with `annotate --sheet`. They never get `annotation_key.csv`.
+  Raters label it in the terminal with the rater kit (`rater-kit/label.bat`, a PowerShell
+  script that needs nothing installed on Windows). They never get `annotation_key.csv`.
 - **Human majority.** For each item, the label most raters gave. It is the reference for judge
   validation (§1.3).
 
@@ -262,13 +266,13 @@ A rater needs about 3 hours for 150 items (the board's estimate of about 1 minut
 
 ### 3.4 What the labels report
 
-1. **Human agreement on the 120 val items.** Fleiss' κ among all raters, and the mean Cohen's κ
-   over every pair of raters.
-2. **Judge against humans on the 120 val items.** κ of the panel and of each judge against the
-   human majority. Next to it, the mean κ of the panel with each single rater, which compares
-   directly with the mean κ between two raters. A panel inside the human range agrees with people
+1. **Human agreement on the 120 val items.** α among all raters, and the mean α over every pair
+   of raters.
+2. **Judge against humans on the 120 val items.** α of the panel and of each judge against the
+   human majority. Next to it, the mean α of the panel with each single rater, which compares
+   directly with the mean α between two raters. A panel inside the human range agrees with people
    about as well as they agree with each other.
-3. **Per generator and per dataset,** the panel's κ on that part of the val trials, with the caveat
+3. **Per generator and per dataset,** the panel's α on that part of the val trials, with the caveat
    rule of §1.3.
 4. **One 2 × 2 table per generator**, human label against panel verdict. The thesis reads the
    false accepts by hand and sorts them by kind, as `judge-validation.md` did for the pilot labels.
@@ -282,6 +286,7 @@ Every CI is a query bootstrap, as in `agreement` today.
 | `arena/annotate.py` | `make_sample` draws the §3.2 sample into `annotation.csv`; generator, dataset and condition go only into `annotation_key.csv`. `make_rater` writes a rater sheet (§3.3). `interactive` takes a sheet name. `agreement` reads every rater sheet into one long table (item, rater, human_correct) and reports §3.4. New pure functions: `human_majority`, `fleiss_kappa`, `pairwise_kappa`. |
 | `arena/cli.py` | `annotate --sheet NAME` (default `annotation.csv`), `annotate --make-rater NAME` |
 | `docs/labelling-rule.md` | new: the one-page sheet for raters (§3.3) |
+| `rater-kit/label.bat`, `rater-kit/label.ps1` | new: the terminal labeller raters run on Windows without Python (§3.3) |
 | `docs/RUNNING-v2.md` | the labelling line points to `labelling-rule.md` |
 | `CONTEXT.md` | new term **Human majority**: the label most human raters gave on a trial; the reference for judge validation |
 
@@ -356,33 +361,40 @@ How the draw applies the rules (2026-10-18):
 
 - **Block 0** is the roster of spec §2: 10 embedding models.
 - **Block 1** is Qwen3-Embedding-4B and 8B (§5), plus the 9 drawn models: 11 embedding models.
-- **Block 2** runs only if §4.3 says so: 9 more models, drawn the same way from the cells, without
-  the models already drawn.
+- **Block 2:** 8 more models, drawn the same way from the cells, without the models already drawn
+  (drawn 2026-10-30; the cell T3 < 100M had none left). It always runs (decision 13).
 
 `EmbeddingSpec` gains `block: int`, `family: str` and `n_parameters: int`. `trials.parquet` gains
 `block`.
 
-### 4.3 The stopping rule
+### 4.3 The stability check (was: the stopping rule)
+
+Changed by decision 13 (2026-11-06): the check is reported and no longer decides whether block 2
+runs.
 
 - S = the repeated-measures correlation of Hit@5 with the panel verdict
   (`stats.predictive_validity(df, "hit@5")["r_rm"]`), on RepLiQA, per generator, over every
   retriever condition so far, with BM25.
-- S₀ uses block 0. S₁ uses blocks 0 and 1.
-- **Stop** if, for every generator, |S₁ − S₀| < 0.03 and the half-width of S₁'s 95% CI is below
-  0.05. **Otherwise** run block 2 and stop after it.
-- Report every block, whatever the rule decides.
+- S₀ uses block 0, S₁ blocks 0 and 1, S₂ blocks 0 to 2.
+- A block leaves the result **stable** if, for every generator, its S differs from the one before
+  by less than 0.03 and the half-width of its 95% CI is below 0.05.
+- In principle, blocks are added until one leaves the result stable. This thesis runs all three
+  and stops after block 2 whatever the check says. Report every block.
 
-S₀ already rests on 15,400 trials per generator (11 retriever conditions × 1,400), so the rule
-will most likely stop after block 1 (inference). The thresholds 0.03 and 0.05 are fixed now.
-Because the rule must hold for every generator, block 2 runs if any one generator's S still moves.
+S₀ already rests on 15,400 trials per generator (11 retriever conditions × 1,400), so S will most
+likely be stable after block 1 (inference). The thresholds 0.03 and 0.05 are fixed now.
 
-### 4.4 What the block may change
+### 4.4 What the blocks change
 
-Every pre-registered analysis of spec §9 stays on block 0. That includes the 9 confirmatory
-contrasts of board step 3. The block adds S₁, the size ladders (§5) and the embedding-space
-figures (§6), and costs the confirmatory tests no power. The judge never sees the condition, so the
-validation should carry over to the new models (inference). The thesis states it as a limitation;
-no labels are added per model.
+Changed by decision 13 (2026-11-06). Every pre-registered analysis of spec §9 uses the embedding
+models of all three blocks: the main question, the metric comparison, sub-question 1 with its
+contrasts against the best model (28 if all 29 models load), and the ranking agreement across
+generators. Sub-question 1 also reports S per block as a consistency check (analysis plan §6).
+The blocks also feed the size ladders (§5) and the embedding-space figures (§6). Block 0 alone is
+reported as a sensitivity analysis.
+
+The judge never sees the condition, so the validation should carry over to the new models
+(inference). The thesis states it as a limitation; no labels are added per model.
 
 ## 5. How is size compared?
 
@@ -465,7 +477,9 @@ document with an exploration query.
 | each generator | 25 (adds 11 from block 1) | 2 | 1,400 | 70,000 | 210,000 |
 | **three generators** | 25 | 2 | 1,400 | **210,000** | **630,000** |
 
-Block 2 would add 25,200 trials per generator: 75,600 trials and 226,800 verdicts.
+Block 2 always runs (decision 13). With its 8 models it adds 22,400 trials per generator (8 × 2 ×
+1,400): 67,200 trials and 201,600 verdicts, so the three generators come to 277,200 trials and
+831,600 verdicts (computed).
 
 Labels: every rater labels the 150 trials of §3.2, about 3 hours each. That is 450 labels with
 three raters and 750 with five.
@@ -486,7 +500,7 @@ Each model digest is recorded, as `manifest.py` does today
    No-Context oversampled (§3.2).
 5. **A fixed panel** of gemma4:12b, llama3.3:70b and mistral-small3.2:24b, with no entry test and
    no backup judge, and a two-step path if it fails validation (§1.2, §1.3).
-6. **Per-generator caveat** only when the whole κ interval lies below 0.667 (§1.3).
+6. **Per-generator caveat** only when the whole α interval lies below 0.667 (§1.3).
 7. **Every claim must hold for each generator;** the generators rank the models alike if every
    pairwise τ has a lower bound above 0; no third research question (§2.3).
 8. **Headroom rule:** below a lower bound of 0.20, a generator's sub-question is answered in
@@ -497,6 +511,17 @@ Each model digest is recorded, as `manifest.py` does today
     `prereg-analysis` (2026-10-18). With it: β_W is read against 0 and the SESOI, the MIRAGE
     replication prediction stays, there is no PPI correction of the verdicts, and the θ sensitivity
     is 0.6. The reasons are in that note.
+12. **Krippendorff's α replaces Cohen's κ** in judge validation (2026-10-31). The pass mark stays
+    0.667, which Krippendorff states for α only (§1.3; reasons in the analysis plan's last
+    section; code in ticket 21).
+13. **Every block always runs and enters every analysis** (2026-11-06). Blocks 1 and 2 run
+    whatever the data show. The main question, the metric comparison and sub-question 1 use the
+    embedding models of blocks 0–2. Sub-question 1 adds S per block as a consistency check. The
+    stopping rule becomes a reported stability check (§4.3, §4.4; reasons in the analysis plan's
+    last section; code in ticket 22).
+14. **Hit@1 and Hit@3 join the metric comparison** (2026-11-06). `config.CUTOFFS` becomes
+    (1, 3, 5, 10) and the metric comparison contrasts both with Hit@5 (analysis plan §5 (c) and
+    last section; code in ticket 22).
 
 ## 9. Order of work
 
@@ -514,7 +539,8 @@ Each model digest is recorded, as `manifest.py` does today
    (§1.3).
 9. Board step 11 for the rest: generate the confirmation queries and block 1 with all three
    generators, judge with the panel, score.
-10. Compute S₁ and decide on block 2 (§4.3).
+10. Generate and judge block 2 with all three generators, then compute S₀, S₁ and S₂ (§4.3,
+    decision 13).
 11. `geometry` and the analysis notebook.
 
 ## 10. What goes into the thesis?
@@ -524,10 +550,10 @@ detail goes to the appendix (decided 2026-10-16).
 
 | § | method | results | pages |
 |---|---|---|---|
-| 1 | the panel rule | panel κ, per-judge κ, Fleiss' κ | ~1 |
+| 1 | the panel rule | panel α, per-judge α, α among the judges | ~1 |
 | 2 | the three generators | hit/miss gap and headroom per generator, pairwise Kendall's τ | ~1.5 |
 | 3 | the labelling rule and the raters | human agreement, panel against the human majority, agreement per generator | ~0.5 |
-| 4 | the draw and the stopping rule | S₀, S₁, the decision | 0.5–1 |
+| 4 | the draw and the stability check | S₀, S₁, S₂, S per block for sub-question 1 | 0.5–1 |
 | 5 | the ladders | one ladder figure, one scatter | ~1 |
 | 6 | CKA | one heatmap figure, optional illustration | 0.5–1 |
 

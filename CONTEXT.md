@@ -106,5 +106,5 @@ The human label most raters gave on one trial of the label sample. It is the ref
 _Avoid_: consensus label, gold label
 
 **Judge validation**:
-Comparing verdicts with human labels on a stratified sample of trials. If agreement clears a threshold fixed in advance, the verdicts stand in for human labels on every trial, and the measured disagreement is the error margin.
+Comparing verdicts with human labels on a stratified sample of trials. If agreement, measured as Krippendorff's α, clears a threshold fixed in advance (0.667), the verdicts stand in for human labels on every trial, and the measured disagreement is the error margin.
 _Avoid_: judge agreement, judge evaluation

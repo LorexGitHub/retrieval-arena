@@ -106,10 +106,12 @@ standing cut order drops Pinecone first. Out of scope for v2.
 - One annotator (David), **blind** to condition and judge verdict, binary labels.
 - **Development set: 30 trials** for any judge-prompt tuning; **validation set: 120 untouched
   trials**, both stratified across all 13 conditions.
-- **Cohen's κ ≥ 0.667 floor, 0.80 target** (Krippendorff 2004), with a query-bootstrap CI;
-  percent agreement reported alongside, never alone (Thakur et al.).
+- **Krippendorff's α ≥ 0.667 floor, 0.80 target** (Krippendorff 2004), with a query-bootstrap CI;
+  percent agreement reported alongside, never alone (Thakur et al.). **Amendment (2026-10-31):**
+  α replaces Cohen's κ, because Krippendorff states both thresholds for α only (analysis plan,
+  last section).
 - **Test–retest:** the judge re-scores the validation set; identical-verdict rate reported.
-- If κ < 0.667: one more prompt revision on the development set; if it still fails, switch the
+- If α < 0.667: one more prompt revision on the development set; if it still fails, switch the
   judge to the hosted fallback and re-validate.
 
 ## 8. Which relevance labels do the retrieval metrics use? (#20)

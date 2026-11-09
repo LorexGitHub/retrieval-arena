@@ -41,5 +41,7 @@ answer that says the information is unknown or not in the text is incorrect.
 2. Label the `val` rows on your own. Do not discuss any `val` row until every rater has finished.
 3. Label every row. If you are unsure, decide by the rule above, not by how plausible the answer
    sounds.
-4. Fill the sheet in Excel, or in the terminal with
-   `python -m arena annotate --sheet annotation_<NAME>.csv`. Never open `annotation_key.csv`.
+4. Unzip the folder you received, then double-click `label.bat` to label in a terminal window. If
+   Windows shows "Windows protected your PC", click **More info**, then **Run anyway**. Every answer
+   is saved at once, so you can close the window and continue later. When every row is labelled,
+   send `annotation_<NAME>.csv` back.
