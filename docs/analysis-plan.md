@@ -205,6 +205,8 @@ All from §2.3, decided 2026-10-16.
 These are labelled as such in the thesis:
 
 - the sensitivity condition `minilm-l12-512`
+- sub-question 1 with `minilm-l12-512` in place of `minilm-l12`: S, or Q_best − Q_worst below
+  0.20, pooled and in block 0 (decision of 2026-11-10)
 - θ = 0.6 and the original annotation
 - token recall and ROUGE-L as outcomes
 - gemma4:12b alone
@@ -393,4 +395,27 @@ Section 5 (e) adds a descriptive check of why β_W differs between the datasets.
   the other four chunks may distract.
 - **No frozen file changes.** Every quantity comes from frozen functions (`stats.replication`,
   `stats.saturation`) or plain means over the trials, computed in the notebook, so the tag
+  `prereg-analysis` does not move for this decision.
+
+## Decision taken 2026-11-10: sub-question 1 with MiniLM-L12 at 512 tokens
+
+Section 10 adds sub-question 1 with `minilm-l12-512` in place of `minilm-l12`: S, or Q_best −
+Q_worst below a headroom lower bound of 0.20, pooled over blocks 0–2 and in block 0 alone. It is a
+sensitivity analysis. The confirmatory S of section 6 still uses MiniLM-L12 at its native 128 tokens.
+
+- **Why.** On the test run (2026-11-09) MiniLM-L12 was the worst block-0 model on both datasets, and
+  its truncation of 250-word chunks drove most of block 0's spread on RepLiQA. With
+  `minilm-l12-512` in its place, S fell from 0.41–0.50 to 0.15–0.21 per generator, and the spread
+  in points from 0.26–0.33 to 0.09–0.14. On MIRAGE nothing changed: MiniLM-L12 stayed the worst at
+  512 tokens (S 0.12–0.15 against 0.12–0.16). Without the analysis, a reader cannot tell how much of
+  block 0's S comes from one model's input length rather than from the choice of model.
+- **Pooled and block 0.** Over all three blocks MiniLM-L12 was not the worst model on the test run:
+  gemma-2b-embeddings reached 0.15 accuracy on RepLiQA and 0.10 on MIRAGE (mean over generators)
+  against MiniLM-L12's 0.53 and 0.73. The swap should therefore change the pooled S little, and block 0's S
+  most. Both are reported.
+- **How.** The notebook (§6) drops the `minilm-l12` trials, relabels the `minilm-l12-512` trials as
+  `minilm-l12`, and runs `stats.headroom` on the result, once on all blocks and once on block 0.
+- **Seen before the decision.** The test-run values above (report `research/first-hpc-run.md`
+  §4.5). The analysis is a sensitivity analysis and changes no confirmatory reading.
+- **No frozen file changes.** `stats.headroom` is frozen and used as it is, so the tag
   `prereg-analysis` does not move for this decision.
