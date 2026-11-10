@@ -118,6 +118,13 @@ Resampling unit is the query: cluster bootstrap with 5,000 draws, percentile int
   own and the CI is that of the difference of the draws. *Confirmed* if the 95% CI of
   MIRAGE − RepLiQA lies below 0, *contradicted* if above 0, otherwise *inconclusive*
   (`stats.replication`). P(correct | miss) is reported per dataset next to No-Context.
+- **(e) Mechanism behind (d)**, descriptive, added after the test run (decision of 2026-11-10).
+  Per dataset and generator on the confirmation queries: No-Context and Oracle correctness,
+  P(correct | Hit@5) and P(correct | miss) over the retriever trials, and each rank's difference
+  to rank 1 from `stats.saturation`. The reason (d) gives is supported if P(correct | miss) and
+  No-Context are higher on MIRAGE than on RepLiQA. If P(correct | Hit@5) is lower on MIRAGE
+  instead, a hit helps less there, and the rank differences show how much of that comes from gold
+  chunks below rank 1 (notebook §11).
 - **Descriptive:** the pooled, within-query and between-query associations of
   `stats.predictive_validity` (Pearson r, Kendall τ-b, rmcorr, within/between slopes, R², ICC).
   Also the share of queries whose metric varies across conditions. Metrics are not ranked by ΔR².
@@ -366,3 +373,24 @@ the estimator that subtracted each query's mean correctness and averaged per ran
 - **The code follows in ticket 23.** `stats.py` is frozen. The change moves the tag
   `prereg-analysis` together with tickets 21 and 22, before any confirmation verdict (ticket 19).
   It is listed as a deviation in the appendix.
+
+## Decision taken 2026-11-10: a mechanism check beside the replication prediction
+
+Section 5 (e) adds a descriptive check of why β_W differs between the datasets. The prediction in
+(d), its reason, its reading rule and the text of 1.3 and 3.6 stay as they are.
+
+- **Why.** The prediction rests on one mechanism: the generators know more MIRAGE answers, so a
+  miss costs less there. On the test run (2026-11-09) the prediction held for two generators, but
+  the mechanism did not: P(correct | miss) was 0.08–0.10 on MIRAGE against 0.14–0.25 on RepLiQA,
+  and No-Context was lower on MIRAGE for every generator. β_W was smaller because P(correct |
+  Hit@5) was lower on MIRAGE (0.83–0.89 against 0.93–0.96). A confirmed prediction alone would
+  credit the wrong mechanism, so the thesis reports the check beside it.
+- **Seen before the decision.** The test-run values above, and the rank differences on MIRAGE
+  (−0.05 to −0.13 for ranks 2–5 against rank 1, within-query; under −0.06 on RepLiQA).
+  Oracle was about 0.95 on both datasets. Gold chunks below rank 1 were about as frequent on both
+  (27–28% of hits), so the rank differences account for only part of the gap in P(correct |
+  Hit@5). The rest is a hit at rank 1 doing worse on MIRAGE (0.88–0.92 against 0.94–0.97), where
+  the other four chunks may distract.
+- **No frozen file changes.** Every quantity comes from frozen functions (`stats.replication`,
+  `stats.saturation`) or plain means over the trials, computed in the notebook, so the tag
+  `prereg-analysis` does not move for this decision.
