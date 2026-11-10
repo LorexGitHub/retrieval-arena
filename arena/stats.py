@@ -126,7 +126,10 @@ def _fe_ols(Z: np.ndarray, y: np.ndarray, W: np.ndarray) -> tuple[np.ndarray, np
     XX = np.einsum("qkp,qkr->qpr", Z, Z)
     Xy = np.einsum("qkp,qk->qp", Z, y)
     point = np.linalg.solve(XX.sum(0), Xy.sum(0))
-    boots = np.linalg.solve(np.einsum("bq,qpr->bpr", W, XX), np.einsum("bq,qp->bp", W, Xy)[..., None])[..., 0]
+    A, b = np.einsum("bq,qpr->bpr", W, XX), np.einsum("bq,qp->bp", W, Xy)
+    full = np.linalg.matrix_rank(A) == A.shape[-1]   # a resample can lose a regressor's within-query variation
+    boots = np.full(b.shape, np.nan)
+    boots[full] = np.linalg.solve(A[full], b[full][..., None])[..., 0]
     return point, boots
 
 
@@ -609,42 +612,52 @@ def _pava(y: np.ndarray, w: np.ndarray) -> np.ndarray:
 def saturation(df: pd.DataFrame, outcome: str = PRIMARY, k: int = 5, sesoi: float = SESOI,
                n_boot: int = 2000, seed: int = 0) -> pd.DataFrame:
     """Query-adjusted answer quality per rank of the first gold chunk (1..k, 'miss'), the isotonic
-    curve, and a TOST of every level against rank 1 (evaluation-design.md §5.3)."""
+    curve, and a TOST of every level against rank 1 (evaluation-design.md §5.3).
+
+    The level effects are within-query (fixed-effects) estimates against rank 1, as `_fe_ols` gives
+    β_W; `mean_adj` adds a constant that makes their trial-weighted mean the observed mean
+    (ticket 23: subtracting query means and averaging per level pushed late hits in miss-heavy
+    queries up)."""
     _check_one_generator(df)
     t = df[_retriever_trials(df)].dropna(subset=[outcome]).copy()
     t["level"] = t.first_gold_rank.where(t.first_gold_rank <= k).fillna(k + 1).astype(int)  # k+1 = miss
-    grand = t[outcome].mean()
-    t["y_adj"] = t[outcome] - t.groupby("query_id")[outcome].transform("mean") + grand
     levels = list(range(1, k + 2))
-    qids = t.query_id.unique()
-    groups = {q: g for q, g in t.groupby("query_id")[["level", "y_adj"]]}
+    y = wide(t, outcome)
+    Y, lv = y.to_numpy(float), wide(t, "level").to_numpy()
+    seen = ~np.isnan(Y)
 
-    def level_means(sample_q):
-        g = pd.concat([groups[q] for q in sample_q])
-        s = g.groupby("level").y_adj.agg(["mean", "size"])
-        return s.reindex(levels)
+    def within(a):
+        """Demeaned over each query's trials; cells without a trial stay 0."""
+        m = seen.reshape(seen.shape + (1,) * (a.ndim - 2))
+        a = np.where(m, a, 0.0)
+        return np.where(m, a - a.sum(1, keepdims=True) / m.sum(1, keepdims=True), 0.0)
 
-    base = level_means(qids)
-    rng = np.random.default_rng(seed)
-    boots = np.full((n_boot, len(levels)), np.nan)
-    for i in range(n_boot):
-        bm = level_means(rng.choice(qids, len(qids), replace=True))["mean"].to_numpy()
-        boots[i] = bm
+    # rank 1 is the reference; another level is estimable only if it varies within some query
+    present = [1] + [l for l in levels[1:] if within((lv == l).astype(float)).any()]
+    D = np.stack([lv == l for l in present], axis=-1).astype(float)       # queries × conditions × levels
+    W = _weights(y.index.to_numpy(), n_boot, seed)
+    point, boots = _fe_ols(within(D[..., 1:]), within(Y), W)
+    beta = np.concatenate([[0.0], point])
+    beta_b = np.concatenate([np.zeros((n_boot, 1)), boots], axis=1)
+    # the constant: trial-weighted mean of the level means = observed mean correctness
+    counts, ysum, n_q = D.sum(1), np.where(seen, Y, 0.0).sum(1), seen.sum(1)
+    const = (ysum.sum() - counts.sum(0) @ beta) / n_q.sum()
+    const_b = (W @ ysum - np.einsum("bl,bl->b", W @ counts, beta_b)) / (W @ n_q)
+    level_mean, level_mean_b = const + beta, const_b[:, None] + beta_b
+    n = counts.sum(0)
     # isotonic over quality order miss < k < ... < 1
-    order = levels[::-1]
-    m, n = base.loc[order, "mean"].to_numpy(), base.loc[order, "size"].fillna(0).to_numpy()
-    ok = ~np.isnan(m)
-    iso = np.full(len(order), np.nan)
-    iso[ok] = _pava(m[ok], n[ok])
-    iso = dict(zip(order, iso))
+    iso = dict(zip(present[::-1], _pava(level_mean[::-1], n[::-1])))
     rows = []
-    for j, lv in enumerate(levels):
-        diff = boots[:, j] - boots[:, 0]
-        lo90, hi90 = ci(diff, 0.90) if j else [0.0, 0.0]
-        rows.append({"level": "miss" if lv == k + 1 else lv, "n_trials": int(base.loc[lv, "size"]) if not np.isnan(base.loc[lv, "size"]) else 0,
-                     "mean_adj": base.loc[lv, "mean"], "ci95": ci(boots[:, j]), "isotonic": iso[lv],
-                     "diff_vs_rank1": base.loc[lv, "mean"] - base.loc[1, "mean"], "diff_ci90": [lo90, hi90],
-                     "equivalent_to_rank1": bool(-sesoi < lo90 and hi90 < sesoi) if j else True})
+    for level in levels:
+        r = {"level": "miss" if level == k + 1 else level, "n_trials": int((t.level == level).sum()), "mean_adj": np.nan, "ci95": [np.nan, np.nan],
+             "isotonic": np.nan, "diff_vs_rank1": np.nan, "diff_ci90": [np.nan, np.nan], "equivalent_to_rank1": False}
+        if level in present:
+            j = present.index(level)
+            lo90, hi90 = ci(beta_b[:, j], 0.90) if j else [0.0, 0.0]
+            r |= {"mean_adj": level_mean[j], "ci95": ci(level_mean_b[:, j]),
+                  "isotonic": iso[level], "diff_vs_rank1": beta[j], "diff_ci90": [lo90, hi90],
+                  "equivalent_to_rank1": bool(-sesoi < lo90 and hi90 < sesoi) if j else True}
+        rows.append(r)
     out = pd.DataFrame(rows)
     eq = [r["level"] for r in rows if r["level"] != "miss" and r["equivalent_to_rank1"]]
     # saturation level: the worst rank r* such that every rank 1..r* is equivalent to rank 1

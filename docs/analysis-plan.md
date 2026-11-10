@@ -154,7 +154,8 @@ Confirmatory, on all 1,400 queries, per dataset and per generator.
 
 Exploratory (`stats.saturation`): query-adjusted correctness per rank of the first gold chunk
 (1–5, miss), the isotonic curve, and the 90% CI of each level's difference to rank 1 (TOST at
-SESOI 0.05). No single saturation level is declared.
+SESOI 0.05). No single saturation level is declared. The differences to rank 1 are within-query
+(fixed-effects) estimates (decision of 2026-11-10).
 
 ## 8. Three generators
 
@@ -340,3 +341,28 @@ the same within-query AUC and the same reading rule as the other metrics.
   tag together with the block decision above, before any confirmation verdict. It is listed as a
   deviation in the appendix.
 - **Why now.** No confirmation query has a verdict yet, so no metric comparison has been seen.
+
+## Decision taken 2026-11-10: sub-question 2 by the within (fixed-effects) estimator
+
+`stats.saturation` estimates each rank's difference to rank 1 by OLS on within-query demeaned
+correctness and rank dummies (rank 1 the reference), as β_W is estimated in section 5. It replaces
+the estimator that subtracted each query's mean correctness and averaged per rank.
+
+- **Why.** The old estimator is biased when misses cluster in some queries. Such a query has a low
+  mean, so its few late hits are pushed up. On the test run (exploration queries, 2026-11-09) it put
+  ranks 2–5 above rank 1 (RepLiQA, qwen: +0.050 to +0.108) and halved the miss effect (−0.456
+  against −0.840). A synthetic set with known rank effects shows the same bias, and the new
+  estimator recovers the effects (`tests/test_stats_judge.py`).
+- **What stays.** The query cluster bootstrap, now the same resampling as for β_W; the 95% CI of
+  each level; the 90% CI of its difference to rank 1 and the TOST at SESOI 0.05; the isotonic
+  curve, fitted to the fixed-effects levels weighted by trial count; the output columns. The
+  level means are the fixed-effects differences plus one constant, set so that their
+  trial-weighted mean equals the observed mean correctness.
+- **What it does to the numbers.** On the test run, RepLiQA qwen gives −0.007, −0.030, −0.054,
+  −0.039 for ranks 2–5 and −0.840 for a miss; MIRAGE qwen gives −0.053, −0.082, −0.126, −0.099
+  and −0.754.
+- **Seen before the decision.** The test-run curve under both estimators. The section remains
+  exploratory and declares no saturation level, so no claim depends on the choice.
+- **The code follows in ticket 23.** `stats.py` is frozen. The change moves the tag
+  `prereg-analysis` together with tickets 21 and 22, before any confirmation verdict (ticket 19).
+  It is listed as a deviation in the appendix.

@@ -114,6 +114,30 @@ def test_block_1_stays_out_of_every_pre_registered_analysis():
     assert stats.saturation(df, n_boot=20).n_trials.sum() == 11 * 100
 
 
+RANK_EFFECT = {1: 0.0, 2: -0.05, 3: -0.10, 4: -0.15, 5: -0.20, "miss": -0.60}
+
+
+def _rank_effects(n_q=4000, seed=0):
+    """Correctness = query base + rank effect. Queries that are hard to retrieve get more misses and
+    later hits, as on the test run, so the query mean is dominated by misses where hits are late."""
+    rng = np.random.default_rng(seed)
+    rows = []
+    for q in range(n_q):
+        base, retrievable = rng.uniform(0.65, 0.95), rng.random()
+        for c in BLOCK_0 + ["bm25"]:
+            rank = 1 + rng.binomial(4, 1 - retrievable) if rng.random() < 0.1 + 0.85 * retrievable else None
+            p = base + RANK_EFFECT[rank or "miss"]
+            rows.append({"query_id": f"q{q}", "condition": c, "kind": config.condition_kind(c),
+                         "block": 0, "first_gold_rank": rank or np.nan,
+                         "judge_correct": float(rng.random() < p)})
+    return pd.DataFrame(rows)
+
+
+def test_saturation_recovers_rank_effects_when_misses_cluster_in_queries():
+    sat = stats.saturation(_rank_effects(), n_boot=20).set_index("level")
+    assert sat.diff_vs_rank1.to_dict() == pytest.approx(RANK_EFFECT, abs=0.04)
+
+
 def test_minilm_l12_512_is_reported_on_one_line_against_minilm_l12():
     """Board step 3: the within-model contrast, P(hit) 0.5 at 128 tokens against 0.9 at 512."""
     df = _synthetic(300, quality={"minilm-l12": 0.5, "minilm-l12-512": 0.9, "bm25": 0.6})
