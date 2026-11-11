@@ -83,6 +83,27 @@ def test_the_load_check_reports_a_model_that_does_not_load():
     assert not out["ok"] and out["error"] == "OSError: no such revision"
 
 
+def _unit(rng, shape):
+    v = rng.standard_normal(shape).astype(np.float32)
+    return v / np.linalg.norm(v, axis=1, keepdims=True)
+
+
+@pytest.mark.parametrize("copy_id, ok", [("y/copy", False), ("x/a", True)])
+def test_the_load_check_stops_on_one_model_under_two_names(monkeypatch, capsys, copy_id, ok):
+    """The guard compares models with different Hugging Face ids (first-hpc-run-problems.md, problem 5)."""
+    from arena import cli
+    rng = np.random.default_rng(0)
+    same, other = _unit(rng, (200, 16)), _unit(rng, (200, 16))
+    specs = [config.EmbeddingSpec(k, h, revision="fake", family="fake", n_parameters=1)
+             for k, h in (("a", "x/a"), ("copy", copy_id), ("b", "z/b"))]
+    vecs = {"a": same, "copy": same, "b": other}
+    real = retrieve.load_and_encode
+    monkeypatch.setattr(retrieve, "load_and_encode",
+                        lambda spec, **kw: real(spec, lambda s: _Encoder(vecs[s.key]), **kw))
+    assert cli._check_embeddings(specs, probes=[f"chunk {i}" for i in range(200)]) is ok
+    out = capsys.readouterr().out
+    assert ("DUPLICATE" in out and "copy" in out.split("DUPLICATE")[1]) is not ok
+
 def test_vectors_are_normalised_in_float32_whatever_the_model_dtype(monkeypatch):
     """A bfloat16 model's own normalisation leaves norms off by about 0.4 %; the encoder renormalises."""
     rough = (np.random.default_rng(0).standard_normal((3, 64)) * 3).astype(np.float16)

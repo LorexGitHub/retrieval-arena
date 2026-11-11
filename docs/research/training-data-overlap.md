@@ -102,7 +102,7 @@ Source: MTEB model metadata (`mteb` 2.26.31, `release_date` and `training_datase
 | Qwen3-Embedding-4B, -8B | 1 | 2025-06-05 | yes | same paper |
 | granite-embedding-small-english-r2 | 1 | **2025-08-15** | yes | paper: all tasks zero-shot "except for NQ, Hotpot, FEVER" ([2508.21085][granite-emb]) |
 | Tarka-Embedding-150M-V1 | 2 | **2025-11-04** | MTEB says yes; card unverifiable | card: distilled from embeddinggemma-300m on 2B tokens of unlabelled text from unnamed "open source datasets" |
-| MongoDB/mdbr-leaf-mt | 2 | **2025-08-27** | – | distilled from a teacher model ([2509.12539][leaf]); no QA training set named |
+| MongoDB/mdbr-leaf-mt | 1 | **2025-08-27** | – | distilled from a teacher model ([2509.12539][leaf]); no QA training set named |
 | codefuse-ai/F2LLM-v2-8B | 2 | **2026-03-09** | yes | the released training data (`codefuse-ai/F2LLM-v2`, 502 files) has `natural_questions`, `triviaqa`, `hotpotqa` |
 | other block 1 and 2 models | 1, 2 | 2019-11 to 2025-02 | varies | MTEB metadata only |
 

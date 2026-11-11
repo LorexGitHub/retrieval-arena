@@ -17,7 +17,7 @@ sentence_croissant_alpha_v0.2	manu/sentence_croissant_alpha_v0.2	4610b8cea65d7dd
 	deepvk/USER-bge-m3	0cc6cfe48e260fb0474c753087a69369e88709ae	359026688	0.4655	T2 100M-1B	BAAI/bge-m3	not reached: cell filled by Tarka-AIR/Tarka-Embedding-150M-V1	
 rubert-tiny-turbo	sergeyzh/rubert-tiny-turbo	8ce0cf757446ce9bb2d5f5a4ac8103c7a1049054	29200000	0.1862	T1 < 100M	cointegrated/rubert-tiny2	chosen for block 2	2
 	Alibaba-NLP/gte-Qwen2-1.5B-instruct	c6c1b92f4a3e1b92b326ad29dd3c8433457df8dd	1543268864	0.5025	T2 > 1B		not reached: cell filled by manu/sentence_croissant_alpha_v0.2	
-slx-v0.1	brahmairesearch/slx-v0.1	688c83fd1a7f34b25575a2bc26cfd87c11b4ce71	22713216	0.4292	T2 < 100M		chosen	1
+	brahmairesearch/slx-v0.1	688c83fd1a7f34b25575a2bc26cfd87c11b4ce71	22713216	0.4292	T2 < 100M		skipped: a copy of roster model all-MiniLM-L6-v2: same top-10 lists and scores on every query, linear CKA 1.000 (first HPC run, 2026-11-09)	
 	jinaai/jina-embeddings-v5-text-small	dd76d535f5447ca3897a9c893fb1e612ead98192	596049920	0.6007	T3 100M-1B	Qwen/Qwen3-0.6B	not reached: cell filled by nomic-ai/nomic-embed-text-v2-moe	
 	avsolatorio/GIST-large-Embedding-v0	7831200e2f7819b994490c091cf3258a2b821f0c	335141888	0.5452	T3 100M-1B		not reached: cell filled by nomic-ai/nomic-embed-text-v2-moe	
 	jinaai/jina-embeddings-v2-base-en	6e85f575bc273f1fd840a658067d0157933c83f0	137368320	0.2668	T1 100M-1B	jina-bert-base-en-v1	not reached: cell filled by Omartificial-Intelligence-Space/Arabic-MiniLM-L12-v2-all-nli-triplet	
@@ -38,14 +38,14 @@ granite-embedding-small-english-r2	ibm-granite/granite-embedding-small-english-r
 	NovaSearch/stella_en_1.5B_v5	d03be74b361d4eb24f42a2fe5bd2e29917df4604	1540000000	0.5242	T2 > 1B		not reached: cell filled by manu/sentence_croissant_alpha_v0.2	
 	KiteFishAI/Nano-Em1-0.6B-v2.1	abc564a007cc237cfc2bb0550da22c5753e5db2b	596049920	0.4663	T2 100M-1B	Qwen/Qwen3-0.6B	not reached: cell filled by Tarka-AIR/Tarka-Embedding-150M-V1	
 inf-retriever-v1-1.5b	infly/inf-retriever-v1-1.5b	c9c05c2dd50707a486966ba81703021ae2094a06	1543268864	0.6083	T3 > 1B	Alibaba-NLP/gte-Qwen2-1.5B-instruct	chosen	1
-mdbr-leaf-mt	MongoDB/mdbr-leaf-mt	66c47ba6d753efc208d54412b5af6c744a39a4df	22713216	0.5138	T2 < 100M	nreimers/MiniLM-L6-H384-uncased	chosen for block 2	2
+mdbr-leaf-mt	MongoDB/mdbr-leaf-mt	66c47ba6d753efc208d54412b5af6c744a39a4df	22713216	0.5138	T2 < 100M	nreimers/MiniLM-L6-H384-uncased	chosen	1
 	GritLM/GritLM-8x7B	7f089b13e3345510281733ca1e6ff871b5b4bc76	57920000000	0.5246	T2 > 1B		not reached: cell filled by manu/sentence_croissant_alpha_v0.2	
 	Mihaiii/Bulbasaur	6876f839e18ae36224049a41194a431953f08747	17389824	0.3696	T1 < 100M	Mihaiii/dwsdwass	not reached: cell filled by sergeyzh/rubert-tiny-turbo	
-	jinaai/jina-embedding-s-en-v1	5ac6cd473e2324c6d5f9e558a6a9f65abb57143e	35330816	0.4167	T2 < 100M	google-t5/t5-small	not reached: cell filled by MongoDB/mdbr-leaf-mt	
+jina-embedding-s-en-v1	jinaai/jina-embedding-s-en-v1	5ac6cd473e2324c6d5f9e558a6a9f65abb57143e	35330816	0.4167	T2 < 100M	google-t5/t5-small	chosen for block 2	2
 	cointegrated/rubert-tiny	5441c5ea8026d4f6d7505ec004845409f1259fb1	11900000	0.0631	T1 < 100M	google-bert/bert-base-multilingual-cased	not reached: cell filled by sergeyzh/rubert-tiny-turbo	
 	Omartificial-Intelligence-Space/Marbert-all-nli-triplet-Matryoshka	ecf3274e164f057c4a3dd70691cae0265d87a9d0	162841344	0.0468	T1 100M-1B	UBC-NLP/MARBERTv2	not reached: cell filled by Omartificial-Intelligence-Space/Arabic-MiniLM-L12-v2-all-nli-triplet	
-	ibm-granite/granite-embedding-30m-english	eddbb57470f896b5f8e2bfcb823d8f0e2d2024a5	30295296	0.5182	T2 < 100M		not reached: cell filled by MongoDB/mdbr-leaf-mt	
-	GeoGPT-Research-Project/GeoEmbedding	29803c28ea7ef6871194a8ebc85ad7bfe174928e	7110660096	0.6091	T3 > 1B		skipped: remote code fails to load: MistralDualModel has no attribute _update_causal_mask (transformers 4.57, as requirements-v2.txt allows; HPC load check 2026-10-31)	
+	ibm-granite/granite-embedding-30m-english	eddbb57470f896b5f8e2bfcb823d8f0e2d2024a5	30295296	0.5182	T2 < 100M		not reached: cell filled by jinaai/jina-embedding-s-en-v1	
+	GeoGPT-Research-Project/GeoEmbedding	29803c28ea7ef6871194a8ebc85ad7bfe174928e	7110660096	0.6091	T3 > 1B		skipped: remote code fails to load: MistralDualModel has no attribute _update_causal_mask (transformers >=4.56,<5 of requirements-v2.txt; HPC load check 2026-10-31)	
 	intfloat/multilingual-e5-large-instruct	baa7be480a7de1539afce709c8f13f833a510e0a	560000000	0.5347	T2 100M-1B	FacebookAI/xlm-roberta-large	not reached: cell filled by Tarka-AIR/Tarka-Embedding-150M-V1	
 	ibm-granite/granite-embedding-english-r2	6e7b8ce0e76270394ac4669ba4bbd7133b60b7f9	149014272	0.5643	T3 100M-1B		not reached: cell filled by nomic-ai/nomic-embed-text-v2-moe	
 	GritLM/GritLM-7B	13f00a0e36500c80ce12870ea513846a066004af	7240000000	0.5495	T3 > 1B		skipped: no sentence-transformers config (modules.json) at cb7f7ffb99c0c24ca2c325d798d7ef5c455d5339	
@@ -73,15 +73,15 @@ f2llm-v2-8b	codefuse-ai/F2LLM-v2-8B	5ac7d57351026337281e8e6a23e05cce16e79415	756
 	ICT-TIME-and-Querit/ICT-TIME-and-Querit-embedding-v1	250cb18f3676bb942a3caf0ec390cf26458227b5	4021774336	0.5937	T3 > 1B	Qwen/Qwen3-4B	not reached: cell filled by codefuse-ai/F2LLM-v2-8B	
 	google/embeddinggemma-300m	64614b0b8b64f0c6c1e52b07e4e9a4e8fe4d2da2	307581696	0.5569	T3 100M-1B		not reached: cell filled by nomic-ai/nomic-embed-text-v2-moe	
 	Mihaiii/Venusaur	0dc817f0addbb7bab8feeeeaded538f9ffeb3419	15615360	0.2524	T1 < 100M	Mihaiii/test14	not reached: cell filled by sergeyzh/rubert-tiny-turbo	
-	avsolatorio/NoInstruct-small-Embedding-v0	b38747000553d8268915c95a55fc87e707c9aadd	33360000	0.5371	T2 < 100M		not reached: cell filled by MongoDB/mdbr-leaf-mt	
+	avsolatorio/NoInstruct-small-Embedding-v0	b38747000553d8268915c95a55fc87e707c9aadd	33360000	0.5371	T2 < 100M		not reached: cell filled by jinaai/jina-embedding-s-en-v1	
 	NovaSearch/jasper_en_vision_language_v1	d6330ce98f8a0d741e781df845904c9484f00efa	1564914432	0.5605	T3 > 1B		not reached: cell filled by codefuse-ai/F2LLM-v2-8B	
 	sdadas/mmlw-e5-base	f10628ed55b5ec400502aff439bd714a6da0af30	278043648	0.4021	T1 100M-1B	intfloat/multilingual-e5-base	not reached: cell filled by Omartificial-Intelligence-Space/Arabic-MiniLM-L12-v2-all-nli-triplet	
 	sdadas/mmlw-e5-large	5c143fb045ebed664fd85b43fc45155999eb110f	559890432	0.4137	T2 100M-1B	intfloat/multilingual-e5-large	not reached: cell filled by Tarka-AIR/Tarka-Embedding-150M-V1	
-	Mihaiii/Ivysaur	65914d976f45beb4bda7485c39d88865b4ce6554	22713216	0.4583	T2 < 100M	Mihaiii/jhjghjgh	not reached: cell filled by MongoDB/mdbr-leaf-mt	
+	Mihaiii/Ivysaur	65914d976f45beb4bda7485c39d88865b4ce6554	22713216	0.4583	T2 < 100M	Mihaiii/jhjghjgh	not reached: cell filled by jinaai/jina-embedding-s-en-v1	
 	Kingsoft-LLM/QZhou-Embedding	f1e6c03ee3882e7b9fa5cec91217715272e433b8	7070619136	0.6712	T3 > 1B		not reached: cell filled by codefuse-ai/F2LLM-v2-8B	
 	DeepPavlov/rubert-base-cased-sentence	78b5122d6365337dd4114281b0d08cd1edbb3bc8	107000000	0.0334	T1 100M-1B		not reached: cell filled by Omartificial-Intelligence-Space/Arabic-MiniLM-L12-v2-all-nli-triplet	
 sgpt-bloom-7b1-msmarco	bigscience/sgpt-bloom-7b1-msmarco	dc579f3d2d5a0795eba2049e16c3e36c74007ad3	7068205056	0.3945	T1 > 1B	/gpfsscratch/rech/six/commun/commun/experiments/muennighoff/bloomckpt/6b3/bloom-7b1	chosen for block 2	2
-	avsolatorio/GIST-small-Embedding-v0	d6c4190f9e01b9994dc7cac99cf2f2b85cfb57bc	33360000	0.5200	T2 < 100M		not reached: cell filled by MongoDB/mdbr-leaf-mt	
+	avsolatorio/GIST-small-Embedding-v0	d6c4190f9e01b9994dc7cac99cf2f2b85cfb57bc	33360000	0.5200	T2 < 100M		not reached: cell filled by jinaai/jina-embedding-s-en-v1	
 	consciousAI/cai-lunaris-text-embeddings	8332c464d13505968ff7a6e2213f36fd8730b4c7	335141888	0.2600	T1 100M-1B	/root/.cache/torch/sentence_transformers/intfloat_e5-large-v2	not reached: cell filled by Omartificial-Intelligence-Space/Arabic-MiniLM-L12-v2-all-nli-triplet	
 	Linq-AI-Research/Linq-Embed-Mistral	0c1a0b0589177079acc552433cad51d7c9132379	7110660096	0.6014	T3 > 1B	intfloat/e5-mistral-7b-instruct	not reached: cell filled by codefuse-ai/F2LLM-v2-8B	
 	jinaai/jina-embedding-b-en-v1	32aa658e5ceb90793454d22a57d8e3a14e699516	109628544	0.4638	T2 100M-1B	google-t5/t5-base	not reached: cell filled by Tarka-AIR/Tarka-Embedding-150M-V1	
@@ -106,11 +106,11 @@ sgpt-bloom-7b1-msmarco	bigscience/sgpt-bloom-7b1-msmarco	dc579f3d2d5a0795eba2049
 	sergeyzh/LaBSE-ru-turbo	1940b046c6b5e125df11722b899130329d0a46da	129000000	0.3418	T1 100M-1B	cointegrated/LaBSE-en-ru	not reached: cell filled by Omartificial-Intelligence-Space/Arabic-MiniLM-L12-v2-all-nli-triplet	
 	Omartificial-Intelligence-Space/Arabic-labse-Matryoshka	ee6d5e33c78ed582ade47fd452a74ea52aa5bfe2	470926848	0.2421	T1 100M-1B	sentence-transformers/LaBSE	not reached: cell filled by Omartificial-Intelligence-Space/Arabic-MiniLM-L12-v2-all-nli-triplet	
 	Omartificial-Intelligence-Space/Arabic-all-nli-triplet-Matryoshka	1ca467cc576bd76666a4d21b24ee43afa914dd10	278043648	0.3380	T1 100M-1B	sentence-transformers/paraphrase-multilingual-mpnet-base-v2	not reached: cell filled by Omartificial-Intelligence-Space/Arabic-MiniLM-L12-v2-all-nli-triplet	
-	ibm-granite/granite-embedding-97m-multilingual-r2	c61e626a6255c490879d0af885078b61929d51f6	97441152	0.5009	T2 < 100M		not reached: cell filled by MongoDB/mdbr-leaf-mt	
+	ibm-granite/granite-embedding-97m-multilingual-r2	c61e626a6255c490879d0af885078b61929d51f6	97441152	0.5009	T2 < 100M		not reached: cell filled by jinaai/jina-embedding-s-en-v1	
 	omarelshehy/arabic-english-sts-matryoshka	763d116fbe8bf7883c64635c862feeaa3768bb64	559890432	0.1574	T1 100M-1B	FacebookAI/xlm-roberta-large	not reached: cell filled by Omartificial-Intelligence-Space/Arabic-MiniLM-L12-v2-all-nli-triplet	
 	ai-sage/Giga-Embeddings-instruct-480M-0826	f85e3c09fb4bf55cf370e322b97ac454c716f79d	483717632	0.5630	T3 100M-1B		not reached: cell filled by nomic-ai/nomic-embed-text-v2-moe	
 	HIT-TMG/KaLM-embedding-multilingual-mini-v1	8a82a0cd2b322b91723e252486f7cce6fd8ac9d3	494032768	0.5422	T3 100M-1B	Qwen/Qwen2-0.5B	not reached: cell filled by nomic-ai/nomic-embed-text-v2-moe	
-	codefuse-ai/F2LLM-v2-80M	6faa7738f343cd4321f9b2fa92fdb7cae3c117a5	80084288	0.4754	T2 < 100M		not reached: cell filled by MongoDB/mdbr-leaf-mt	
+	codefuse-ai/F2LLM-v2-80M	6faa7738f343cd4321f9b2fa92fdb7cae3c117a5	80084288	0.4754	T2 < 100M		not reached: cell filled by jinaai/jina-embedding-s-en-v1	
 	Mihaiii/gte-micro	6fd2397cb9dfa7c901aedf9a2a44d3c888ccafdd	17389824	0.2766	T1 < 100M		not reached: cell filled by sergeyzh/rubert-tiny-turbo	
 	ai-forever/sbert_large_mt_nlu_ru	05300876c2b83f46d3ddd422a7f17e45cf633bb0	427000000	0.0382	T1 100M-1B		not reached: cell filled by Omartificial-Intelligence-Space/Arabic-MiniLM-L12-v2-all-nli-triplet	
 	geevec-ai/geevec-embeddings-1.0-lite	e62d287818e2da9d647c77d6eb2e13c50e50f9eb	366000000	0.6223	T3 100M-1B		not reached: cell filled by nomic-ai/nomic-embed-text-v2-moe	
@@ -123,7 +123,7 @@ sgpt-bloom-7b1-msmarco	bigscience/sgpt-bloom-7b1-msmarco	dc579f3d2d5a0795eba2049
 	sentence-transformers/paraphrase-multilingual-mpnet-base-v2	79f2382ceacceacdf38563d7c5d16b9ff8d725d6	278043648	0.3714	T1 100M-1B		not reached: cell filled by Omartificial-Intelligence-Space/Arabic-MiniLM-L12-v2-all-nli-triplet	
 	malenia1/ternary-weight-embedding	a1208fb7f646647bb62639fd2e1eb6cc2ef3738e	98688000	0.0178	T1 < 100M	ternary-weight-embedding	not reached: cell filled by sergeyzh/rubert-tiny-turbo	
 	Mihaiii/Wartortle	14caca5253414d38a7d28b62d1b7c30ef3293a87	17389824	0.2691	T1 < 100M	Mihaiii/test22	not reached: cell filled by sergeyzh/rubert-tiny-turbo	
-	avsolatorio/GIST-all-MiniLM-L6-v2	ea89dfad053bba14677bb784a4269898abbdce44	22713216	0.4742	T2 < 100M		not reached: cell filled by MongoDB/mdbr-leaf-mt	
+	avsolatorio/GIST-all-MiniLM-L6-v2	ea89dfad053bba14677bb784a4269898abbdce44	22713216	0.4742	T2 < 100M		not reached: cell filled by jinaai/jina-embedding-s-en-v1	
 	jinaai/jina-embeddings-v3	215a6e121fa0183376388ac6b1ae230326bfeaed	572310396	0.5429	T3 100M-1B	XLM-RoBERTa	not reached: cell filled by nomic-ai/nomic-embed-text-v2-moe	
 	intfloat/multilingual-e5-base	d13f1b27baf31030b7fd040960d60d909913633f	278000000	0.4897	T2 100M-1B	FacebookAI/xlm-roberta-base	not reached: cell filled by Tarka-AIR/Tarka-Embedding-150M-V1	
 	Snowflake/snowflake-arctic-embed-m-v1.5	97eab2e17fcb7ccb8bb94d6e547898fa1a6a0f47	109482240	0.5805	T3 100M-1B		not reached: cell filled by nomic-ai/nomic-embed-text-v2-moe	
@@ -133,7 +133,7 @@ sgpt-bloom-7b1-msmarco	bigscience/sgpt-bloom-7b1-msmarco	dc579f3d2d5a0795eba2049
 	silma-ai/silma-embeddding-matryoshka-v0.1	a520977a9542ebdb8a7206df6b7ff6977f1886ea	135193344	0.0754	T1 100M-1B	/workspace/v3-matryoshka_aubmindlab-bert-base-arabertv02-2024-10-12_13-55-06/checkpoint-26250	not reached: cell filled by Omartificial-Intelligence-Space/Arabic-MiniLM-L12-v2-all-nli-triplet	
 	cnmoro/static-nomic-384-pten-v2-st	50fed70340b370b707f0f220010eac250bee7c18	106066176	0.2524	T1 100M-1B	nomic-ai/nomic-embed-text-v2-moe	not reached: cell filled by Omartificial-Intelligence-Space/Arabic-MiniLM-L12-v2-all-nli-triplet	
 	jinaai/jina-embeddings-v5-text-nano	4c1f9846bb85490df1d9e535834cf00ceb33823b	211766016	0.5880	T3 100M-1B	EuroBERT/EuroBERT-210m	not reached: cell filled by nomic-ai/nomic-embed-text-v2-moe	
-	prdev/mini-gte	7fbe6f9b4cc42615e0747299f837ad7769025492	66362880	0.5323	T2 < 100M	distilbert/distilbert-base-uncased	not reached: cell filled by MongoDB/mdbr-leaf-mt	
+	prdev/mini-gte	7fbe6f9b4cc42615e0747299f837ad7769025492	66362880	0.5323	T2 < 100M	distilbert/distilbert-base-uncased	not reached: cell filled by jinaai/jina-embedding-s-en-v1	
 	mixedbread-ai/deepset-mxbai-embed-de-large-v1	cbbec43ebdf8b2d8304d3093781eee56a8cdfb69	487066624	0.5195	T2 100M-1B		not reached: cell filled by Tarka-AIR/Tarka-Embedding-150M-V1	
 	codefuse-ai/F2LLM-v2-4B	e04d1a04f4a0e154bf43969d3dcc596bbd92b1f8	4022468096	0.5913	T3 > 1B		not reached: cell filled by codefuse-ai/F2LLM-v2-8B	
 	minishlab/potion-multilingual-128M	73908c3438cf03b6a01bcb9611d62b23d0726f08	128000000	0.2410	T1 100M-1B	BAAI/bge-m3	not reached: cell filled by Omartificial-Intelligence-Space/Arabic-MiniLM-L12-v2-all-nli-triplet	

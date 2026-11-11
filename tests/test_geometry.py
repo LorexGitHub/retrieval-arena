@@ -8,7 +8,7 @@ import pytest
 
 from arena import cli, config, datasets, generate, judge, retrieve, score
 from arena.config import EmbeddingSpec
-from arena.geometry import cluster_order, linear_cka, topk_jaccard, verdict_agreement
+from arena.geometry import cluster_order, duplicates, linear_cka, topk_jaccard, verdict_agreement
 from arena.llm import FakeLLM
 
 from .conftest import HashEncoder, make_dataset
@@ -65,6 +65,20 @@ def test_cluster_order_puts_near_duplicate_models_side_by_side():
     assert sorted(order) == keys
     assert abs(order.index("a") - order.index("b")) == 1
 
+
+def test_duplicates_finds_one_model_under_two_names_and_nothing_else():
+    """First HPC run: slx-v0.1 was all-MiniLM-L6-v2 under another name. The closest distinct pair had CKA 0.94."""
+    rng = np.random.default_rng(0)
+    X = rng.standard_normal((200, 16))
+    Q, _ = np.linalg.qr(rng.standard_normal((16, 16)))
+    near = X + 0.25 * rng.standard_normal(X.shape)
+    assert 0.9 < linear_cka(X, near) < 0.99
+    spec = lambda key, hf_id: EmbeddingSpec(key, hf_id, **FAKE_SPEC)  # noqa: E731
+    probe = [(spec("a", "x/a"), X), (spec("copy", "y/copy"), 2 * X @ Q), (spec("near", "z/near"), near),
+             (spec("a-512", "x/a"), X)]  # same Hugging Face id: a sensitivity condition, the same model on purpose
+    found = duplicates(probe)
+    assert [(a, b) for a, b, _ in found] == [("a", "copy"), ("copy", "a-512")]
+    assert all(cka == pytest.approx(1.0) for *_, cka in found)
 
 def _retrieve(models):
     ds = make_dataset(40)

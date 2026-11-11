@@ -16,16 +16,16 @@ intfloat/multilingual-e5-small
 sentence-transformers/LaBSE
 sentence-transformers/static-retrieval-mrl-en-v1
 ibm-granite/granite-embedding-125m-english
-brahmairesearch/slx-v0.1
 Jaume/gemma-2b-embeddings
 ibm-granite/granite-embedding-small-english-r2
 infly/inf-retriever-v1-1.5b
+MongoDB/mdbr-leaf-mt
 Tarka-AIR/Tarka-Embedding-150M-V1
 Omartificial-Intelligence-Space/Arabic-MiniLM-L12-v2-all-nli-triplet
 nomic-ai/nomic-embed-text-v2-moe
 manu/sentence_croissant_alpha_v0.2
 sergeyzh/rubert-tiny-turbo
-MongoDB/mdbr-leaf-mt
+jinaai/jina-embedding-s-en-v1
 codefuse-ai/F2LLM-v2-8B
 bigscience/sgpt-bloom-7b1-msmarco""".split()
 KEYS = ["NQ","NaturalQuestions","PopQA","TriviaQA","HotpotQA","MSMARCO","FEVER","DROP","IfQA","Wikipedia","RepLiQA","MIRAGE"]

@@ -47,7 +47,7 @@ Each line names where the choice is argued and where the code implements it. Ter
   enters no confirmatory analysis and no correlation set. `stats.sensitivity` reports it in one
   line next to minilm-l12.
 - **Block 1:** Qwen3-Embedding-4B and 8B, then the 9 models `draw.py` drew (spec amendments §4.1,
-  `config.BLOCK_1`).
+  `config.BLOCK_1`). `slx-v0.1` was replaced by the next draw in its cell (decision of 2026-11-10).
 - **Block 2:** the 8 models drawn on 2026-10-30 (`config.BLOCK_2`). It always runs (decision of
   2026-11-06).
 - **Every pre-registered analysis uses all three blocks** (decision of 2026-11-06, which replaces
@@ -419,3 +419,26 @@ sensitivity analysis. The confirmatory S of section 6 still uses MiniLM-L12 at i
   §4.5). The analysis is a sensitivity analysis and changes no confirmatory reading.
 - **No frozen file changes.** `stats.headroom` is frozen and used as it is, so the tag
   `prereg-analysis` does not move for this decision.
+
+## Decision taken 2026-11-10: slx-v0.1 replaced by the next draw in its cell
+
+`brahmairesearch/slx-v0.1` (block 1, cell T2 < 100M) is all-MiniLM-L6-v2, the roster's `minilm-l6`,
+under another name. On the test run (2026-11-09) its top-10 lists and scores equalled `minilm-l6`'s
+on every query of both datasets, its parameter count is the same, and linear CKA between the two is
+1.000. Its card claims a fine-tune of `nreimers/MiniLM-L6-H384-uncased` but copies all-MiniLM-L6-v2's
+card. Kept, one model would count twice in every analysis over all blocks.
+
+- **Replaced, not removed.** Spec amendments §4.1 replaces a drawn model that cannot be used by the
+  next draw in its cell, as for GeoEmbedding (decision of 2026-10-30). `slx-v0.1` is now in
+  `load-failures.tsv` and `draw.py` was rerun. Cell T2 < 100M of block 1 now holds
+  `MongoDB/mdbr-leaf-mt`, formerly block 2's draw, and block 2's cell holds
+  `jinaai/jina-embedding-s-en-v1`. Every other cell is unchanged, and the count stays 29.
+- **A guard against the next copy.** `python -m arena check --embeddings` embeds 200 RepLiQA windows
+  (`config.DUPLICATE_PROBES`, drawn with `ANALYSIS_SEED`) with every model it checks, and fails if two
+  models with different Hugging Face ids reach linear CKA 0.999 (`config.DUPLICATE_CKA`). The closest
+  distinct pair on the test run had 0.94. `minilm-l12-512` shares its id with `minilm-l12` and is
+  not compared with it.
+- **Seen before the decision.** The test run's results for all 29 models, including `mdbr-leaf-mt`'s
+  (report `research/first-hpc-run.md`). The replacement follows the draw rule, so no result chose it.
+- **The tag.** `config.py` is frozen. `prereg-analysis` moves together with tickets 21, 22 and 23,
+  before any confirmation verdict (ticket 19). Listed in the appendix's deviations.

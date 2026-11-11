@@ -356,6 +356,9 @@ How the draw applies the rules (2026-10-18):
 - **The load-and-encode check** is `python -m arena check --embeddings` (board step 6). `--models`
   limits it to some models and `--no-ollama` skips the generator and judge checks.
 - Models above 1B parameters load in bfloat16 (`EmbeddingSpec.dtype`, part of the cache key).
+- **One model under two names** counts as unusable too. `slx-v0.1`, drawn for block 1, turned out on
+  the test run to be all-MiniLM-L6-v2 (decision 15). The load-and-encode check now fails if two models
+  with different Hugging Face ids reach linear CKA 0.999 on 200 RepLiQA windows.
 
 ### 4.2 Blocks
 
@@ -522,6 +525,9 @@ Each model digest is recorded, as `manifest.py` does today
 14. **Hit@1 and Hit@3 join the metric comparison** (2026-11-06). `config.CUTOFFS` becomes
     (1, 3, 5, 10) and the metric comparison contrasts both with Hit@5 (analysis plan §5 (c) and
     last section; code in ticket 22).
+15. **`slx-v0.1` replaced by the next draw in its cell** (2026-11-10). It is all-MiniLM-L6-v2 under
+    another name. `mdbr-leaf-mt` moves from block 2 to block 1, `jina-embedding-s-en-v1` joins
+    block 2, and the load check gains a duplicate guard (§4.1; analysis plan, last section).
 
 ## 9. Order of work
 

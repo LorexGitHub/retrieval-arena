@@ -19,6 +19,8 @@ SECOND_DRAW_SEED = SAMPLE_SEED + 1  # the 700 queries added to the first 700 (sp
 ANNOTATION_SEED = 7      # judge-validation sample (spec §7)
 ANALYSIS_SEED = 0        # bootstrap / permutation seed in arena/stats.py
 CKA_CHUNKS = 5000        # corpus rows linear CKA compares, drawn with ANALYSIS_SEED (spec amendments §6.1)
+DUPLICATE_PROBES = 200   # RepLiQA windows the load check embeds to find one model under two names
+DUPLICATE_CKA = 0.999    # linear CKA from which two models count as one (closest distinct pair: 0.94)
 CHUNK_WORDS = 250        # RepLiQA windows (spec §1)
 
 
@@ -136,9 +138,6 @@ BLOCK_1_DRAWN = [  # in draw order; keys and sizes as in docs/research/roster-bl
     EmbeddingSpec("granite-embedding-125m-english", "ibm-granite/granite-embedding-125m-english",
                   revision="4ab61ffd423be45cd932b21a7c696063d82bf45f", family="granite-embedding",
                   n_parameters=124_645_632, block=1),
-    EmbeddingSpec("slx-v0.1", "brahmairesearch/slx-v0.1",
-                  revision="688c83fd1a7f34b25575a2bc26cfd87c11b4ce71", family="slx",
-                  n_parameters=22_713_216, block=1),
     EmbeddingSpec("gemma-2b-embeddings", "Jaume/gemma-2b-embeddings",
                   revision="86431f65d7c3f66b2af096c61e614a2958f191f1", family="gemma-2b-embeddings",
                   n_parameters=2_506_172_416, block=1, dtype="bfloat16"),
@@ -148,6 +147,9 @@ BLOCK_1_DRAWN = [  # in draw order; keys and sizes as in docs/research/roster-bl
     EmbeddingSpec("inf-retriever-v1-1.5b", "infly/inf-retriever-v1-1.5b", QWEN3_Q + " ",  # its ST config adds the space
                   revision="476f2840b314cce3ef5a1de240012069c55687fa", family="inf-retriever-v1",
                   n_parameters=1_543_268_864, block=1, dtype="bfloat16"),
+    EmbeddingSpec("mdbr-leaf-mt", "MongoDB/mdbr-leaf-mt", BGE_Q,  # drawn for block 2 (main on 2026-10-30), moved up when slx-v0.1 was skipped
+                  revision="1ed41b22ce166d66c24f88ebfc340e1f03adb20f", family="mdbr-leaf",
+                  n_parameters=22_713_216, block=1),
 ]
 BLOCK_1 = BLOCK_1_FIXED + BLOCK_1_DRAWN
 # Block 2 (spec amendments §4.2), drawn 2026-10-30 before any confirmation verdict: the same walk of
@@ -172,9 +174,9 @@ BLOCK_2 = [  # in draw order; keys and sizes as in docs/research/roster-block/ro
     EmbeddingSpec("rubert-tiny-turbo", "sergeyzh/rubert-tiny-turbo",
                   revision="93769a3baad2b037e5c2e4312fccf6bcfe082bf1", family="rubert-tiny",
                   n_parameters=29_200_000, block=2),
-    EmbeddingSpec("mdbr-leaf-mt", "MongoDB/mdbr-leaf-mt", BGE_Q,
-                  revision="1ed41b22ce166d66c24f88ebfc340e1f03adb20f", family="mdbr-leaf",
-                  n_parameters=22_713_216, block=2),
+    EmbeddingSpec("jina-embedding-s-en-v1", "jinaai/jina-embedding-s-en-v1",  # main on 2026-11-10
+                  revision="5ac6cd473e2324c6d5f9e558a6a9f65abb57143e", family="jina-embedding-v1",
+                  n_parameters=35_330_816, block=2),
     EmbeddingSpec("f2llm-v2-8b", "codefuse-ai/F2LLM-v2-8B",
                   "Instruct: Given a question, retrieve passages that can help answer the question.\nQuery: ",
                   revision="2f1beedbb8dca5318a76dce6e33576aff8cc6e98", family="F2LLM-v2",

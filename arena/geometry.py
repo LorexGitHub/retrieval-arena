@@ -52,6 +52,22 @@ def cluster_order(cka: pd.DataFrame) -> list[str]:
     return [cka.index[i] for i in hierarchy.leaves_list(tree)]
 
 
+def probe_texts(n: int = config.DUPLICATE_PROBES) -> list[str]:
+    """`n` RepLiQA windows drawn with ANALYSIS_SEED from the pinned dataset, for the duplicate guard."""
+    from .datasets import load_hf
+    chunks = load_hf("repliqa").chunks
+    idx = np.sort(np.random.default_rng(config.ANALYSIS_SEED).choice(len(chunks), n, replace=False))
+    return [chunks[i]["text"] for i in idx]
+
+
+def duplicates(probe: list[tuple[config.EmbeddingSpec, np.ndarray]],
+               threshold: float = config.DUPLICATE_CKA) -> list[tuple[str, str, float]]:
+    """Pairs of models with different Hugging Face ids whose probe vectors reach `threshold` in linear
+    CKA: one model under two names, as slx-v0.1 was all-MiniLM-L6-v2. Two specs of one id, such as a
+    sensitivity condition and its roster model, are the same model on purpose."""
+    return [(a.key, b.key, cka) for (a, x), (b, y) in combinations(probe, 2)
+            if a.hf_id != b.hf_id and (cka := linear_cka(x, y)) >= threshold]
+
 def _vectors(ds: Dataset, models: list[str]) -> dict[str, np.ndarray]:
     runs_dir = config.dataset_dir(ds.name) / "runs"
     n = len(ds.chunks)

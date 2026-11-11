@@ -67,21 +67,29 @@ def cmd_check(a):
     return 0 if ok else 1
 
 
-def _check_embeddings(specs) -> bool:
-    """Board step 6: every embedding model loads at its pin and encodes; one line per model."""
+def _check_embeddings(specs, probes: list[str] | None = None) -> bool:
+    """Board step 6: every embedding model loads at its pin and encodes; one line per model. Then no two
+    of the checked models may be one model under two names (geometry.duplicates on `probes`)."""
     import gc
 
-    from .retrieve import load_and_encode
-    ok = True
+    from . import retrieve
+    from .geometry import duplicates, probe_texts
+    probes = probe_texts() if probes is None else probes
+    ok, probe = True, []
     for spec in specs:
-        r = load_and_encode(spec)
+        r = retrieve.load_and_encode(spec, probes=probes)
         gc.collect()
         if r["ok"]:
             log(f"embedding {spec.key:36s} block {spec.block}  max_seq_length {r['max_seq_length'] or 'none':>4}  "
                 f"dim {r['dimension']:5d}  {r['seconds_per_chunk']:.3f} s/chunk  OK")
+            probe.append((spec, r["probe_vectors"]))
         else:
             log(f"embedding {spec.key:36s} block {spec.block}  FAILED: {r['error']}")
             ok = False
+    for a, b, cka in duplicates(probe):
+        log(f"DUPLICATE: {a} and {b} have linear CKA {cka:.4f} on {len(probes)} RepLiQA windows; "
+            "replace one by the next draw in its cell (spec amendments §4.1)")
+        ok = False
     return ok
 
 

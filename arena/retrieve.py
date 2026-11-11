@@ -82,16 +82,20 @@ CHECK_CHUNK = " ".join(("The committee approved the budget for the new library a
                         ).split()[:config.CHUNK_WORDS])  # as long as a RepLiQA window
 
 
-def load_and_encode(spec: EmbeddingSpec, load=SentenceTransformerEncoder, n_chunks: int = 8) -> dict:
-    """Board step 6: load the model, encode `n_chunks` chunks of 250 words, report what it really uses."""
+def load_and_encode(spec: EmbeddingSpec, load=SentenceTransformerEncoder, n_chunks: int = 8,
+                    probes: list[str] = ()) -> dict:
+    """Board step 6: load the model, encode `n_chunks` chunks of 250 words, report what it really uses.
+    `probe_vectors` holds the encoded `probes`, for the duplicate guard (geometry.duplicates)."""
     out = {"key": spec.key, "ok": False, "max_seq_length": None, "dimension": None, "seconds_per_chunk": None,
-           "error": None}
+           "probe_vectors": None, "error": None}
     try:
         encoder = load(spec)
         encoder.encode([CHECK_CHUNK], is_query=True)  # warm-up, so the timing leaves out first-call setup
         t = time.perf_counter()
         vecs = encoder.encode([CHECK_CHUNK] * n_chunks, is_query=False)
         out["seconds_per_chunk"] = (time.perf_counter() - t) / n_chunks
+        if probes:
+            out["probe_vectors"] = encoder.encode(list(probes), is_query=False)
     except Exception as e:  # noqa: BLE001 -- the check reports any failure to load or encode
         out["error"] = f"{type(e).__name__}: {e}"
         return out
