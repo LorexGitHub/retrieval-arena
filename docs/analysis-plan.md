@@ -442,3 +442,28 @@ card. Kept, one model would count twice in every analysis over all blocks.
   (report `research/first-hpc-run.md`). The replacement follows the draw rule, so no result chose it.
 - **The tag.** `config.py` is frozen. `prereg-analysis` moves together with tickets 21, 22 and 23,
   before any confirmation verdict (ticket 19). Listed in the appendix's deviations.
+
+## Decision taken 2026-11-11: the judge prompt names "too vague" with examples
+
+A leniency check on the test run (`research/judge-leniency-check.md`) showed the panel accepting
+No-Context answers that name the right topic in general words but not the reference's facts. Of 60
+No-Context answers the panel called correct, the author marked 23 incorrect, 0.383 [0.261, 0.518],
+above the 20% threshold fixed before labelling. No-Context is the floor of every headroom share, so
+an inflated floor shrinks every share.
+
+- **The change.** `JUDGE_SYSTEM` in `arena/prompts.py` now says "part of the essential information",
+  as the labelling rule does, names an answer in general words without the reference's facts as too
+  vague, and gives four of the labelling rule's invented examples: two incorrect (too vague, part
+  missing) and two correct (shorter, more exact), so the judges do not turn strict on short correct
+  answers. No example comes from a test-run answer. The prompt hash changes from `26e8b947350e`.
+- **Checked before the main run.** `hpc/rejudge.py` judges the 81 leniency rows and the author's 150
+  trial-run labels (RepLiQA, qwen3.5:9b, every condition) with both prompts and every judge. The
+  revision is kept if the new panel rejects at least 12 of the 23 targets the author marked
+  incorrect, and rejects at most 3 more of the author's correct answers than the old panel, over
+  both sheets. Fixed before the re-judge ran. These rows are not the main run's label sample, so
+  the validation of §1.3 stays untouched.
+- **Not the revision of §1.3.** This change comes before the main run judges anything. The one
+  revision §1.3 allows after a failed validation stays available.
+- **The tag.** `prompts.py` is not frozen; listed in the appendix's deviations because the prompt
+  differs from the pilot's and the test run's.
+

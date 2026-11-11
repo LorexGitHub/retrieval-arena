@@ -528,6 +528,11 @@ Each model digest is recorded, as `manifest.py` does today
 15. **`slx-v0.1` replaced by the next draw in its cell** (2026-11-10). It is all-MiniLM-L6-v2 under
     another name. `mdbr-leaf-mt` moves from block 2 to block 1, `jina-embedding-s-en-v1` joins
     block 2, and the load check gains a duplicate guard (§4.1; analysis plan, last section).
+16. **The judge prompt names "too vague" with examples** (2026-11-11). On the test run the panel
+    accepted 23 of 60 No-Context answers the author marked incorrect. `JUDGE_SYSTEM` gains a
+    sentence on vague answers and four invented examples from the labelling rule; checked with
+    `hpc/rejudge.py` before the main run. It is not the one revision of §1.3, which stays
+    available (analysis plan, last section; `research/judge-leniency-check.md`).
 
 ## 9. Order of work
 

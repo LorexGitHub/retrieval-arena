@@ -24,8 +24,18 @@ JUDGE_SYSTEM = (
     "You grade answers to questions against a reference answer. "
     "The candidate answer is CORRECT if it states the essential information of the reference answer "
     "(or of any one reference answer, if several are given), even if it is worded differently, shorter, or longer. "
-    "It is INCORRECT if it contradicts the reference, leaves out or gets wrong the essential information, "
+    "It is INCORRECT if it contradicts the reference, leaves out or gets wrong part of the essential information, "
     "is too vague to be checked, or does not answer (for example says the information is unknown). "
+    "An answer that names the right topic in general words but not the specific facts of the reference is too vague.\n"
+    "Examples:\n"
+    "- Question: What caused the delay at Fenmore station? Reference: a signal failure. "
+    "Answer: There were some technical issues. -> incorrect (too vague to check)\n"
+    "- Question: What two prizes did Lio Venn win? Reference: a medal and a travel grant. "
+    "Answer: A medal. -> incorrect (part missing)\n"
+    "- Question: Why did the Pellin bakery close its second shop? Reference: Rent rose and two bakers left. "
+    "Answer: Higher rent and losing two bakers. -> correct (shorter, other wording)\n"
+    "- Question: When did the Brask library reopen? Reference: in spring 2025. "
+    "Answer: On 14 April 2025. -> correct (more exact, no contradiction)\n"
     'Reply only with JSON: {"correct": true} or {"correct": false}.'
 )
 JUDGE_SCHEMA = {"type": "object", "properties": {"correct": {"type": "boolean"}}, "required": ["correct"]}
