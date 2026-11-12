@@ -8,11 +8,11 @@
                          column of a sheet in Excel with 1 / 0. Raters follow docs/labelling-rule.md.
 `make`                   the trial run's per-dataset sample of 30 dev + 120 val trials, the one `agreement`
                          reads for now.
-`agreement`              judge validation (spec amendments §3.4): every rater sheet, the human majority, kappa
-                         of the panel and of each judge against it with query-bootstrap CIs, agreement among
-                         raters, kappa per generator and dataset with the caveat rule, Fleiss' kappa among the
-                         judges over every trial, the tie-break judge's test-retest rate if `retest` was run,
-                         and the outcome of §1.3.
+`agreement`              judge validation (spec amendments §3.4): every rater sheet, the human majority,
+                         Krippendorff's alpha of the panel and of each judge against it with query-bootstrap
+                         CIs, alpha among raters, alpha per generator, dataset and kind of trial with the
+                         caveat rule, alpha among the judges over every trial, the tie-break judge's
+                         test-retest rate if `retest` was run, and the outcome of §1.3.
 """
 from __future__ import annotations
 
@@ -40,7 +40,7 @@ SHEET = ["item", "set", "question", "reference", "answer", "human_correct"]
 KEY = ["item", "set", "dataset", "query_id", "condition", "generator"]
 RATER_NAME = re.compile(r"[A-Za-z0-9_-]+")
 AUTHOR = "author"   # annotation.csv holds the author's labels (§3.3)
-KAPPA_FLOOR = 0.667  # the panel passes judge validation at or above it (spec amendments §1.3)
+ALPHA_FLOOR = 0.667  # the panel passes judge validation at or above it (spec amendments §1.3)
 
 
 def stratified_sample(trials: pd.DataFrame, n: int, seed: int, exclude: frozenset | set = frozenset()) -> pd.DataFrame:
@@ -219,44 +219,50 @@ def interactive(sheet: str = "annotation.csv") -> None:
     print("saved", path)
 
 
-def cohen_kappa(a: np.ndarray, b: np.ndarray) -> float:
-    a, b = np.asarray(a, int), np.asarray(b, int)
-    po = np.mean(a == b)
-    pe = np.mean(a) * np.mean(b) + (1 - np.mean(a)) * (1 - np.mean(b))
-    return float((po - pe) / (1 - pe)) if pe < 1 else float("nan")
+def krippendorff_alpha(ratings) -> float:
+    """Krippendorff's alpha for nominal data (Krippendorff 2011, "Computing Krippendorff's
+    Alpha-Reliability"): rows = units, columns = raters, NaN for a missing label, any number of
+    categories. Units with fewer than two labels drop out; NaN if every pairable label is the same."""
+    r = pd.DataFrame(ratings)
+    cats = pd.unique(r.stack().to_numpy())
+    counts = np.stack([(r == c).sum(axis=1).to_numpy(float) for c in cats], axis=1)  # units x categories
+    m = counts.sum(axis=1)
+    counts, m = counts[m >= 2], m[m >= 2]
+    if not len(m):
+        return float("nan")
+    o = (counts[:, :, None] * counts[:, None, :] / (m - 1)[:, None, None]).sum(axis=0)  # coincidences
+    o[np.diag_indices_from(o)] -= (counts / (m - 1)[:, None]).sum(axis=0)
+    n_c = o.sum(axis=1)
+    n = n_c.sum()
+    expected = n ** 2 - (n_c ** 2).sum()
+    if expected == 0:
+        return float("nan")
+    return float(1 - (n - 1) * (o.sum() - np.trace(o)) / expected)
 
 
-def fleiss_kappa(ratings: np.ndarray) -> float:
-    """Fleiss (1971) kappa of binary calls; rows = items, columns = raters, every cell 0 or 1."""
-    r = np.asarray(ratings, float)
-    n, k = r.shape
-    ones = r.sum(axis=1)
-    p_item = (ones * (ones - 1) + (k - ones) * (k - ones - 1)) / (k * (k - 1))
-    p1 = ones.sum() / (n * k)
-    pe = p1 ** 2 + (1 - p1) ** 2
-    return float((p_item.mean() - pe) / (1 - pe)) if pe < 1 else float("nan")
+def _binary_alpha(n00, n01, n10, n11):
+    """alpha of two binary raters from the counts of their four label pairs (arrays allowed)."""
+    disagree = n01 + n10
+    n0, n1 = 2 * n00 + disagree, 2 * n11 + disagree
+    with np.errstate(invalid="ignore", divide="ignore"):
+        return np.where(n0 * n1 > 0, 1 - (2 * (n00 + disagree + n11) - 1) * disagree / (n0 * n1), np.nan)
 
 
-def pairwise_kappa(wide: pd.DataFrame) -> dict[str, float]:
-    """Cohen's kappa of every pair of raters (columns; rows = items) on the items both labelled."""
-    out = {}
-    for a, b in itertools.combinations(wide.columns, 2):
-        both = wide[[a, b]].dropna()
-        out[f"{a}~{b}"] = cohen_kappa(both[a], both[b]) if len(both) else float("nan")
-    return out
+def pairwise_alpha(wide: pd.DataFrame) -> dict[str, float]:
+    """alpha of every pair of raters (columns; rows = items) on the items both labelled."""
+    return {f"{a}~{b}": krippendorff_alpha(wide[[a, b]]) for a, b in itertools.combinations(wide.columns, 2)}
 
 
 def human_agreement(wide: pd.DataFrame) -> dict:
-    """Agreement among the raters (spec amendments §3.4): Fleiss' kappa over the items every rater
-    labelled, and the mean Cohen's kappa over every pair; none with a single rater."""
+    """Agreement among the raters (spec amendments §3.4): alpha over all raters, items with a missing
+    label included, and the mean alpha over every pair; none with a single rater."""
     if wide.shape[1] < 2:
-        return {"raters": wide.shape[1], "fleiss_kappa": None, "mean_pairwise_kappa": None}
-    full = wide.dropna()
-    pairs = pairwise_kappa(wide)
-    return {"raters": wide.shape[1], "n_items": len(full),
-            "fleiss_kappa": round(fleiss_kappa(full.to_numpy()), 3) if len(full) else None,
-            "mean_pairwise_kappa": round(float(np.nanmean(list(pairs.values()))), 3),
-            "pairwise_kappa": {p: round(k, 3) for p, k in pairs.items()}}
+        return {"raters": wide.shape[1], "alpha": None, "mean_pairwise_alpha": None}
+    pairs = pairwise_alpha(wide)
+    return {"raters": wide.shape[1], "n_items": int((wide.notna().sum(axis=1) >= 2).sum()),
+            "alpha": round(krippendorff_alpha(wide), 3),
+            "mean_pairwise_alpha": round(float(np.nanmean(list(pairs.values()))), 3),
+            "pairwise_alpha": {p: round(a, 3) for p, a in pairs.items()}}
 
 
 def human_majority(labels: pd.DataFrame) -> pd.Series:
@@ -280,52 +286,50 @@ def rater_labels(d: Path) -> pd.DataFrame:
     return pd.concat(frames, ignore_index=True)
 
 
-def kappa_ci(a: pd.Series, b: pd.Series, queries: pd.Series, n_boot: int, seed: int) -> dict:
-    """Cohen's kappa of two binary columns with a query-bootstrap 95% CI: each resample draws queries
-    with replacement and takes every item of a drawn query."""
+def alpha_ci(a: pd.Series, b: pd.Series, queries: pd.Series, n_boot: int, seed: int) -> dict:
+    """alpha of two binary columns with a query-bootstrap 95% CI: each resample draws queries with
+    replacement and takes every item of a drawn query."""
     if a.empty:
-        return {"n": 0, "kappa": None, "kappa_95ci": None}
+        return {"n": 0, "alpha": None, "alpha_95ci": None}
     a, b = a.to_numpy(int), b.to_numpy(int)
     codes, uniques = pd.factorize(queries)  # order of first appearance: one item per query resamples the items
     k = len(uniques)
-    per_query = np.stack([np.bincount(codes, w, k) for w in (np.ones_like(a), a, b, a == b)], axis=1)
+    pairs = [(a == x) & (b == y) for x in (0, 1) for y in (0, 1)]  # n00, n01, n10, n11
+    per_query = np.stack([np.bincount(codes, p.astype(float), k) for p in pairs], axis=1)
     draws = np.random.default_rng(seed).integers(0, k, (n_boot, k))
     times = np.zeros((n_boot, k))
     np.add.at(times, (np.arange(n_boot)[:, None], draws), 1)
-    n, ones_a, ones_b, same = (times @ per_query).T
-    pa, pb = ones_a / n, ones_b / n
-    pe = pa * pb + (1 - pa) * (1 - pb)
-    with np.errstate(invalid="ignore", divide="ignore"):
-        boots = np.where(pe < 1, (same / n - pe) / (1 - pe), np.nan)
-    if np.isnan(boots).all():  # one label throughout: kappa is undefined
-        return {"n": len(a), "kappa": float("nan"), "kappa_95ci": None}
+    boots = _binary_alpha(*(times @ per_query).T)
+    if np.isnan(boots).all():  # one label throughout: alpha is undefined
+        return {"n": len(a), "alpha": float("nan"), "alpha_95ci": None}
     lo, hi = np.nanpercentile(boots, [2.5, 97.5])
-    return {"n": len(a), "kappa": round(cohen_kappa(a, b), 3), "kappa_95ci": [round(lo, 3), round(hi, 3)]}
+    return {"n": len(a), "alpha": round(float(_binary_alpha(*per_query.sum(axis=0))), 3),
+            "alpha_95ci": [round(lo, 3), round(hi, 3)]}
 
 
 def caveat(ci: list[float] | None) -> bool:
     """Spec amendments §1.3: a part carries a caveat only if its whole 95% CI lies below the floor."""
-    return ci is not None and ci[1] < KAPPA_FLOOR
+    return ci is not None and ci[1] < ALPHA_FLOOR
 
 
-def outcome(panel_kappa: float, tie_break_kappa: float | None, revised: bool) -> str:
+def outcome(panel_alpha: float, tie_break_alpha: float | None, revised: bool) -> str:
     """The outcome of judge validation (spec amendments §1.3). The tie-break judge alone is the
     fallback named in advance; after the one prompt revision only the panel is validated again."""
-    if panel_kappa >= KAPPA_FLOOR:
+    if panel_alpha >= ALPHA_FLOOR:
         return "pass"
     if revised:
         return "stop for a new decision"
-    if tie_break_kappa is not None and tie_break_kappa >= KAPPA_FLOOR:
+    if tie_break_alpha is not None and tie_break_alpha >= ALPHA_FLOOR:
         return f"{config.JUDGES[0]} alone"
     return "revise the prompt once on the dev items and validate again"
 
 
 def judge_agreement(votes: pd.DataFrame) -> dict:
-    """Fleiss' kappa among the judges (spec amendments §1.3), one column per judge, over the trials on
-    which every judge gave a valid vote; none for a panel of one."""
+    """alpha among the judges (spec amendments §1.3), one column per judge, over the trials on which
+    every judge gave a valid vote; none for a panel of one."""
     full = votes.dropna()
-    kappa = round(fleiss_kappa(full.to_numpy()), 3) if votes.shape[1] > 1 and len(full) else None
-    return {"fleiss_kappa": kappa, "n_trials": len(full)}
+    alpha = round(krippendorff_alpha(full), 3) if votes.shape[1] > 1 and len(full) else None
+    return {"alpha": alpha, "n_trials": len(full)}
 
 
 def _trial_keys(key: pd.DataFrame) -> list[tuple[str, str, str]]:
@@ -354,27 +358,27 @@ def against_humans(x: pd.DataFrame, labels: pd.DataFrame, n_boot: int, seed: int
     wide = labels.pivot(index="item", columns="rater", values="human_correct")
     x = x.join(wide.add_prefix("rater_"), on="item")
 
-    def kappa(part: pd.DataFrame, judge: str = "judge_correct", human: str = "human_correct") -> dict:
+    def alpha(part: pd.DataFrame, judge: str = "judge_correct", human: str = "human_correct") -> dict:
         part = part[part[human].notna() & part[judge].notna()]
-        return kappa_ci(part[human], part[judge], part.dataset + "/" + part.query_id, n_boot, seed)
+        return alpha_ci(part[human], part[judge], part.dataset + "/" + part.query_id, n_boot, seed)
 
     def by(column: str) -> dict:
-        return {v: {**(k := kappa(part)), "caveat": caveat(k["kappa_95ci"])} for v, part in x.groupby(column)}
+        return {v: {**(a := alpha(part)), "caveat": caveat(a["alpha_95ci"])} for v, part in x.groupby(column)}
 
     h, j = x.human_correct.astype(int), x.judge_correct.astype(int)
     x = x.assign(kind=x.condition.where(x.condition.isin(["no_context", "oracle"]), "retriever"))
-    panel = kappa(x)
-    with_rater = {r: kappa(x, human=f"rater_{r}") for r in raters}
+    panel = alpha(x)
+    with_rater = {r: alpha(x, human=f"rater_{r}") for r in raters}
     return {**panel,
             "percent_agreement": round(float(np.mean(h == j)), 3),
             "confusion(human x judge)": pd.crosstab(h, j).to_dict(),
-            "passes_floor_0.667": panel["kappa"] >= KAPPA_FLOOR,
+            "passes_floor_0.667": panel["alpha"] >= ALPHA_FLOOR,
             "by_condition_agreement": x.assign(agree=h == j).groupby("condition").agree.mean().round(2).to_dict(),
-            "kappa_by_judge": {judge: kappa(x, verdict_column(judge)) for judge in config.JUDGES},
+            "alpha_by_judge": {judge: alpha(x, verdict_column(judge)) for judge in config.JUDGES},
             "human_agreement": human_agreement(wide),
-            "panel_with_each_rater": {"mean_kappa": round(float(np.mean([k["kappa"] for k in with_rater.values()])), 3),
+            "panel_with_each_rater": {"mean_alpha": round(float(np.mean([a["alpha"] for a in with_rater.values()])), 3),
                                       "by_rater": with_rater},
-            "kappa_author_alone": with_rater.get(AUTHOR),
+            "alpha_author_alone": with_rater.get(AUTHOR),
             "by_generator": by("generator"),
             "by_dataset": by("dataset"),
             "by_kind": by("kind"),  # No-Context, Oracle, retriever trials; a No-Context caveat reaches the headroom
@@ -402,7 +406,7 @@ def agreement(ds: Dataset | None = None, n_boot: int = 5000, seed: int = 0, revi
         if not x.empty:
             out[s] = against_humans(x, labels[labels.item.isin(x.item)], n_boot, seed)
     if "val" in out:
-        out["outcome"] = outcome(out["val"]["kappa"], out["val"]["kappa_by_judge"][config.JUDGES[0]]["kappa"], revised)
+        out["outcome"] = outcome(out["val"]["alpha"], out["val"]["alpha_by_judge"][config.JUDGES[0]]["alpha"], revised)
     votes = []
     for name in names:
         judgments = list(read_jsonl(config.dataset_dir(name) / "judgments.jsonl"))

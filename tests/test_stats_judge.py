@@ -3,7 +3,7 @@ import pandas as pd
 import pytest
 
 from arena import config, judge, stats
-from arena.annotate import cohen_kappa
+from arena.annotate import krippendorff_alpha
 
 
 def test_holm_matches_reference():
@@ -17,10 +17,10 @@ def test_icc1_extremes():
     assert abs(stats.icc1(rng.standard_normal((2000, 5)))) < 0.05
 
 
-def test_kappa():
+def test_alpha_extremes():
     a = np.array([1, 1, 0, 0, 1, 0, 1, 0])
-    assert cohen_kappa(a, a) == 1.0
-    assert cohen_kappa(a, 1 - a) == -1.0
+    assert krippendorff_alpha(np.c_[a, a]) == 1.0
+    assert krippendorff_alpha(np.c_[a, 1 - a]) == pytest.approx(1 - 15 * 8 / 64)  # every pair disagrees
 
 
 @pytest.mark.parametrize("text,expected", [

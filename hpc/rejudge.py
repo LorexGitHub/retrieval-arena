@@ -20,7 +20,7 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
 from arena import config, prompts  # noqa: E402
-from arena.annotate import cohen_kappa  # noqa: E402
+from arena.annotate import krippendorff_alpha  # noqa: E402
 from arena.io import Appender, read_jsonl, sha  # noqa: E402
 from arena.judge import panel_verdict, parse_correct  # noqa: E402
 from arena.llm import OllamaLLM  # noqa: E402
@@ -80,7 +80,7 @@ def summary(out: Path, sheets: list[str]) -> None:
             x, y = g.loc[ok, j].astype(int).to_numpy(), h[ok.to_numpy()]
             fa = ((x == 1) & (y == 0)).sum() / max((y == 0).sum(), 1)
             fr = ((x == 0) & (y == 1)).sum() / max((y == 1).sum(), 1)
-            print(f"  {j:22s} agree {np.mean(x == y):.3f}  kappa {cohen_kappa(x, y):.3f}  "
+            print(f"  {j:22s} agree {np.mean(x == y):.3f}  alpha {krippendorff_alpha(np.c_[x, y]):.3f}  "
                   f"false accept {fa:.3f}  false reject {fr:.3f}  unreadable {(~ok).sum()}")
         print()
 

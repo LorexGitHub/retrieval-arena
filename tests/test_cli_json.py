@@ -7,11 +7,11 @@ from arena import annotate, cli, config
 
 
 def test_agreement_writes_numpy_flags_as_json_booleans(tmp_data, monkeypatch):
-    report = {"val": {"caveat": np.bool_(False), "kappa": np.float64(0.5), "n": np.int64(3)}, "outcome": "pass"}
+    report = {"val": {"caveat": np.bool_(False), "alpha": np.float64(0.5), "n": np.int64(3)}, "outcome": "pass"}
     monkeypatch.setattr(annotate, "agreement", lambda ds=None, revised=False: report)
     assert cli.main(["agreement"]) == 0
     written = json.loads((config.labels_dir() / "judge_validation.json").read_text())
-    assert written["val"] == {"caveat": False, "kappa": 0.5, "n": 3}
+    assert written["val"] == {"caveat": False, "alpha": 0.5, "n": 3}
 
 
 def test_stopping_rule_records_s0_s1_and_the_decision_per_generator(tmp_data):

@@ -348,7 +348,7 @@ def main(argv=None):
     s.add_argument("--make-rater", metavar="NAME", help="write annotation_NAME.csv, the items in the rater's own order")
     s.add_argument("--sheet", default="annotation.csv", help="sheet to label in the terminal")
     add("retest", cmd_retest, "tie-break judge re-scores the annotated items")
-    s = add("agreement", cmd_agreement, "judge validation on the label sample: kappa of the panel and each judge "
+    s = add("agreement", cmd_agreement, "judge validation on the label sample: Krippendorff's alpha of the panel and each judge "
             "against the human majority, agreement among raters and judges, and the outcome")
     s.set_defaults(dataset=None)  # the label sample spans both datasets; --dataset reads a trial-run sample
     s.add_argument("--revised", action="store_true", help="the verdicts come from the one revised judge prompt")

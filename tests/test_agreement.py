@@ -16,20 +16,26 @@ FLIPS = {"gen-a": (8, 8), "gen-b": (4, 3), "gen-c": (0, 0)}  # val items the pan
 
 
 def test_rater_agreement_matches_a_worked_example():
-    # Fleiss: the matrix of test_panel's worked example, kappa = 4/9. Cohen per pair:
-    # author~anna p_o 4/5, p_e 0.8*0.6 + 0.2*0.4 = 0.56 -> 6/11; author~ben p_o 3/5, p_e 0.44 -> 2/7;
-    # anna~ben p_o 4/5, p_e 0.48 -> 8/13
+    # alpha over all three: test_panel's worked example, 13/27. Per pair, alpha = 1 - (2N - 1) d / (n_0 n_1)
+    # with d disagreements and n_c the pooled count of label c: author~anna d 1, n 3/7 -> 4/7;
+    # author~ben d 2, n 4/6 -> 1/4; anna~ben d 1, n 5/5 -> 16/25
     wide = pd.DataFrame({"author": [1, 1, 1, 0, 1], "anna": [1, 1, 1, 0, 0], "ben": [1, 1, 0, 0, 0]})
     res = annotate.human_agreement(wide)
-    assert res["fleiss_kappa"] == round(4 / 9, 3)
-    assert res["pairwise_kappa"] == {"author~anna": round(6 / 11, 3), "author~ben": round(2 / 7, 3),
-                                     "anna~ben": round(8 / 13, 3)}
-    assert res["mean_pairwise_kappa"] == round((6 / 11 + 2 / 7 + 8 / 13) / 3, 3)
+    assert res["alpha"] == round(13 / 27, 3)
+    assert res["pairwise_alpha"] == {"author~anna": round(4 / 7, 3), "author~ben": round(1 / 4, 3),
+                                     "anna~ben": round(16 / 25, 3)}
+    assert res["mean_pairwise_alpha"] == round((4 / 7 + 1 / 4 + 16 / 25) / 3, 3)
+
+
+def test_rater_agreement_keeps_items_a_rater_left_out():
+    wide = pd.DataFrame({"author": [1, 1, 0, 0], "anna": [1, 1, 0, np.nan], "ben": [1, np.nan, 0, 0]})
+    res = annotate.human_agreement(wide)
+    assert res["alpha"] == 1.0 and res["n_items"] == 4
 
 
 def test_a_single_rater_has_no_agreement_among_raters():
     res = annotate.human_agreement(pd.DataFrame({"author": [1, 0, 1]}))
-    assert res["fleiss_kappa"] is None and res["mean_pairwise_kappa"] is None
+    assert res["alpha"] is None and res["mean_pairwise_alpha"] is None
 
 
 COMBINATIONS = list(itertools.product((0, 1), repeat=3))
@@ -105,14 +111,15 @@ def test_the_report_compares_the_panel_with_the_human_majority(validation):
     val = res["val"]
     assert res["raters"] == ["anna", "author", "ben"]
     assert val["n"] == 120
-    # 23 of 120 items wrong, 59 panel ones against 60 human ones: p_e = 0.5, kappa = (97/120 - 0.5) / 0.5
-    assert val["kappa"] == round(97 / 60 - 1, 3)
-    assert val["kappa_by_judge"]["judge-t"]["kappa"] == 1.0
-    assert val["kappa_author_alone"] == {k: val[k] for k in ("n", "kappa", "kappa_95ci")}
-    assert val["panel_with_each_rater"]["by_rater"]["anna"]["kappa"] == val["kappa"]
+    # 23 of 120 items wrong; pooled over panel and humans 119 ones and 121 zeros:
+    # alpha = 1 - 239 * 23 / (119 * 121)
+    assert val["alpha"] == round(1 - 239 * 23 / (119 * 121), 3)
+    assert val["alpha_by_judge"]["judge-t"]["alpha"] == 1.0
+    assert val["alpha_author_alone"] == {k: val[k] for k in ("n", "alpha", "alpha_95ci")}
+    assert val["panel_with_each_rater"]["by_rater"]["anna"]["alpha"] == val["alpha"]
     assert val["human_agreement"]["raters"] == 3
-    assert val["human_agreement"]["pairwise_kappa"]["anna~author"] == 1.0
-    assert val["human_agreement"]["fleiss_kappa"] < 1
+    assert val["human_agreement"]["pairwise_alpha"]["anna~author"] == 1.0
+    assert val["human_agreement"]["alpha"] < 1
     assert set(val["by_dataset"]) == {"repliqa", "mirage"}
     assert val["confusion_by_generator"]["gen-a"] == {0: {0: 12, 1: 8}, 1: {0: 8, 1: 12}}
 
@@ -120,9 +127,10 @@ def test_the_report_compares_the_panel_with_the_human_majority(validation):
 def test_a_caveat_needs_the_whole_ci_below_the_floor(validation):
     by_generator = annotate.agreement(n_boot=500)["val"]["by_generator"]
     a, b, c = (by_generator[g] for g in GENS)
-    assert a["kappa"] == 0.2 and a["kappa_95ci"][1] < annotate.KAPPA_FLOOR and a["caveat"]
-    assert b["kappa"] == 0.65 and b["kappa_95ci"][1] >= annotate.KAPPA_FLOOR and not b["caveat"]
-    assert c["kappa"] == 1.0 and not c["caveat"]
+    assert a["alpha"] < 0.3 and a["alpha_95ci"][1] < annotate.ALPHA_FLOOR and a["caveat"]
+    assert a["alpha"] == round(1 - 79 * 16 / 1600, 3)  # 16 of 40 wrong, 40 ones and 40 zeros pooled
+    assert b["alpha"] < annotate.ALPHA_FLOOR <= b["alpha_95ci"][1] and not b["caveat"]
+    assert c["alpha"] == 1.0 and not c["caveat"]
 
 
 def test_no_context_gets_its_own_caveat(validation):

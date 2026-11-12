@@ -109,8 +109,7 @@ python -m arena agreement                        # every rater sheet against the
 120 `val` items (spec amendments §3.4): Krippendorff's α of the panel and of each judge with CIs, α over
 all raters and the mean pairwise α among raters, the panel against each rater and against the author alone,
 α per generator and per dataset with a `caveat` flag, and one 2 × 2 table per generator. Its `outcome` line
-follows §1.3. Until ticket 21 lands, `agreement` still prints Cohen's and Fleiss' κ under its old keys; run
-it for the main run only after ticket 21.
+follows §1.3. It also gives α for No-Context, Oracle and retriever trials apart (`by_kind`).
 
 - **`pass`:** the panel reaches α ≥ 0.667; continue.
 - **`gemma4:12b alone`:** the panel fails, the tie-break judge reaches 0.667; its verdicts are the outcome.

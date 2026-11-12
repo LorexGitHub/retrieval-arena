@@ -185,8 +185,8 @@ folder does not touch.
    the slowest task (8B on MIRAGE's 36,864 chunks) takes about 16 hours, inside <cpu-partition>'s 2-day limit.
    A kill still restarts a model from chunk 0.
 4. **The notebook (report Q5): filled 2026-10-30.** Sections 9 to 12 add judge validation (panel,
-   per-judge, per-generator and human κ, Fleiss' κ among the judges; ticket 21 switches all of
-   them to Krippendorff's α), the CKA heatmap
+   per-judge, per-generator and human Krippendorff's α, α among the judges),
+   the CKA heatmap
    (`fig_cka.pdf`), the replication prediction and the claims table. Each run writes its claims to
    `claims/<dataset>.<generator>.json`; the last run's table covers all six. The notebook is not
    frozen, so this changes no analysis.

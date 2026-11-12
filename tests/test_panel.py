@@ -49,11 +49,31 @@ def test_verdict_columns_are_named_after_the_judge():
     assert judge.verdict_column("mistral-small3.2:24b") == "verdict_mistral_small3_2_24b"
 
 
-def test_fleiss_kappa_matches_a_worked_example():
-    # judges voting 1 per trial: 3, 3, 2, 0, 1 of 3 -> P_i = 1, 1, 1/3, 1, 1/3, mean 11/15;
-    # 9 of 15 votes are 1 -> P_e = 0.6^2 + 0.4^2 = 0.52; kappa = (11/15 - 0.52) / 0.48 = 4/9
+def test_alpha_matches_a_worked_example():
+    # judges voting 1 per trial: 3, 3, 2, 0, 1 of 3. The split trials add 1 to each off-diagonal
+    # coincidence, so D_o = 4; n_1 = 9, n_0 = 6, n = 15: alpha = 1 - 14 * 4 / (225 - 81 - 36) = 13/27
     ratings = np.array([[1, 1, 1], [1, 1, 1], [1, 1, 0], [0, 0, 0], [1, 0, 0]])
-    assert annotate.fleiss_kappa(ratings) == pytest.approx(4 / 9)
+    assert annotate.krippendorff_alpha(ratings) == pytest.approx(13 / 27)
+
+
+def test_alpha_matches_krippendorffs_examples():
+    """Krippendorff (2011), Computing Krippendorff's Alpha-Reliability: example A (binary, two
+    observers), example C (nominal, four observers, 12 units, 7 missing values)."""
+    a = np.array([[0, 1, 0, 0, 0, 0, 0, 0, 1, 0], [1, 1, 1, 0, 0, 1, 0, 0, 0, 0]]).T
+    assert round(annotate.krippendorff_alpha(a), 3) == 0.095
+    n = np.nan
+    c = np.array([[1, 2, 3, 3, 2, 1, 4, 1, 2, n, n, n], [1, 2, 3, 3, 2, 2, 4, 1, 2, 5, n, 3],
+                  [n, 3, 3, 3, 2, 3, 4, 2, 2, 5, 1, n], [1, 2, 3, 3, 2, 4, 4, 1, 2, 5, 1, n]]).T
+    assert round(annotate.krippendorff_alpha(c), 3) == 0.743
+
+
+def test_alpha_on_a_two_by_two_table_is_close_to_cohens_kappa():
+    """70 agree on 0, 14 and 2 disagree, 34 agree on 1: alpha 0.708 where Cohen's kappa gives 0.710."""
+    a = np.repeat([0, 0, 1, 1], [70, 14, 2, 34])
+    b = np.repeat([0, 1, 0, 1], [70, 14, 2, 34])
+    assert round(annotate.krippendorff_alpha(np.c_[a, b]), 3) == 0.708
+    ci = annotate.alpha_ci(pd.Series(a), pd.Series(b), pd.Series(range(120)), n_boot=200, seed=0)
+    assert ci["alpha"] == 0.708 and ci["alpha_95ci"][0] < 0.708 < ci["alpha_95ci"][1]
 
 
 def unreadable(system, user):
@@ -115,18 +135,19 @@ def test_a_trial_has_no_panel_verdict_until_every_judge_has_graded_it(ds, monkey
     assert df.judge_status.eq("missing").all() and df.judge_correct.isna().all()
 
 
-def test_a_run_reports_fleiss_kappa_among_the_judges(ds, monkeypatch):
-    # judge-b contradicts the other two on every trial, so each splits 2 to 1: mean P_i = 1/3. Per query
-    # oracle and bm25 get two 1-votes, no_context one: p_1 = 5/9, P_e = 41/81, kappa = (1/3 - 41/81) / (40/81)
+def test_a_run_reports_alpha_among_the_judges(ds, monkeypatch):
+    # judge-b contradicts the other two on every trial, so each of the T = 150 splits 2 to 1 and adds 1 to
+    # each off-diagonal coincidence. Per query oracle and bm25 get two 1-votes, no_context one:
+    # n_1 = 5T/3, n_0 = 4T/3, n = 3T, alpha = 1 - (3T - 1) 2T / (40 T^2 / 9) = 1 - 18 * 449 / 6000 = -0.347
     run_judges(ds, monkeypatch, {"judge-t": fake_judge, "judge-a": fake_judge, "judge-b": contrary})
     logged = []
     score.write_trials(ds, log=logged.append)
-    assert "fleiss_kappa': -0.35" in logged[-1] and "n_trials': 150" in logged[-1]
+    assert "alpha': -0.347" in logged[-1] and "n_trials': 150" in logged[-1]
     annotate.make(ds)
-    assert annotate.agreement(ds, n_boot=20)["among_judges"] == {"fleiss_kappa": -0.35, "n_trials": 150}
+    assert annotate.agreement(ds, n_boot=20)["among_judges"] == {"alpha": -0.347, "n_trials": 150}
 
 
-def test_agreement_reports_kappa_per_judge_and_retests_the_tie_break_judge(ds, monkeypatch):
+def test_agreement_reports_alpha_per_judge_and_retests_the_tie_break_judge(ds, monkeypatch):
     """Spec amendments §1.4. The tie-break judge is outvoted on every trial, so its retest must be
     compared with its own votes, not with the panel verdicts."""
     run_judges(ds, monkeypatch, {"judge-t": contrary, "judge-a": fake_judge, "judge-b": fake_judge})
@@ -137,10 +158,10 @@ def test_agreement_reports_kappa_per_judge_and_retests_the_tie_break_judge(ds, m
     sheet.to_csv(path, index=False)
     annotate.retest(ds, FakeLLM(contrary, "judge-t"))
     res = annotate.agreement(ds, n_boot=20)
-    by_judge = res["val"]["kappa_by_judge"]
-    assert res["val"]["kappa"] == 1.0
-    assert by_judge["judge-a"] == by_judge["judge-b"] == {"n": 120, "kappa": 1.0, "kappa_95ci": [1.0, 1.0]}
-    assert by_judge["judge-t"]["kappa"] < 0
+    by_judge = res["val"]["alpha_by_judge"]
+    assert res["val"]["alpha"] == 1.0
+    assert by_judge["judge-a"] == by_judge["judge-b"] == {"n": 120, "alpha": 1.0, "alpha_95ci": [1.0, 1.0]}
+    assert by_judge["judge-t"]["alpha"] < 0
     assert res["test_retest_identical"] == 1.0
 
 
@@ -148,13 +169,14 @@ TRIAL_RUN = config.ROOT / "data" / "v2-trial"
 
 
 @pytest.mark.skipif(not (TRIAL_RUN / "repliqa" / "annotation.csv").exists(), reason="trial-run data not on this machine")
-def test_the_trial_run_judge_alone_still_gives_its_validation_kappa(monkeypatch):
-    """Spec amendments §1.4: with JUDGES = ("gemma4:12b",), val kappa 0.873 [0.772, 0.949]."""
+def test_the_trial_run_judge_alone_still_gives_its_validation_alpha(monkeypatch):
+    """Spec amendments §1.4: with JUDGES = ("gemma4:12b",), val alpha 0.873 [0.773, 0.949] (ticket 21;
+    Cohen's kappa gave 0.873 [0.772, 0.949])."""
     monkeypatch.setattr(config, "DATA_DIR", TRIAL_RUN)
     monkeypatch.setattr(config, "JUDGES", ("gemma4:12b",))
     res = annotate.agreement(datasets.load("repliqa"))
-    assert (res["val"]["kappa"], res["val"]["kappa_95ci"]) == (0.873, [0.772, 0.949])
+    assert (res["val"]["alpha"], res["val"]["alpha_95ci"]) == (0.873, [0.773, 0.949])
     assert res["raters"] == ["author"] and res["outcome"] == "pass"
-    assert res["val"]["kappa_author_alone"]["kappa"] == 0.873
+    assert res["val"]["alpha_author_alone"]["alpha"] == 0.873
     assert res["test_retest_identical_val"] == 1.0
-    assert res["among_judges"] == {"fleiss_kappa": None, "n_trials": 1050}
+    assert res["among_judges"] == {"alpha": None, "n_trials": 1050}

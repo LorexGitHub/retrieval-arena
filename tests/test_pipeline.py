@@ -220,7 +220,7 @@ def test_test_retest_is_reported_on_the_validation_set(run_all):
 
 
 def test_agreement_uses_the_current_judge_verdicts_after_a_rejudge(run_all):
-    """Spec §7: after a prompt revision the judge re-judges; kappa must compare the human labels
+    """Spec §7: after a prompt revision the judge re-judges; alpha must compare the human labels
     with the NEW verdicts, not with the ones frozen into annotation_key.csv by `annotate --make`."""
     ds, _, _ = run_all
     d = config.dataset_dir("repliqa")
