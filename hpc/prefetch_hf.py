@@ -23,7 +23,7 @@ IGNORE = ["*.onnx", "onnx/*", "openvino/*", "*.msgpack", "*.h5", "tf_model*", "f
 
 def specs() -> list:
     """Every embedding model the run may load: the roster, the fallbacks and block 2."""
-    return [*config.roster(), *config.FALLBACKS.values(), *config.BLOCK_2]
+    return [*config.roster(), *config.FALLBACKS.values()]
 
 
 def repos() -> list[tuple[str, str]]:

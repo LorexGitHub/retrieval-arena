@@ -5,12 +5,11 @@
 #
 # TARGET    chain
 #   setup       offline-check; corpus -> check-models                    (README steps 5-6, ticket 08)
-#   block2-check    offline-check of block 2's models                     (before the stopping rule needs them)
+#   block2-check    offline-check of block 2's models                     (before ticket 17 retrieves with them)
 #   17          corpus -> retrieve -> generate exploration -> verify      (ticket 17)
 #   18          judge exploration -> retest -> verify                     (ticket 18, after annotate --make)
 #   19          generate confirmation -> judge confirmation -> similarity -> score -> verify  (ticket 19)
-#   20-stop     stopping rule                                             (ticket 20 step 1)
-#   20-block2   retrieve block 2 -> generate -> judge -> similarity -> score   (ticket 20 step 2)
+#   20-stop     stability check of S over the blocks, reported only       (ticket 20 step 1)
 #   20-final    geometry -> notebook -> verify                            (ticket 20 steps 3-4)
 #
 # --dry-run prints every sbatch command with made-up job ids and submits nothing; it works on a PC
@@ -141,17 +140,6 @@ case "$TARGET" in
     ;;
   20-stop)
     step stopping-rule cpu ""
-    ;;
-  20-block2)
-    keys="$(block2_keys)"
-    n=$(($(tr ',' '\n' <<<"$keys" | wc -l) * 2))
-    judges="$(main_judges)"
-    step retrieve retrieve "0-$((n - 1))%$RETRIEVE_ARRAY_LIMIT" "KEYS=$keys"
-    step generate gpu-gen 0-1 QUERY_SET=all
-    step judge gpu-judge 0-1 QUERY_SET=all "JUDGES=$judges"
-    step similarity cpu-long 0-1 QUERY_SET=all
-    step score cpu 0-1
-    step verify cpu "" TICKET=19
     ;;
   20-final)
     step geometry cpu 0-1

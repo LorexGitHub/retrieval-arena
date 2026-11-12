@@ -35,8 +35,8 @@ _REAL = {s.key: s for s in config.roster()}
 _REAL_SENSITIVITY = dict(config.SENSITIVITY)
 # a block-0 model stands in for the draw of block 2, so practice runs never load config.BLOCK_2
 BLOCK_2 = dataclasses.replace(_REAL["bge-small"], block=2)
-PATCHED = ("DATA_DIR", "CACHE_DIR", "GENERATORS", "JUDGES", "ROSTER", "SENSITIVITY", "BLOCK_1", "FALLBACKS",
-           "LADDERS", "_BLOCKS")
+PATCHED = ("DATA_DIR", "CACHE_DIR", "GENERATORS", "JUDGES", "ROSTER", "SENSITIVITY", "BLOCK_1", "BLOCK_2",
+           "FALLBACKS", "LADDERS", "_BLOCKS")
 
 
 def block_2_drawn() -> bool:
@@ -48,7 +48,8 @@ def activate() -> None:
     config.GENERATORS, config.JUDGES = GENERATORS, JUDGES
     config.ROSTER = [_REAL[k] for k in BLOCK_0]
     config.SENSITIVITY = {base: s for base, s in _REAL_SENSITIVITY.items() if s.key in SENSITIVITY}
-    config.BLOCK_1 = [_REAL[k] for k in BLOCK_1] + ([BLOCK_2] if block_2_drawn() else [])
+    config.BLOCK_1 = [_REAL[k] for k in BLOCK_1]
+    config.BLOCK_2 = [BLOCK_2] if block_2_drawn() else []
     config.FALLBACKS = {}
     config.LADDERS = LADDERS
     config._BLOCKS = {s.key: s.block for s in config.roster()}

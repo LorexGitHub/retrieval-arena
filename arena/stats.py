@@ -5,8 +5,8 @@ Ground rules implemented here:
 - Oracle and No-Context enter only the headroom analysis; correlations use the 11 retriever
   conditions (embedding models + BM25);
 - a sensitivity condition (config.SENSITIVITY) enters no analysis but `sensitivity`;
-- every pre-registered analysis stays on block 0; block 1 enters only the stopping rule and the size
-  comparison (spec amendments §4.4);
+- every analysis uses the embedding models of blocks 0, 1 and 2 (`BLOCKS`; decision of 2026-11-06,
+  spec amendments §4.4); `pre_registered(blocks=(0,))` gives block 0 alone as a sensitivity analysis;
 - every analysis runs per dataset, per outcome and per generator (spec amendments §0); only
   `ranking_agreement` compares one generator with another (§2.3);
 - the main question (risk difference, bridge, metric comparison) uses the 1,250 confirmation queries
@@ -32,9 +32,10 @@ PRIMARY = "judge_correct"
 SESOI = 0.05
 AUC_MARGIN = 0.02      # a metric is "equivalent" to Hit@5 if its AUC difference lies within ±0.02
 FREEDMAN_SE = 4        # the share explained is reported only for total effects of at least 4 SE
-METRICS = ("hit@5", "mrr@5", "ndcg@5", "recall@5", "hit@10")
+METRICS = ("hit@1", "hit@3", "hit@5", "mrr@5", "ndcg@5", "recall@5", "hit@10")
 MIN_HEADROOM = 0.20  # a headroom CI below it answers TF1 in correctness points (spec amendments §2.3)
 RETRIEVER_KINDS = ("embedding", "bm25")
+BLOCKS = (0, 1, 2)  # every block enters every analysis (decision of 2026-11-06)
 logger = logging.getLogger(__name__)
 
 
@@ -65,17 +66,21 @@ def complete(w: pd.DataFrame) -> pd.DataFrame:
 
 
 def _retriever_trials(df: pd.DataFrame, kinds: tuple[str, ...] = RETRIEVER_KINDS,
-                      blocks: tuple[int, ...] = (0,)) -> pd.Series:
-    """Trials of the retriever conditions in `blocks`. A pre-registered analysis sees block 0 only;
-    the stopping rule and the size comparison see more (spec amendments §4.4)."""
+                      blocks: tuple[int, ...] = BLOCKS) -> pd.Series:
+    """Trials of the retriever conditions in `blocks`; the sensitivity condition is never one."""
     return df.kind.isin(kinds) & df.block.isin(blocks)
 
 
-def retriever_conditions(df: pd.DataFrame, blocks: tuple[int, ...] = (0,)) -> list[str]:
+def in_blocks(df: pd.DataFrame, blocks: tuple[int, ...]) -> pd.DataFrame:
+    """The anchors and the retriever trials of `blocks`: the trials an analysis on those blocks sees."""
+    return df[~df.kind.isin(RETRIEVER_KINDS) | df.block.isin(blocks)]
+
+
+def retriever_conditions(df: pd.DataFrame, blocks: tuple[int, ...] = BLOCKS) -> list[str]:
     return sorted(df.loc[_retriever_trials(df, blocks=blocks), "condition"].unique())
 
 
-def embedding_conditions(df: pd.DataFrame, blocks: tuple[int, ...] = (0,)) -> list[str]:
+def embedding_conditions(df: pd.DataFrame, blocks: tuple[int, ...] = BLOCKS) -> list[str]:
     return sorted(df.loc[_retriever_trials(df, ("embedding",), blocks), "condition"].unique())
 
 
@@ -240,6 +245,28 @@ def headroom(df: pd.DataFrame, outcome: str = PRIMARY, sesoi: float = SESOI, n_b
     }
 
 
+def headroom_by_block(df: pd.DataFrame, outcome: str = PRIMARY, n_boot: int = 5000, seed: int = 0) -> pd.DataFrame:
+    """Sub-question 1 per block, the consistency check of the analysis plan §6, for one generator's
+    trials: the pooled S over every block, then S of each block's embedding models alone, with the
+    standard deviation of the models' mean correctness. Below a pooled headroom lower bound of
+    MIN_HEADROOM every value is Q_best − Q_worst instead (`scale`). A block *agrees* if its value lies
+    inside the pooled estimate's 95% CI."""
+    _check_one_generator(df)
+    pooled = headroom(df, outcome, n_boot=n_boot, seed=seed)
+    key, key_ci, scale = (("spread_S", "spread_ci95", "share") if pooled["shares_reportable"]
+                          else ("spread_points", "spread_points_ci95", "points"))
+    lo, hi = pooled[key_ci]
+    rows = [{"block": "pooled", "n_models": len(embedding_conditions(df)), "scale": scale, "value": pooled[key],
+             "ci95": pooled[key_ci], "sd_correctness": None, "inside_pooled_ci": None}]
+    for b in sorted(set(df.loc[_retriever_trials(df, ("embedding",)), "block"])):
+        models = embedding_conditions(df, (b,))
+        r = headroom(in_blocks(df, (b,)), outcome, n_boot=n_boot, seed=seed)
+        rows.append({"block": int(b), "n_models": len(models), "scale": scale, "value": r[key], "ci95": r[key_ci],
+                     "sd_correctness": float(np.std([r["mean"][c] for c in models], ddof=1)) if len(models) > 1 else None,
+                     "inside_pooled_ci": bool(lo <= r[key] <= hi)})
+    return pd.DataFrame(rows)
+
+
 # --------------------------------------------------------------------------- TF1: model comparison
 
 def minimum_detectable_difference(sd: float, n: int, m: int = 9, alpha: float = 0.05, power: float = 0.8) -> float:
@@ -261,7 +288,7 @@ def _sign_flip_p(D: np.ndarray, n_perm: int, rng: np.random.Generator) -> np.nda
 
 def vs_best(df: pd.DataFrame, outcome: str = PRIMARY, sesoi: float = SESOI, query_set: str = "all",
             n_perm: int = 10000, n_boot: int = 5000, seed: int = 0) -> pd.DataFrame:
-    """TF1's confirmatory family: each block-0 embedding model against the one with the highest
+    """TF1's confirmatory family: each embedding model against the one with the highest
     observed correctness on the same queries, as in practice (r3/methodologist.md F3), on every
     query unless `query_set="confirmation"`. Per contrast the paired mean difference, a sign-flip
     randomization p-value, query-bootstrap CIs (95 % and 90 %), the minimum detectable difference
@@ -293,7 +320,7 @@ def vs_best(df: pd.DataFrame, outcome: str = PRIMARY, sesoi: float = SESOI, quer
 
 
 def pair_matrix(df: pd.DataFrame, outcome: str = PRIMARY, n_boot: int = 5000, seed: int = 0) -> pd.DataFrame:
-    """The 45 pairs of block-0 embedding models, description only: the paired mean difference A − B
+    """Every pair of embedding models, description only: the paired mean difference A − B
     with its query-bootstrap 95 % CI, and no test."""
     _check_one_generator(df)
     Y = complete(wide(df, outcome, embedding_conditions(df)))
@@ -352,7 +379,7 @@ def _verdict(r: pd.Series, sesoi: float) -> str:
 # --------------------------------------------------------------------------- across generators
 
 def ranking_agreement(df: pd.DataFrame, outcome: str = PRIMARY, n_boot: int = 2000, seed: int = 0) -> pd.DataFrame:
-    """Kendall's τ-b between each pair of generators' rankings of the block-0 embedding models by
+    """Kendall's τ-b between each pair of generators' rankings of the embedding models by
     mean outcome, with a 95% CI from one query bootstrap that every generator shares. The generators
     rank the embedding models alike, attrs["alike"], if every pairwise lower bound lies above 0 (spec
     amendments §2.3)."""
@@ -440,7 +467,7 @@ def _assoc(X: np.ndarray, Y: np.ndarray) -> dict:
 
 
 def predictive_validity(df: pd.DataFrame, metric: str, outcome: str = PRIMARY, n_boot: int = 2000,
-                        seed: int = 0, blocks: tuple[int, ...] = (0,)) -> dict:
+                        seed: int = 0, blocks: tuple[int, ...] = BLOCKS) -> dict:
     """Pooled Pearson r (point-biserial for Hit), Kendall tau-b, repeated-measures correlation
     (Bakdash & Marusich 2017), within/between slopes (Bell & Jones 2015), R² pooled/within,
     ICC(1) of the outcome, and the share of queries whose metric varies across conditions."""
@@ -556,7 +583,7 @@ def metric_comparison(df: pd.DataFrame, metrics: tuple[str, ...] = METRICS, outc
 
 def bridge(df: pd.DataFrame, metric: str = "hit@5", outcome: str = PRIMARY, query_set: str = "confirmation",
            n_boot: int = 5000, seed: int = 0) -> pd.DataFrame:
-    """The bridge: each block-0 embedding model's effect on correctness against the best one, in a
+    """The bridge: each embedding model's effect on correctness against the best one, in a
     linear probability model with query fixed effects, once in total and once with Hit@5 held
     fixed. The share of the total effect that runs through Hit@5, 1 − adjusted/total, is reported
     only where the total effect is at least FREEDMAN_SE bootstrap SEs (Freedman et al. 1992). It is
@@ -674,13 +701,14 @@ def saturation(df: pd.DataFrame, outcome: str = PRIMARY, k: int = 5, sesoi: floa
 # --------------------------------------------------------------------------- the pre-registered set
 
 def pre_registered(df: pd.DataFrame, outcome: str = PRIMARY, n_boot: int = 5000, n_perm: int = 10000,
-                   seed: int = 0) -> dict[tuple[str, str], dict]:
+                   seed: int = 0, blocks: tuple[int, ...] = BLOCKS) -> dict[tuple[str, str], dict]:
     """Review board recommendation 5, once per (dataset, generator): the main question on the
     confirmation queries with all queries as secondary (`*_all`), the document bootstrap where the
-    dataset has documents (RepLiQA), and the model comparison on all queries, its 9 contrasts also
-    on the confirmation queries alone (r4/experiment-auditor.md §1)."""
+    dataset has documents (RepLiQA), and the model comparison on all queries, its contrasts also on
+    the confirmation queries alone (r4/experiment-auditor.md §1). `blocks=(0,)` gives the scope
+    before 2026-11-06 as a sensitivity analysis (analysis plan §10)."""
     out = {}
-    for (dataset, generator), g in df.groupby(["dataset", "generator"], sort=False):
+    for (dataset, generator), g in in_blocks(df, blocks).groupby(["dataset", "generator"], sort=False):
         kw = {"outcome": outcome, "n_boot": n_boot, "seed": seed}
         has_docs = "document_id" in g and g.document_id.notna().all()
         out[(dataset, generator)] = {
@@ -697,33 +725,31 @@ def pre_registered(df: pd.DataFrame, outcome: str = PRIMARY, n_boot: int = 5000,
     return out
 
 
-# --------------------------------------------------------------------------- the stopping rule
+# --------------------------------------------------------------------------- the stability check
 
-STOP_DELTA = 0.03        # |S₁ − S₀| below this counts as settled (spec amendments §4.3)
-STOP_HALF_WIDTH = 0.05   # and the half-width of S₁'s 95% CI below this
-
-
-def block_2_decision(s: pd.DataFrame) -> str:
-    """'stop' if every generator's S is settled after block 1, else 'run block 2' (§4.3)."""
-    settled = [abs(r.S1 - r.S0) < STOP_DELTA and (r.S1_ci95[1] - r.S1_ci95[0]) / 2 < STOP_HALF_WIDTH
-               for r in s.itertuples()]
-    return "stop" if all(settled) else "run block 2"
+STOP_DELTA = 0.03        # |S_b − S_(b−1)| below this counts as stable (spec amendments §4.3)
+STOP_HALF_WIDTH = 0.05   # and the half-width of S_b's 95% CI below this
 
 
 def stopping_rule(df: pd.DataFrame, n_boot: int = 2000, seed: int = 0) -> pd.DataFrame:
-    """S, the repeated-measures correlation of Hit@5 with the verdict over every retriever condition
-    so far, per generator: S₀ on block 0 and S₁ on blocks 0 and 1. Pass the RepLiQA trials of every
-    generator; each S uses one generator's trials. The decision is in `attrs["decision"]`."""
+    """The stability check (spec amendments §4.3, a report since 2026-11-06; it decides nothing): S,
+    the repeated-measures correlation of Hit@5 with the verdict over every retriever condition so
+    far, per generator: S0 on block 0, S1 on blocks 0–1, S2 on blocks 0–2. Step b is stable if
+    |S_b − S_(b−1)| < STOP_DELTA and S_b's CI half-width < STOP_HALF_WIDTH; `attrs["stable"]` holds
+    whether each step is stable for every generator. Pass the RepLiQA trials of every generator."""
     rows = []
     for gen, g in df.groupby("generator", sort=False):
-        s0 = predictive_validity(g, "hit@5", n_boot=n_boot, seed=seed, blocks=(0,))
-        s1 = predictive_validity(g, "hit@5", n_boot=n_boot, seed=seed, blocks=(0, 1))
-        rows.append({"generator": gen, "S0": s0["r_rm"], "S0_ci95": s0["r_rm_ci95"], "S1": s1["r_rm"],
-                     "S1_ci95": s1["r_rm_ci95"], "delta": s1["r_rm"] - s0["r_rm"],
-                     "S1_half_width": (s1["r_rm_ci95"][1] - s1["r_rm_ci95"][0]) / 2,
-                     "n_conditions_0": s0["n_conditions"], "n_conditions_1": s1["n_conditions"]})
+        row = {"generator": gen}
+        for b in range(len(BLOCKS)):
+            s = predictive_validity(g, "hit@5", n_boot=n_boot, seed=seed, blocks=BLOCKS[:b + 1])
+            row |= {f"S{b}": s["r_rm"], f"S{b}_ci95": s["r_rm_ci95"], f"n_conditions_{b}": s["n_conditions"],
+                    f"S{b}_half_width": (s["r_rm_ci95"][1] - s["r_rm_ci95"][0]) / 2}
+            if b:
+                row[f"delta_{b}"] = row[f"S{b}"] - row[f"S{b - 1}"]
+                row[f"stable_{b}"] = bool(abs(row[f"delta_{b}"]) < STOP_DELTA and row[f"S{b}_half_width"] < STOP_HALF_WIDTH)
+        rows.append(row)
     out = pd.DataFrame(rows)
-    out.attrs["decision"] = block_2_decision(out)
+    out.attrs["stable"] = {f"after block {b}": bool(out[f"stable_{b}"].all()) for b in range(1, len(BLOCKS))}
     return out
 
 

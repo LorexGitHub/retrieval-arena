@@ -99,19 +99,22 @@ def test_minilm_l12_512_stays_out_of_every_confirmatory_analysis():
     assert stats.saturation(df, n_boot=20).n_trials.sum() == 11 * 100
 
 
-def test_block_1_stays_out_of_every_pre_registered_analysis():
-    """Spec amendments §4.4: the 9 contrasts, the 45 pairs, the 11 retriever conditions, the spread
-    and saturation stay on block 0, even when a block-1 model retrieves best of all."""
+def test_every_block_enters_every_analysis_but_the_sensitivity_condition_does_not():
+    """Decision of 2026-11-06 (ticket 22): the contrasts, the pairs, the retriever conditions, the
+    spread and saturation take blocks 0, 1 and 2; minilm-l12-512 stays out."""
+    later = [config.BLOCK_1[0].key, config.BLOCK_2[0].key]
     quality = {s.key: 0.5 + 0.03 * i for i, s in enumerate(config.ROSTER)} | {"bm25": 0.6}
-    df = _synthetic(100, quality=quality | {s.key: 0.95 for s in config.BLOCK_1})
-    assert set(df.loc[df.condition.isin({s.key for s in config.BLOCK_1}), "block"]) == {1}
-    assert stats.embedding_conditions(df) == BLOCK_0
-    assert stats.retriever_conditions(df) == sorted(BLOCK_0 + ["bm25"])
-    assert len(stats.pair_matrix(df, n_boot=50)) == 45
-    assert stats.vs_best(df, n_perm=100, n_boot=50).reference.iloc[0] in BLOCK_0
-    assert stats.predictive_validity(df, "hit@5", n_boot=50)["n_conditions"] == 11
-    assert stats.headroom(df, n_boot=50)["best"] in BLOCK_0
-    assert stats.saturation(df, n_boot=20).n_trials.sum() == 11 * 100
+    df = _synthetic(400, quality=quality | {k: 0.95 for k in later} | {"minilm-l12-512": 0.99})
+    assert set(df.loc[df.condition.isin(later), "block"]) == {1, 2}
+    emb = sorted(BLOCK_0 + later)
+    assert stats.embedding_conditions(df) == emb
+    assert stats.retriever_conditions(df) == sorted(emb + ["bm25"])
+    assert len(stats.pair_matrix(df, n_boot=50)) == len(emb) * (len(emb) - 1) // 2
+    assert stats.vs_best(df, n_perm=100, n_boot=50).reference.iloc[0] in later
+    assert stats.predictive_validity(df, "hit@5", n_boot=50)["n_conditions"] == len(emb) + 1
+    assert stats.predictive_validity(df, "hit@5", n_boot=50, blocks=(0,))["n_conditions"] == 11
+    assert stats.headroom(df, n_boot=50)["best"] in later
+    assert stats.saturation(df, n_boot=20).n_trials.sum() == (len(emb) + 1) * 400
 
 
 RANK_EFFECT = {1: 0.0, 2: -0.05, 3: -0.10, 4: -0.15, 5: -0.20, "miss": -0.60}

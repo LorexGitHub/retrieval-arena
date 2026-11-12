@@ -17,7 +17,7 @@ def test_manifest_records_everything_spec_10_asks_for(tmp_data):
     assert m["seeds"] == {"query_sample": 0, "query_sample_second_draw": 1, "generator": 42, "judge": 42,
                           "annotation": config.ANNOTATION_SEED,
                           "analysis_bootstrap": 0}
-    assert m["k"] == 5 and m["cutoffs"] == [5, 10] and m["bm25"] == config.BM25
+    assert m["k"] == 5 and m["cutoffs"] == [1, 3, 5, 10] and m["bm25"] == config.BM25
     assert m["n_queries"] == 1400 and m["n_exploration"] == 150
     assert m["chunk_words"] == 250 and m["secondary_every"] == 5
 

@@ -70,8 +70,8 @@ tested on the HPC cluster from 2026-10-23 to 2026-10-29. The last section record
     their sheets into `$ARENA_DATA_DIR/labels/` and run `python -m arena agreement` on the login node.
 12. **Ticket 19.** `bash hpc/submit.sh 19` reads the outcome of step 11. `pass` judges with all three
     judges, `gemma4:12b alone` judges with gemma4:12b only, and any other outcome refuses to submit.
-13. **Ticket 20.** `bash hpc/submit.sh 20-stop` writes `repliqa/stopping_rule.json`. If it says
-    `run block 2`, run `bash hpc/submit.sh 20-block2` (the models are in `config.BLOCK_2`). Finish
+13. **Ticket 20.** `bash hpc/submit.sh 20-stop` writes `repliqa/stopping_rule.json`, the stability
+    check (S0, S1, S2; reported, it decides nothing). Block 2 already ran in tickets 17 and 19. Finish
     with `bash hpc/submit.sh 20-final` (geometry, the notebook, verify).
 
 ## One command
@@ -82,16 +82,16 @@ the human step that comes first (`==== WAITING FOR YOU`) and stops. The order:
 
 | step | kind | done when |
 |---|---|---|
-| setup, ticket 17 | chain | every job COMPLETED; before `run.sh` existed, ticket 17's check passing |
+| setup | chain | every job COMPLETED |
 | block 2 load check | chain `submit.sh block2-check` | COMPLETED; needs `prefetch.sh` run after the block was drawn |
+| ticket 17 | chain | every job COMPLETED; before `run.sh` existed, ticket 17's check passing |
 | label sample | human | `labels/annotation_key.csv` exists (`annotate --make`, `--make-rater NAME`) |
 | ticket 18 judging | chain `submit.sh --until retest 18` | every job COMPLETED |
 | raters, agreement | human | `labels/judge_validation.json` exists with outcome `pass` or `gemma4:12b alone` |
 | ticket 18 verify | chain `submit.sh --from verify 18` | COMPLETED |
 | requeue test | human | `run-state/requeue-test.passed` (`bash hpc/requeue_test.sh`) |
 | prereg guard | human | `prereg.require_frozen()` passes (`git checkout -- arena/`) |
-| ticket 19, stopping rule | chains | COMPLETED |
-| block 2 | chain, if the rule says `run block 2` | COMPLETED |
+| ticket 19, stability check | chains | COMPLETED |
 | ticket 20 | chains | COMPLETED; then `run.sh` prints the `tar` and `scp` for the results |
 
 **A test run on the trial-run labels.** `python hpc/use_trial_labels.py TRIAL_DIR` writes the
@@ -177,8 +177,8 @@ folder does not touch.
    key from `labels/` and keeps the rows of its dataset, which changes no frozen file and moves no
    tag. `submit.sh 18` runs `retest` once per dataset.
 2. **Block 2 (report Q1): drawn 2026-10-30, before ticket 19.** Its 8 models are `config.BLOCK_2`,
-   and the tag moved to that commit (docs/analysis-plan.md, last section). `roster()` leaves them
-   out unless named, so they run only in `submit.sh 20-block2`, if the stopping rule says so.
+   and the tag moved to that commit (docs/analysis-plan.md, last section). Since 2026-11-06
+   `roster()` includes them, so they run in tickets 17 and 19 with every other model.
    `submit.sh block2-check` loads each offline first; `prefetch.sh` fetches them.
 3. **Retrieval on the GPU (report Q3): not needed.** `retrieve.py` hard-codes `device="cpu"`. On
    16 <cpu-partition> cores ticket 17 measured 1.6 s per chunk for Qwen3-Embedding-8B and 0.9 s for the 4B, so

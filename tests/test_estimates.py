@@ -38,6 +38,7 @@ def trials(n_q=1400, beta=0.6, direct=None, explore_beta=None, generator="g1", d
         "document_id": np.repeat([f"d{i // queries_per_doc:04d}" for i in range(n_q)], n_c),
         "exploration": np.repeat(explore, n_c), "condition": np.tile(conds, n_q),
         "kind": [config.condition_kind(c) for c in np.tile(conds, n_q)], "block": 0,
+        "hit@1": (rank == 1).astype(float).ravel(), "hit@3": (rank <= 3).astype(float).ravel(),
         "hit@5": hit.ravel(), "recall@5": hit.ravel(), "mrr@5": np.nan_to_num(1 / rank).ravel(),
         "ndcg@5": np.nan_to_num(1 / np.log2(rank + 1)).ravel(),
         "hit@10": hit10.ravel(), "first_gold_rank": rank.ravel(), "noise": rng.random(n_q * n_c),
@@ -93,7 +94,8 @@ def test_every_metric_is_contrasted_with_hit5_wherever_it_stands():
 
 def test_the_metric_contrasts_against_hit5_follow_the_decision_rule():
     out = stats.metric_comparison(trials(), n_boot=300).set_index("metric")
-    assert list(out.index) == ["hit@5", "mrr@5", "ndcg@5", "recall@5", "hit@10"]
+    assert list(out.index) == ["hit@1", "hit@3", "hit@5", "mrr@5", "ndcg@5", "recall@5", "hit@10"]
+    assert out.loc[["hit@1", "hit@3"], "diff_vs_hit5"].notna().all(), "Hit@1 and Hit@3 are contrasted with Hit@5"
     recall = out.loc["recall@5"]
     assert recall.diff_vs_hit5 == 0 and recall.diff_ci95 == [0.0, 0.0] and recall.verdict == "equivalent"
     hit10 = out.loc["hit@10"]  # its extra hits carry no correctness, so it predicts worse than Hit@5
@@ -206,16 +208,37 @@ def test_the_45_pair_matrix_is_description_only():
     assert sum(covered) >= 40  # 95 % intervals: about 2 of 45 miss
 
 
-def test_model_comparison_keeps_the_sensitivity_condition_and_block_1_out():
-    df = trials(n_q=300)
+def _with_blocks_1_and_2(df):
+    """Adds a block-1 and a block-2 model that answer every query correctly, and minilm-l12-512 doing
+    the same: the analyses must take the first two and leave the sensitivity condition out."""
     extra = df[df.condition == BEST].copy()
-    for key, block in (("minilm-l12-512", 0), (config.BLOCK_1[0].key, 1)):
+    for key, block in (("minilm-l12-512", 0), (config.BLOCK_1[0].key, 1), (config.BLOCK_2[0].key, 2)):
         e = extra.assign(condition=key, kind=config.condition_kind(key), block=block, judge_correct=1.0)
         df = pd.concat([df, e], ignore_index=True)
-    assert set(stats.vs_best(df, n_perm=50, n_boot=50).model) | {BEST} == set(BLOCK_0)
-    assert stats.bridge(df, n_boot=50).attrs["reference"] == BEST
-    assert set(stats.metric_comparison(df, n_boot=50).n_conditions) == {11}
-    assert stats.risk_difference(df, n_boot=50)["n_conditions"] == 11
+    return df
+
+
+def test_model_comparison_takes_every_block_and_leaves_the_sensitivity_condition_out():
+    """Ticket 22: blocks 0, 1 and 2 enter the main question, the metric comparison and vs_best."""
+    df = _with_blocks_1_and_2(trials(n_q=300))
+    b1, b2 = config.BLOCK_1[0].key, config.BLOCK_2[0].key
+    vb = stats.vs_best(df, n_perm=50, n_boot=50)
+    assert set(vb.model) | set(vb.reference) == set(BLOCK_0) | {b1, b2}
+    assert len(vb) == len(BLOCK_0) + 1, "one contrast per embedding model except the best"
+    assert vb.p_holm.tolist() == pytest.approx(stats.holm(vb.p.tolist())), "Holm over the whole family"
+    assert stats.bridge(df, n_boot=50).attrs["reference"] in {b1, b2}
+    assert set(stats.metric_comparison(df, n_boot=50).n_conditions) == {13}
+    assert stats.risk_difference(df, n_boot=50)["n_conditions"] == 13
+
+
+def test_pre_registered_on_block_0_reproduces_the_scope_before_ticket_22():
+    base = trials(n_q=300)
+    both = _with_blocks_1_and_2(base)
+    old = stats.pre_registered(base, n_boot=50, n_perm=50)[("repliqa", "g1")]
+    new = stats.pre_registered(both, n_boot=50, n_perm=50, blocks=(0,))[("repliqa", "g1")]
+    assert new["risk_difference"] == old["risk_difference"]
+    pd.testing.assert_frame_equal(new["vs_best"], old["vs_best"])
+    pd.testing.assert_frame_equal(new["metric_comparison"], old["metric_comparison"])
 
 
 # --------------------------------------------------------------------------- the whole set

@@ -10,7 +10,7 @@ DATA_DIR = Path(os.getenv("ARENA_DATA_DIR", ROOT / "data" / "v2"))
 CACHE_DIR = Path(os.getenv("ARENA_CACHE_DIR", DATA_DIR / "cache"))
 
 K = 5                    # chunks the generator sees (spec §5)
-CUTOFFS = (5, 10)        # retrieval-metric cutoffs (spec §5)
+CUTOFFS = (1, 3, 5, 10)  # retrieval-metric cutoffs (spec §5; Hit@1 and Hit@3 since 2026-11-06)
 TOP_N = 100              # ranks stored per retriever condition (for first-gold rank)
 N_QUERIES = 1400         # per dataset (spec amendments §7.1)
 N_EXPLORATION = 150      # queries of the trial run, flagged `exploration` (spec amendments §7.1)
@@ -153,9 +153,8 @@ BLOCK_1_DRAWN = [  # in draw order; keys and sizes as in docs/research/roster-bl
 ]
 BLOCK_1 = BLOCK_1_FIXED + BLOCK_1_DRAWN
 # Block 2 (spec amendments §4.2), drawn 2026-10-30 before any confirmation verdict: the same walk of
-# draw.py once more, one model per cell; the cell T3 < 100M has no model left, so the block has 8. It
-# runs only if the stopping rule says so (§4.3), so roster() leaves it out unless named. Revisions are
-# main on 2026-10-30.
+# draw.py once more, one model per cell; the cell T3 < 100M has no model left, so the block has 8. Since
+# 2026-11-06 it always runs and enters every analysis (§4.4). Revisions are main on 2026-10-30.
 BLOCK_2 = [  # in draw order; keys and sizes as in docs/research/roster-block/roster-block.tsv
     EmbeddingSpec("tarka-embedding-150m-v1", "Tarka-AIR/Tarka-Embedding-150M-V1", "task: search result | query: ",
                   "title: none | text: ", revision="5df238e46d9bf6d944063415a7967810a8f92cc8",
@@ -194,10 +193,9 @@ BM25_KEY = "bm25"
 
 
 def roster(keys: list[str] | None = None) -> list[EmbeddingSpec]:
-    """Block 0, the sensitivity conditions, then block 1; `keys` may name fallbacks (e.g. gte-base) and
-    block 2."""
-    default = ROSTER + list(SENSITIVITY.values()) + BLOCK_1
-    allspecs = {s.key: s for s in default + list(FALLBACKS.values()) + BLOCK_2}
+    """Block 0, the sensitivity conditions, then blocks 1 and 2; `keys` may name fallbacks (e.g. gte-base)."""
+    default = ROSTER + list(SENSITIVITY.values()) + BLOCK_1 + BLOCK_2
+    allspecs = {s.key: s for s in default + list(FALLBACKS.values())}
     if not keys:
         return default
     unknown = [k for k in keys if k not in allspecs]
@@ -206,7 +204,7 @@ def roster(keys: list[str] | None = None) -> list[EmbeddingSpec]:
     return [allspecs[k] for k in keys]
 
 
-_BLOCKS = {s.key: s.block for s in roster() + list(FALLBACKS.values()) + BLOCK_2}
+_BLOCKS = {s.key: s.block for s in roster() + list(FALLBACKS.values())}
 
 
 def block_of(condition: str) -> int:

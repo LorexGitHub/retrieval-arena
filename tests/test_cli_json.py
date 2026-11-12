@@ -14,11 +14,12 @@ def test_agreement_writes_numpy_flags_as_json_booleans(tmp_data, monkeypatch):
     assert written["val"] == {"caveat": False, "alpha": 0.5, "n": 3}
 
 
-def test_stopping_rule_records_s0_s1_and_the_decision_per_generator(tmp_data):
+def test_stability_check_records_s0_s1_s2_and_no_decision_per_generator(tmp_data):
     from .test_stopping_and_size import _trials
     _trials({"g0": False, "g1": True}, n_q=60).to_parquet(config.dataset_dir("repliqa") / "trials.parquet")
     assert cli.main(["stopping-rule", "--n-boot", "200"]) == 0
     written = json.loads((config.dataset_dir("repliqa") / "stopping_rule.json").read_text())
-    assert written["decision"] == "run block 2" and written["dataset"] == "repliqa"
+    assert "decision" not in written and written["dataset"] == "repliqa"
+    assert written["stable"] == {"after block 1": False, "after block 2": False}
     assert [g["generator"] for g in written["generators"]] == ["g0", "g1"]
-    assert {"S0", "S0_ci95", "S1", "S1_ci95", "delta", "S1_half_width"} <= written["generators"][0].keys()
+    assert {"S0", "S1", "S2", "S2_ci95", "delta_1", "delta_2", "stable_1", "stable_2"} <= written["generators"][0].keys()

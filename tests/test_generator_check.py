@@ -36,11 +36,12 @@ def test_reversed_rankings_fail_the_check():
     assert not out.attrs["alike"], "one pair below 0 fails the whole check"
 
 
-def test_only_block_0_embedding_models_are_ranked():
-    """BM25, the anchors, minilm-l12-512 and block 1 rank in reverse for gen-b; τ stays 1."""
+def test_only_embedding_models_are_ranked():
+    """BM25, the anchors and minilm-l12-512 rank in reverse for gen-b; τ stays 1. Block 1 is ranked
+    (ticket 22), and gen-b leaves it as gen-a has it."""
     a = _generator("gen-a", RISING | {"minilm-l12-512": 0.95, "qwen3-4b": 0.95})
     b = a.assign(generator="gen-b")
-    others = ~b.condition.isin(BLOCK_0)
+    others = ~b.condition.isin(BLOCK_0 + ["qwen3-4b"])
     b.loc[others, "judge_correct"] = 1 - b.loc[others, "judge_correct"]
     assert stats.ranking_agreement(pd.concat([a, b]), n_boot=50).tau.item() == pytest.approx(1)
 

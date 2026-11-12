@@ -243,16 +243,17 @@ def cmd_agreement(a):
 
 
 def cmd_stopping_rule(a):
-    """S0, S1 and the block-2 decision on RepLiQA (spec amendments §4.3), written for the run notes."""
+    """The stability check on RepLiQA (spec amendments §4.3): S0, S1, S2 and whether each block left S
+    stable, written for the run notes. It decides nothing."""
     import pandas as pd
 
     from . import stats
     d = config.dataset_dir("repliqa")
     s = stats.stopping_rule(pd.read_parquet(d / "trials.parquet"), n_boot=a.n_boot)
-    out = {"dataset": "repliqa", "decision": s.attrs["decision"], "stop_delta": stats.STOP_DELTA,
+    out = {"dataset": "repliqa", "stable": s.attrs["stable"], "stop_delta": stats.STOP_DELTA,
            "stop_half_width": stats.STOP_HALF_WIDTH, "n_boot": a.n_boot, "generators": s.to_dict("records")}
     (d / "stopping_rule.json").write_text(json.dumps(out, indent=1, default=_json_value))
-    log(f"\n{s.round(3).to_string()}\nblock 2: {out['decision']} (written to {d / 'stopping_rule.json'})")
+    log(f"\n{s.round(3).to_string()}\nstable: {out['stable']} (written to {d / 'stopping_rule.json'})")
 
 
 def cmd_status(a):
@@ -352,7 +353,7 @@ def main(argv=None):
             "against the human majority, agreement among raters and judges, and the outcome")
     s.set_defaults(dataset=None)  # the label sample spans both datasets; --dataset reads a trial-run sample
     s.add_argument("--revised", action="store_true", help="the verdicts come from the one revised judge prompt")
-    s = sub.add_parser("stopping-rule", help="S0, S1 and the block-2 decision on RepLiQA (spec amendments §4.3)")
+    s = sub.add_parser("stopping-rule", help="the stability check S0, S1, S2 on RepLiQA (spec amendments §4.3)")
     s.set_defaults(fn=cmd_stopping_rule)
     s.add_argument("--n-boot", type=int, default=2000, help="bootstrap draws (default: the notebook's 2,000)")
     add("status", cmd_status, "progress of a dataset")

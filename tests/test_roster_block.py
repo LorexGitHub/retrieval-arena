@@ -113,11 +113,11 @@ def test_a_model_adapted_from_another_stage_of_a_roster_series_never_enters_the_
         "excluded: adapted from intfloat/e5-small-unsupervised, series e5 of the roster"
 
 
-def test_the_roster_holds_block_0_the_sensitivity_condition_and_block_1():
+def test_the_roster_holds_block_0_the_sensitivity_condition_and_blocks_1_and_2():
     specs = config.roster()
-    assert [s.block for s in specs] == [0] * 10 + [0] + [1] * 11
+    assert [s.block for s in specs] == [0] * 10 + [0] + [1] * 11 + [2] * 8
     assert [s.key for s in specs[11:13]] == ["qwen3-4b", "qwen3-8b"]
-    assert len({s.key for s in specs}) == 22 and all(s.family and s.n_parameters > 0 for s in specs)
+    assert len({s.key for s in specs}) == 30 and all(s.family and s.n_parameters > 0 for s in specs)
     assert all(s.dtype == "bfloat16" for s in specs if s.n_parameters > 1e9)
 
 
@@ -170,9 +170,10 @@ def test_block_2_matches_the_draw_table():
     assert {s.block for s in config.BLOCK_2} == {2} and len(config.BLOCK_2) == 8
 
 
-def test_block_2_is_known_but_runs_only_on_request():
+def test_block_2_runs_with_every_other_block():
+    """Since 2026-11-06 block 2 always runs (ticket 22), so the default roster ends with it."""
     keys = [s.key for s in config.BLOCK_2]
-    assert set(keys).isdisjoint(s.key for s in config.roster())
+    assert [s.key for s in config.roster()][-len(keys):] == keys
     assert [s.key for s in config.roster(keys)] == keys
     assert {config.block_of(k) for k in keys} == {2}
     assert set(draw.roster_ids()).isdisjoint(s.hf_id for s in config.BLOCK_2)

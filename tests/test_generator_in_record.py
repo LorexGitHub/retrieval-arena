@@ -113,6 +113,7 @@ def test_rows_without_a_generator_read_as_qwen(ds):
 ANALYSES = {
     "condition_table": lambda df: stats.condition_table(df, ["judge_correct"], n_boot=10),
     "headroom": lambda df: stats.headroom(df, n_boot=10),
+    "headroom_by_block": lambda df: stats.headroom_by_block(df, n_boot=10),
     "pairwise": lambda df: stats.pairwise(df, n_perm=10, n_boot=10),
     "vs_best": lambda df: stats.vs_best(df, n_perm=10, n_boot=10),
     "pair_matrix": lambda df: stats.pair_matrix(df, n_boot=10),
@@ -145,7 +146,7 @@ def test_every_analysis_function_is_covered():
     public = {name for name, f in vars(stats).items()
               if callable(f) and getattr(f, "__module__", None) == stats.__name__ and not name.startswith("_")}
     helpers = {"wide", "complete", "retriever_conditions", "embedding_conditions", "boot_indices", "ci", "holm",
-               "icc1", "disattenuate", "minimum_detectable_difference", "block_2_decision", "claims_table"}
+               "icc1", "disattenuate", "minimum_detectable_difference", "claims_table", "in_blocks"}
     assert public - helpers == set(ANALYSES)
 
 

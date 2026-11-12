@@ -8,9 +8,9 @@
 #   bash hpc/run.sh --retry            resubmit a failed chain from its failed stage (after a look at the log)
 #   bash hpc/run.sh --retry --dry-run  what the retry would submit
 #
-# Order: setup, ticket 17, the load check of block 2, the label sample (human), ticket 18 judging, raters
-# and agreement (human), ticket 18 verify, the requeue test, ticket 19, the stopping rule, block 2 if the
-# rule says so, ticket 20.
+# Order: setup, the load check of block 2, ticket 17, the label sample (human), ticket 18 judging, raters
+# and agreement (human), ticket 18 verify, the requeue test, ticket 19, the stability check, ticket 20.
+# Every block runs in tickets 17 and 19 (decision of 2026-11-06).
 # Each chain's job ids are kept in $ARENA_DATA_DIR/run-state/<chain>.jobs; sacct tells whether it ran.
 set -euo pipefail
 
@@ -132,9 +132,9 @@ if [[ ! -f "$STATE/17.done" && ! -f "$STATE/17.jobs" ]] &&
 fi
 
 chain setup setup
-chain 17 17
-# block 2 must load before the stopping rule may ask for it; hpc/prefetch.sh fetches its models
+# block 2 must load before ticket 17 retrieves with it; hpc/prefetch.sh fetches its models
 chain block2-check block2-check
+chain 17 17
 
 [[ -f "$LABELS/annotation_key.csv" ]] || gate "ticket 18 needs the label sample, drawn before any judge runs" \
   "python -m arena annotate --make" \
@@ -163,12 +163,6 @@ python -c "from arena import prereg; prereg.require_frozen()" 2>/dev/null || gat
 
 chain 19 19
 chain 20-stop 20-stop
-
-decision="$(python -c "import json, sys; print(json.load(open(sys.argv[1]))['decision'])" "$ARENA_DATA_DIR/repliqa/stopping_rule.json")"
-log "stopping rule: $decision"
-if [[ "$decision" == "run block 2" ]]; then
-  chain 20-block2 20-block2
-fi
 
 chain 20-final 20-final
 
