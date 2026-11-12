@@ -209,6 +209,8 @@ These are labelled as such in the thesis:
   0.20, pooled and in block 0 (decision of 2026-11-10)
 - θ = 0.6 and the original annotation
 - token recall and ROUGE-L as outcomes
+- the leniency check of sub-question 1: the headroom, the shares and S with containment and with
+  token recall as outcome (decision of 2026-11-11)
 - gemma4:12b alone
 - correction for judge unreliability (`stats.disattenuate`, reliability from the test-retest)
 - condition-level correlations over the retriever conditions (n = 30 with all models, ecological)
@@ -476,4 +478,13 @@ an inflated floor shrinks every share.
   revision §1.3 allows after a failed validation stays available.
 - **The tag.** `prompts.py` is not frozen; listed in the appendix's deviations because the prompt
   differs from the pilot's and the test run's.
+- **A judge-free check of the headroom.** A lenient judge raises No-Context most, so it shrinks the
+  headroom and every share. Sub-question 1 is therefore also run with containment and with token
+  recall as outcome (`stats.headroom(df, outcome=...)`, no code change), both computed without a
+  judge. On the test run, every No-Context answer the author rejected had containment 0. Next to the
+  panel's result the thesis reports, per dataset and generator, No-Context, the headroom and S (or
+  Q_best − Q_worst below 0.20) under each outcome. The result of sub-question 1 *does not rest on
+  the judges* if the verdict on S (above, below or inconclusive against the SESOI) is the same
+  under the panel and under both judge-free outcomes; otherwise the thesis says which way it
+  depends on the judge. Sensitivity, not confirmatory (§10).
 
