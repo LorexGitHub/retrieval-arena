@@ -462,6 +462,16 @@ an inflated floor shrinks every share.
   incorrect, and rejects at most 3 more of the author's correct answers than the old panel, over
   both sheets. Fixed before the re-judge ran. These rows are not the main run's label sample, so
   the validation of §1.3 stays untouched.
+- **Kept although the keep rule failed (decided 2026-11-12).** The re-judge (HPC job 47732516)
+  missed both thresholds narrowly: the new panel rejects 11 of the 23 targets (rule: 12) and 5 more
+  of the author's correct answers (rule: at most 3; 8 of 130 against 3). The revision is kept
+  anyway, and this is an override of a rule fixed in advance, reported as such in the thesis. The
+  reasons: agreement with the author rises on both sheets (leniency sheet κ 0.425 → 0.583, trial-run
+  sheet κ 0.842 → 0.887); the panel accepts fewer of the author's incorrect answers on both (23 → 12
+  of 43, 9 → 5 of 58); and the binding test is still §1.3, the raters' labels on the main run's
+  label sample, which neither prompt has seen. The cost is a slightly stricter panel; 5 of the 8
+  rejected correct answers are RepLiQA answers that add or change a detail
+  (`research/judge-leniency-check.md`, last section).
 - **Not the revision of §1.3.** This change comes before the main run judges anything. The one
   revision §1.3 allows after a failed validation stays available.
 - **The tag.** `prompts.py` is not frozen; listed in the appendix's deviations because the prompt

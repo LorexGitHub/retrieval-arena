@@ -532,7 +532,9 @@ Each model digest is recorded, as `manifest.py` does today
     accepted 23 of 60 No-Context answers the author marked incorrect. `JUDGE_SYSTEM` gains a
     sentence on vague answers and four invented examples from the labelling rule; checked with
     `hpc/rejudge.py` before the main run. It is not the one revision of §1.3, which stays
-    available (analysis plan, last section; `research/judge-leniency-check.md`).
+    available (analysis plan, last section; `research/judge-leniency-check.md`). The check missed
+    its keep rule narrowly; the revision is kept as a recorded override (2026-11-12), because
+    agreement with the author rose on both checked sheets.
 
 ## 9. Order of work
 

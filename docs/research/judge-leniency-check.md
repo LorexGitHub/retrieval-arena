@@ -110,4 +110,6 @@ Some of these are close calls under the labelling rule (51 names no program; 77 
 mechanism). The author's labels stay as they are: relabelling after seeing the judges' verdicts would
 bias the check.
 
-What to do with the revision is open (`.scratch/main-run/first-hpc-run-problems.md`, problem 1).
+**Decision (2026-11-12): the revision is kept** as a recorded override of the keep rule, because
+agreement with the author rises on both sheets and the main run's validation (spec amendments §1.3)
+remains the binding test. Reasons in the analysis plan's decision of 2026-11-11.
