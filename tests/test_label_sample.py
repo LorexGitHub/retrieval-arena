@@ -47,13 +47,14 @@ def test_the_sample_follows_the_strata(labels):
         assert k[k.set == "dev"].groupby("dataset").size().to_dict() == {"repliqa": 7, "mirage": 3}
 
 
-def test_no_context_gets_about_twice_the_share_of_any_other_condition(labels):
+def test_no_context_gets_about_four_times_the_share_of_any_other_condition(labels):
+    """Weight 4 since 2026-11-12 (first-HPC-run problem 1): 36 of 150 trials are No-Context."""
     _, key = labels
     assert set(key.condition) == set(BLOCK_0)
     per_condition = key.condition.value_counts()
     others = per_condition.drop("no_context")
     assert others.max() - others.min() <= 1, "the other conditions are spread as evenly as the counts allow"
-    assert 1.8 <= per_condition["no_context"] / others.mean() <= 2.5
+    assert 3.6 <= per_condition["no_context"] / others.mean() <= 4.6
 
 
 def test_trials_come_from_the_exploration_queries_and_spread_over_them(labels):

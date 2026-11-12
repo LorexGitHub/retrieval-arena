@@ -75,6 +75,8 @@ Each line names where the choice is argued and where the code implements it. Ter
 - **Per generator,** the panel's α on that generator's 40 val items is reported. A caveat attaches
   to that generator's conclusions only if the whole 95% CI lies below 0.667
   (`annotate.caveat`).
+- **Per kind of trial** (decision of 2026-11-12): the same for the No-Context, Oracle and retriever
+  val items apart (`by_kind`). A caveat on No-Context attaches to every headroom share.
 - **Also reported:** α among the three judges over every main-run trial. Also gemma4:12b
   alone as a sensitivity outcome. The pilot α of 0.873 is reported as the pilot result only.
 - **No correction of verdicts by the human labels** (decision 3 below). The labels validate the
@@ -492,3 +494,25 @@ an inflated floor shrinks every share.
   MIRAGE (0.12–0.16 under all three) and lower under token recall on RepLiQA (0.34–0.38 against
   0.41–0.50). Sensitivity, not confirmatory (§10).
 
+## Decision taken 2026-11-12: No-Context weighted four times in the label sample
+
+The leniency check (decision of 2026-11-11) found the panel too lenient on No-Context answers. At
+weight 2 the label sample of spec amendments §3.2 held 21 No-Context trials, about 17 of them val,
+too few to judge the panel on No-Context alone.
+
+- **The change.** `annotate.NO_CONTEXT_WEIGHT` goes from 2 to 4. The sample holds 36 No-Context
+  trials of 150 (about 29 val); the 13 other block-0 conditions keep 8–9 each, against 9–10 before,
+  and the retriever trials fall from 119 to 105. The total, the strata per generator and dataset,
+  and the dev/val split stay as they are, so the 120-item validation keeps its precision.
+- **Per kind of trial.** `annotate.against_humans` adds `by_kind`: agreement with the human
+  majority and its query-bootstrap 95% CI for No-Context, Oracle and retriever trials apart, with
+  the caveat rule used per generator. If the whole CI for No-Context lies below 0.667, every
+  headroom share carries a caveat: the floor is then not shown to be judged reliably.
+- **What it cannot do.** The sample is drawn before any judge runs, so it cannot oversample the
+  No-Context answers the panel accepts, where leniency shows. Of 36 No-Context trials about 9 will
+  be panel-accepted, so the No-Context agreement is a coarse check; the judge-free outcomes of the
+  decision of 2026-11-11 are the second one.
+- **Seen before the decision.** The test run's No-Context verdicts and the author's leniency labels.
+  No main-run label exists yet.
+- **The tag.** `annotate.py` is frozen. `prereg-analysis` moves together with tickets 21, 22 and 23,
+  before any confirmation verdict. Listed in the appendix's deviations.

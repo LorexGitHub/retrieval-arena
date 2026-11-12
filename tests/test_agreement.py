@@ -125,6 +125,23 @@ def test_a_caveat_needs_the_whole_ci_below_the_floor(validation):
     assert c["kappa"] == 1.0 and not c["caveat"]
 
 
+def test_no_context_gets_its_own_caveat(validation):
+    """First-HPC-run problem 1, step 3: a panel wrong on every No-Context answer flags No-Context,
+    while the retriever trials, judged as before, carry no caveat."""
+    d = config.labels_dir()
+    key = pd.read_csv(d / "annotation_key.csv")
+    for name, part in key.groupby("dataset"):
+        write_jsonl(config.dataset_dir(name) / "judgments.jsonl", [
+            {"qid": r.query_id, "condition": r.condition, "generator": r.generator, "judge": j, "status": "ok",
+             "correct": 1 - validation[r.item] if r.condition == "no_context" else validation[r.item],
+             "prompt_hash": "h"}
+            for r in part.itertuples() for j in JUDGES])
+    by_kind = annotate.agreement(n_boot=500)["val"]["by_kind"]
+    assert set(by_kind) == {"no_context", "oracle", "retriever"}
+    assert by_kind["no_context"]["n"] == ((key.set == "val") & (key.condition == "no_context")).sum()
+    assert by_kind["no_context"]["caveat"] and not by_kind["retriever"]["caveat"]
+
+
 def test_the_report_states_the_outcome(validation):
     """The panel misses 0.667, the tie-break judge named in advance reaches it; after the one prompt
     revision a panel that misses again stops the run."""

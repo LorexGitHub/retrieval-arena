@@ -231,8 +231,9 @@ earlier draft, which came to 320 labels.
   have answered them, before any judge runs. The draw needs no verdict. The confirmation set of the
   main question is the other 1,250 queries (§7.1), so labelling costs it nothing.
 - **Strata.** 50 trials per generator. Within a generator, 35 RepLiQA and 15 MIRAGE trials, spread
-  over the 13 block-0 conditions as evenly as the counts allow. No-Context gets about twice the
-  share of any other condition, because it sets the floor of every headroom share.
+  over the 13 block-0 conditions as evenly as the counts allow. No-Context gets about four times
+  the share of any other condition (36 of 150 trials, the others 8–9 each), because it sets the
+  floor of every headroom share (raised from twice on 2026-11-12, decision 17).
 - **Dev and val.** 10 dev and 40 val trials per generator: 30 dev and 120 val in total, split at
   random within the strata (seed `config.ANALYSIS_SEED`).
 - **Precision.** The panel's α over the 120 val trials is the pre-registered check, as precise as
@@ -535,6 +536,19 @@ Each model digest is recorded, as `manifest.py` does today
     available (analysis plan, last section; `research/judge-leniency-check.md`). The check missed
     its keep rule narrowly; the revision is kept as a recorded override (2026-11-12), because
     agreement with the author rose on both checked sheets.
+17. **No-Context weighted four times in the label sample** (2026-11-12). The test run showed the
+    panel lenient on No-Context answers, and at weight 2 the sample held only 21 of them. At weight
+    4 it holds 36; every other block-0 condition keeps 8–9, the total stays 150. Agreement is also
+    reported for No-Context, Oracle and retriever trials apart, with the caveat rule of §1.3: if
+    the whole 95% CI for No-Context lies below 0.667, every headroom share carries a caveat
+    (analysis plan, last section).
+17. **The three generators stay although all were released after `repliqa_4`** (2026-11-12). No
+    generator is replaced by an older one and none is added. On the test run the reference answer
+    appears in about 1% of the RepLiQA No-Context answers of each generator, against 16% to 22%
+    under Oracle, and No-Context token recall (0.135 to 0.177) lies in the range the RepLiQA paper
+    reports for models released before the data. This shows no memorisation but gives no
+    guarantee; the thesis names it as a limitation (`research/training-data-overlap.md`,
+    "Decision").
 
 ## 9. Order of work
 

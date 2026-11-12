@@ -35,7 +35,7 @@ from .judge import judge_one, panels, verdict_column
 DEV_N, VAL_N = 30, 120
 PER_GENERATOR = {"repliqa": 35, "mirage": 15}  # label-sample trials per generator and dataset (§3.2)
 DEV_PER_GENERATOR = 10                         # of each generator's 50; the other 40 are val
-NO_CONTEXT_WEIGHT = 2                          # No-Context sets the floor of every headroom share
+NO_CONTEXT_WEIGHT = 4                          # No-Context sets the floor of every headroom share (2026-11-12)
 SHEET = ["item", "set", "question", "reference", "answer", "human_correct"]
 KEY = ["item", "set", "dataset", "query_id", "condition", "generator"]
 RATER_NAME = re.compile(r"[A-Za-z0-9_-]+")
@@ -100,7 +100,7 @@ def block_0() -> set[str]:
 
 
 def allocate(n: int, conditions: list[str], used: Counter, rng: random.Random) -> dict[str, int]:
-    """n trials over the conditions, No-Context weighted twice, by largest remainder. Ties go to the
+    """n trials over the conditions, No-Context weighted NO_CONTEXT_WEIGHT times, by largest remainder. Ties go to the
     conditions least used so far, so the whole sample stays as even as the counts allow."""
     weights = {c: NO_CONTEXT_WEIGHT if c == "no_context" else 1 for c in conditions}
     quota = {c: Fraction(n * w, sum(weights.values())) for c, w in weights.items()}
@@ -362,6 +362,7 @@ def against_humans(x: pd.DataFrame, labels: pd.DataFrame, n_boot: int, seed: int
         return {v: {**(k := kappa(part)), "caveat": caveat(k["kappa_95ci"])} for v, part in x.groupby(column)}
 
     h, j = x.human_correct.astype(int), x.judge_correct.astype(int)
+    x = x.assign(kind=x.condition.where(x.condition.isin(["no_context", "oracle"]), "retriever"))
     panel = kappa(x)
     with_rater = {r: kappa(x, human=f"rater_{r}") for r in raters}
     return {**panel,
@@ -376,6 +377,7 @@ def against_humans(x: pd.DataFrame, labels: pd.DataFrame, n_boot: int, seed: int
             "kappa_author_alone": with_rater.get(AUTHOR),
             "by_generator": by("generator"),
             "by_dataset": by("dataset"),
+            "by_kind": by("kind"),  # No-Context, Oracle, retriever trials; a No-Context caveat reaches the headroom
             "confusion_by_generator": {g: pd.crosstab(h[part.index], j[part.index]).to_dict()
                                        for g, part in x.groupby("generator")}}
 
