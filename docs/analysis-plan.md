@@ -556,3 +556,11 @@ ticket 21, 2026-10-31; No-Context weighted four times and agreement per kind of 
 duplicate guard, 2026-11-10). `prereg.require_frozen()` passes at `6bbc408`. The appendix lists the
 move with the earlier ones.
 
+
+## 2026-11-12: the tag moves to the code of ticket 24
+
+`prereg-analysis` moved from `6bbc408` to `e6e7b32` on 2026-11-12, before any confirmation query has
+a verdict. Between the two, `config.py` (1,000 queries, the judges in the order they are asked) and
+`judge.py` (`settled`, the panel without the last judge where it is not needed) changed under the
+decision of 2026-11-06 recorded above, and `stats.py` changed only in its docstring's query counts.
+`prereg.require_frozen()` passes at `e6e7b32`. The appendix lists the move with the earlier ones.
