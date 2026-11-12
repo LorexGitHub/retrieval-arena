@@ -516,3 +516,15 @@ too few to judge the panel on No-Context alone.
   No main-run label exists yet.
 - **The tag.** `annotate.py` is frozen. `prereg-analysis` moves together with tickets 21, 22 and 23,
   before any confirmation verdict. Listed in the appendix's deviations.
+
+## 2026-11-12: the tag moves to the code of tickets 21 to 23
+
+`prereg-analysis` moved from `312b462` to `6bbc408` on 2026-11-12, before any confirmation query has
+a verdict. Between the two, four frozen files changed, each under a decision recorded above:
+`stats.py` (sub-question 2 by fixed effects, ticket 23, 2026-11-10; every block in every analysis,
+Hit@1 and Hit@3, the stability check, ticket 22, 2026-11-06), `annotate.py` (Krippendorff's α,
+ticket 21, 2026-10-31; No-Context weighted four times and agreement per kind of trial, 2026-11-12),
+`config.py` (`slx-v0.1` replaced, the cutoffs, block 2 in the roster) and `geometry.py` (the
+duplicate guard, 2026-11-10). `prereg.require_frozen()` passes at `6bbc408`. The appendix lists the
+move with the earlier ones.
+
