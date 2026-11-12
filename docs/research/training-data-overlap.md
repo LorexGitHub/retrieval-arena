@@ -2,7 +2,8 @@
 
 First checked 2026-11-03, after the supervisor asked on 2 November whether the models have seen the
 datasets, and whether to keep only models released before them. Checked against primary sources and
-extended on 2026-11-06. Sections marked "(checked 2026-11-06)" are new or corrected.
+extended on 2026-11-06. Sections marked "(checked 2026-11-06)" are new or corrected. The decision
+to keep the generators was added on 2026-11-12.
 
 ## Verdict
 
@@ -26,6 +27,86 @@ What to do:
 
 The filter is therefore **not needed** for RepLiQA, though without the control in 3 that is not
 fully proven. For MIRAGE it is **not possible**. Judges are not a concern (see "Judges").
+
+## Decision: the three generators stay (2026-11-12)
+
+`nemotron-3-nano:4b`, `qwen3.5:9b` and `granite4.1:30b` are kept. No generator is replaced by one
+released before `repliqa_4`, and none is added. Recorded as decision 17 in the spec amendments.
+
+The options weighed were replacing all three (Phi-4-mini 3.8B, Granite 3.3 8B, Qwen3 32B, see "The
+date filter"), replacing two and keeping Granite 4.1, and adding `qwen3:8b` as a fourth generator.
+
+### The argument
+
+A generator that had learned the `repliqa_4` documents would reproduce their facts without context.
+The test run shows the opposite. All numbers are means over the 1,400 RepLiQA queries per generator,
+from `hpc-results/arena-data/repliqa/trials.csv`.
+
+| Generator | Condition | Token recall | Containment | Exact match | Judged correct |
+|---|---|---|---|---|---|
+| `granite4.1:30b` | No-Context | 0.138 | 0.010 | 0.007 | 0.311 |
+| `nemotron-3-nano:4b` | No-Context | 0.177 | 0.009 | 0.006 | 0.308 |
+| `qwen3.5:9b` | No-Context | 0.135 | 0.008 | 0.007 | 0.263 |
+| `granite4.1:30b` | Oracle | 0.616 | 0.199 | 0.171 | 0.964 |
+| `nemotron-3-nano:4b` | Oracle | 0.549 | 0.164 | 0.149 | 0.947 |
+| `qwen3.5:9b` | Oracle | 0.642 | 0.219 | 0.189 | 0.950 |
+
+1. **The reference answer is almost never reproduced.** Without context it appears in about 1% of
+   the answers of each generator, against 16% to 22% when the gold chunk is given. Containment and
+   exact match need no judge, so judge leniency cannot explain them.
+2. **Token recall sits in the range of guessing.** The RepLiQA paper reports No-Context recall of
+   8.59% to 34.67% on `repliqa_0` for models released before that split
+   ([paper][rq-paper], Appendix A), with Llama 3 8B Instruct at 19.43%. The three generators reach
+   0.135 to 0.177.
+3. **The judged No-Context accuracy is inflated by the judges.** The 26% to 31% above come from the
+   test run's judge prompt (`26e8b947350e`). Of 42 accepted RepLiQA No-Context answers, the author
+   marked 18 incorrect (`judge-leniency-check.md`). That puts the accuracy near 17%.
+4. **The accepted answers are guesses.** The RepLiQA answers the author marked correct follow from
+   the question ("A major data breach was avoided", "Civil rights activism"). Where the reference
+   holds an invented name, the generators did not give it. For the 'Green Ambassador Program' the
+   answer was "a community beautification education program", and for the 'Riverdale Multisport
+   Complex' it was "A cross-training center".
+5. **Contamination would work against the findings.** A generator that knows an answer is correct
+   after a miss, so the difference between hit and miss trials shrinks. A positive result holds
+   despite that. Only the equivalence claims could be helped by it.
+6. **A swap costs more than it gains.** It needs all generation and judging again and a new label
+   sample, and it removes the generators released in 2026 from the thesis. On MIRAGE it changes
+   nothing, because no model passes a date filter there.
+
+### What the argument does not show
+
+- It shows no sign of memorisation. It cannot rule out that a generator knows a small share of the
+  documents. Only a release date before 2025-06-09 gives a guarantee.
+- The comparison with the paper is indirect. Its models answered `repliqa_0`, and `token_recall` in
+  `arena/metrics.py` drops stopwords, which the paper's recall may not.
+- No generator released before `repliqa_4` answered these queries. The `qwen3:8b` control
+  (Verdict, point 3) was not run and stays optional.
+- Points 3 and 4 rest on 42 answers labelled by one rater.
+
+### What follows
+
+- The thesis names this as a limitation in Section 3.4 and reports No-Context per generator.
+- The No-Context restriction (Verdict, point 2) would protect the equivalence claims. It is not in
+  `analysis-plan.md` and is not decided.
+- If a guarantee is required, the line-up under "The date filter" replaces all three generators.
+
+### Newer generators (checked 2026-11-12, not decided)
+
+The argument above does not depend on a date, so newer generators are possible in principle. Newer
+models exist at each size step (Hugging Face `createdAt`; all tags are in the Ollama library).
+
+| Size step | Candidate | Hugging Face `createdAt` | Ollama tag |
+|---|---|---|---|
+| ~4B | NVIDIA Nemotron 3.5 Bolt E4B | 2026-10-05 | `nemotron-3.5-bolt:e4b` |
+| ~9B | Granite 4.2 8B | 2026-08-07 | `granite4.2:8b` |
+| ~30B | Qwen3.8 27B | 2026-08-05 | `qwen3.8:27b` |
+| ~30B (alt.) | Granite 4.2 30B | 2026-08-07 | `granite4.2:30b` |
+
+Qwen has no model newer than Qwen3.5 at the 9B step. The cards of these models were not read, so
+their training data, cutoffs and thinking modes are unchecked. The evidence above belongs to the
+current three and does not carry over. A newer model had more time to meet the data: `repliqa_4` has
+been public since 2025-06-09, and the re-hosted copy appeared on 2026-04-24, after the current three
+were released and before all of these.
 
 ## Two different questions
 
