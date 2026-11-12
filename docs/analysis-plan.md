@@ -209,8 +209,8 @@ These are labelled as such in the thesis:
   0.20, pooled and in block 0 (decision of 2026-11-10)
 - θ = 0.6 and the original annotation
 - token recall and ROUGE-L as outcomes
-- the leniency check of sub-question 1: the headroom, the shares and S with containment and with
-  token recall as outcome (decision of 2026-11-11)
+- the leniency check of sub-question 1: the headroom, the shares and S with token recall (both
+  datasets) and containment (MIRAGE) as outcome (decision of 2026-11-11)
 - gemma4:12b alone
 - correction for judge unreliability (`stats.disattenuate`, reliability from the test-retest)
 - condition-level correlations over the retriever conditions (n = 30 with all models, ecological)
@@ -478,13 +478,17 @@ an inflated floor shrinks every share.
   revision §1.3 allows after a failed validation stays available.
 - **The tag.** `prompts.py` is not frozen; listed in the appendix's deviations because the prompt
   differs from the pilot's and the test run's.
-- **A judge-free check of the headroom.** A lenient judge raises No-Context most, so it shrinks the
-  headroom and every share. Sub-question 1 is therefore also run with containment and with token
-  recall as outcome (`stats.headroom(df, outcome=...)`, no code change), both computed without a
-  judge. On the test run, every No-Context answer the author rejected had containment 0. Next to the
-  panel's result the thesis reports, per dataset and generator, No-Context, the headroom and S (or
-  Q_best − Q_worst below 0.20) under each outcome. The result of sub-question 1 *does not rest on
-  the judges* if the verdict on S (above, below or inconclusive against the SESOI) is the same
-  under the panel and under both judge-free outcomes; otherwise the thesis says which way it
-  depends on the judge. Sensitivity, not confirmatory (§10).
+- **A judge-free check of the headroom.** A lenient judge raises No-Context most, which moves the
+  floor of the headroom and of every share. Sub-question 1 is therefore also run with outcomes that
+  need no judge (`stats.headroom(df, outcome=...)`, no code change): token recall on both datasets,
+  and containment on MIRAGE only. RepLiQA's references are sentences, so containment is near zero
+  even for Oracle (0.22 on the test run, headroom below 0.20). On the test run, every No-Context
+  answer the author rejected had containment 0. Per dataset and generator, the thesis reports
+  No-Context, the headroom, S and the best and worst model under the panel and under each
+  judge-free outcome, side by side. The scales differ (token recall gives partial credit), so no
+  pass mark is set. The thesis calls the result of sub-question 1 dependent on the judge if a
+  judge-free outcome changes whether the shares are reportable (headroom lower bound against 0.20)
+  or names a different worst model. On the test run neither happened. S was nearly equal on
+  MIRAGE (0.12–0.16 under all three) and lower under token recall on RepLiQA (0.34–0.38 against
+  0.41–0.50). Sensitivity, not confirmatory (§10).
 
