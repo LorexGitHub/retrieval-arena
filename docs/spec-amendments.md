@@ -8,7 +8,7 @@ the professor, numbered as here. "Board step N" means a row of the pre-run check
 
 Revised 2026-10-16 after a review of this draft: three generators instead of one extra (§2), one
 sample of 150 labelled trials instead of five extra label sets (§3.2), a fixed panel of three
-judges (§1.2), and 1,400 queries per dataset (§7.1).
+judges (§1.2), and 1,400 queries per dataset (§7.1), cut to 1,000 on 2026-11-06 (decision 19).
 
 | § | amendment | professor's suggestion |
 |---|---|---|
@@ -19,7 +19,7 @@ judges (§1.2), and 1,400 queries per dataset (§7.1).
 | 4 | one pre-registered block of further embedding models | add 10 at a time until scores stop changing |
 | 5 | size compared inside model families | size against performance |
 | 6 | CKA between embedding spaces, UMAP only as an illustration | visualise the embeddings |
-| 7 | 1,400 queries per dataset; queries 1–150 stay the exploration set | none (power for SESOI 0.05) |
+| 7 | 1,000 queries per dataset (1,400 until 2026-11-06); queries 1–150 stay the exploration set | none (power for SESOI 0.05) |
 
 ## 0. Which records change shape?
 
@@ -76,6 +76,14 @@ A verdict is invalid only after the retry of board step 5. A trial without a pan
 `judge_status = "no_panel_verdict"` and drops out of the analysis, as a parse error does today.
 The rule is one pure function in `arena/judge.py`:
 `panel_verdict(votes: dict[str, int | None]) -> int | None`.
+
+**Order of asking (2026-11-06, decision 20).** On confirmation queries gemma4:12b and
+mistral-small3.2:24b judge first. llama3.3:70b is asked only where their votes leave the panel verdict
+open, that is where they disagree or one of them is invalid after the retry. Where they agree, the
+table above gives their verdict whatever the third vote is, so every panel verdict equals the full
+panel's. The exploration queries keep all three votes on every trial, because the judge validation
+and the agreement among the judges are computed there. `config.JUDGES` lists the judges in the order
+they are asked; `judge.settled` decides when the last one is not needed.
 
 ### 1.2 Which judges?
 
@@ -448,6 +456,13 @@ illustration. It is drawn only in the notebook and needs `umap-learn`.
 
 ### 7.1 Queries
 
+- **1,000 queries per dataset since 2026-11-06** (decision 19), cut from 1,400 for HPC time. 1,000
+  queries keep the power at the SESOI of 0.05 at about 0.76 (next bullet). The first 700 stay, and
+  the 300 further queries are the first 300 of the 700-query second draw: with more than 4,117
+  queries left to draw from (RepLiQA about 13,500, MIRAGE 6,860), `random.sample` takes the same
+  branch for 300 and for 700, and its first picks do not depend on how many it draws
+  (`tests/test_sample.py`). Every generation made for these queries stays valid. The confirmation set
+  becomes 850 queries; the bullets below keep the counts of the 1,400-query plan.
 - **1,400 queries per dataset** (decided 2026-10-16), up from 700 in spec §1. With 700, the 9
   "vs best" contrasts detect a gap of about 0.08 at 80% power, and gaps at the SESOI of 0.05
   mostly stay inconclusive. 1,000 queries raise the power at 0.05 from 0.59 to 0.76
@@ -465,7 +480,7 @@ illustration. It is drawn only in the notebook and needs `umap-learn`.
   into "the first 150". The other 1,250 queries are the confirmation set for the main question and
   the metric comparison; estimates over all 1,400 are secondary. The model comparison and the
   headroom use all 1,400 (board).
-- **Code.** `config.N_QUERIES = 1400`. `datasets.extend_sample` appends the new draw and sets the
+- **Code.** `config.N_QUERIES = 1000` (1400 until 2026-11-06). `datasets.extend_sample` appends the new draw and sets the
   flag. `--set exploration | confirmation` selects queries by the flag; `--limit` stays for smoke
   tests.
 
@@ -484,6 +499,10 @@ document with an exploration query.
 Block 2 always runs (decision 13). With its 8 models it adds 22,400 trials per generator (8 × 2 ×
 1,400): 67,200 trials and 201,600 verdicts, so the three generators come to 277,200 trials and
 831,600 verdicts (computed).
+
+With 1,000 queries (decision 19) every count above falls by 2/7, and llama3.3:70b judges the
+confirmation trials only where the other two judges leave the verdict open (decision 20): on the test
+run 4.0% of them on RepLiQA and 5.6% on MIRAGE (computed from the test run's verdicts).
 
 Labels: every rater labels the 150 trials of §3.2, about 3 hours each. That is 450 labels with
 three raters and 750 with five.
@@ -509,7 +528,7 @@ Each model digest is recorded, as `manifest.py` does today
    pairwise τ has a lower bound above 0; no third research question (§2.3).
 8. **Headroom rule:** below a lower bound of 0.20, a generator's sub-question is answered in
    correctness points (§2.3).
-9. **1,400 queries per dataset;** queries 1–150 stay the exploration set (§7.1).
+9. **1,400 queries per dataset;** queries 1–150 stay the exploration set (§7.1). Cut to 1,000 by decision 19.
 10. **Generators side by side** in the thesis (§10).
 11. **The analysis plan is frozen** in [analysis-plan.md](analysis-plan.md) under the tag
     `prereg-analysis` (2026-10-18). With it: β_W is read against 0 and the SESOI, the MIRAGE
@@ -542,13 +561,19 @@ Each model digest is recorded, as `manifest.py` does today
     reported for No-Context, Oracle and retriever trials apart, with the caveat rule of §1.3: if
     the whole 95% CI for No-Context lies below 0.667, every headroom share carries a caveat
     (analysis plan, last section).
-17. **The three generators stay although all were released after `repliqa_4`** (2026-11-12). No
+18. **The three generators stay although all were released after `repliqa_4`** (2026-11-12). No
     generator is replaced by an older one and none is added. On the test run the reference answer
     appears in about 1% of the RepLiQA No-Context answers of each generator, against 16% to 22%
     under Oracle, and No-Context token recall (0.135 to 0.177) lies in the range the RepLiQA paper
     reports for models released before the data. This shows no memorisation but gives no
     guarantee; the thesis names it as a limitation (`research/training-data-overlap.md`,
     "Decision").
+19. **1,000 queries per dataset** (2026-11-06, in the code 2026-11-12). Cut from 1,400 for HPC
+    time; the first 700 stay and the further 300 are a subset of the earlier draw, so no generation
+    is lost. The confirmation set becomes 850 queries (§7.1; analysis plan, last section; ticket 24).
+20. **llama3.3:70b judges confirmation trials only where the other two leave the verdict open**
+    (2026-11-06, in the code 2026-11-12). Every panel verdict stays the full panel's; the
+    exploration queries keep all three votes (§1.1; analysis plan, last section; ticket 24).
 
 ## 9. Order of work
 

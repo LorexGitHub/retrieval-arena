@@ -127,9 +127,10 @@ def test_a_trial_without_a_panel_verdict_is_marked(ds, monkeypatch):
     assert df.judge_status.eq("no_panel_verdict").all() and df.judge_correct.isna().all()
 
 
-def test_a_trial_has_no_panel_verdict_until_every_judge_has_graded_it(ds, monkeypatch):
-    monkeypatch.setattr(cli, "_llm", lambda model: FakeLLM(fake_judge, model))
-    for j in ("judge-t", "judge-a"):
+def test_a_trial_has_no_panel_verdict_while_the_judges_so_far_leave_it_open(ds, monkeypatch):
+    responders = {"judge-t": fake_judge, "judge-a": contrary}
+    monkeypatch.setattr(cli, "_llm", lambda model: FakeLLM(responders[model], model))
+    for j in responders:
         cli.main(["judge", "--dataset", "repliqa", "--judge", j])
     df = score.build_trials(ds)
     assert df.judge_status.eq("missing").all() and df.judge_correct.isna().all()

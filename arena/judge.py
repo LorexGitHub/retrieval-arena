@@ -6,7 +6,8 @@ A verdict that cannot be parsed is stored with status "parse_error", never as a 
 that looks like "not applicable". A rerun asks again for every primary verdict that is not "ok"; the new
 line supersedes the old one, since readers keep the last line per key.
 
-`panels` turns the votes of config.JUDGES into one panel verdict per trial (spec amendments §1.1).
+`panels` turns the votes of config.JUDGES into one panel verdict per trial (spec amendments §1.1). On
+confirmation queries the last judge is asked only where the others disagree or a vote is invalid.
 
 Writes data/v2/<dataset>/judgments.jsonl and secondary.jsonl, resumable.
 """
@@ -63,6 +64,16 @@ class Panel:
     status: str                   # ok | no_panel_verdict | parse_error (awaits the retry) | missing
 
 
+def settled(got: dict[str, dict | None]) -> bool:
+    """The judges before the last of config.JUDGES gave the same valid vote, so the last cannot change the
+    panel verdict and is not asked on confirmation queries (spec amendments §1.1, 2026-11-06). `got` maps
+    each judge to its latest verdict row or None."""
+    if len(config.JUDGES) < 3:
+        return False
+    first = [got.get(j) for j in config.JUDGES[:-1]]
+    return all(r is not None and r["status"] == "ok" for r in first) and len({r["correct"] for r in first}) == 1
+
+
 def panels(rows: Iterable[dict], trials: Iterable[tuple[str, str, str]]) -> dict[tuple[str, str, str], Panel]:
     """The panel of config.JUDGES on each trial, from verdict rows (later lines win). A verdict that
     cannot be parsed counts as invalid only once it was asked twice, i.e. after the retry of the
@@ -81,7 +92,9 @@ def panels(rows: Iterable[dict], trials: Iterable[tuple[str, str, str]]) -> dict
     for t in trials:
         got = {j: latest.get((*t, j)) for j in judges}
         votes = {j: r["correct"] if r and r["status"] == "ok" else None for j, r in got.items()}
-        if None in got.values():
+        if got[judges[-1]] is None and settled(got):
+            out[t] = Panel(votes, votes[judges[0]], "ok")
+        elif None in got.values():
             out[t] = Panel(votes, None, "missing")
         elif any(r["status"] != "ok" and asked[(*t, j)] < 2 for j, r in got.items()):
             out[t] = Panel(votes, None, "parse_error")
@@ -134,9 +147,12 @@ def run(ds: Dataset, llm: LLM, secondary: bool = True, limit: int | None = None,
     chunk_text = {c["id"]: c["text"] for c in ds.chunks}
 
     out = d / "judgments.jsonl"
-    latest = {verdict_key(r): r.get("status") for r in read_jsonl(out)}
-    done = {k for k, status in latest.items() if status == "ok"}
+    latest = {verdict_key(r): r for r in read_jsonl(out)}
+    done = {k for k, r in latest.items() if r.get("status") == "ok"}
     todo = [g for g in gens if (*trial_key(g), llm.model) not in done]
+    if len(config.JUDGES) > 2 and llm.model == config.JUDGES[-1]:
+        todo = [g for g in todo if qmap[g["qid"]]["exploration"]
+                or not settled({j: latest.get((*trial_key(g), j)) for j in config.JUDGES})]
     log(f"judge {ds.name} with {llm.model}: {len(todo)} verdicts to go")
     n = 0
     with Appender(out) as w:

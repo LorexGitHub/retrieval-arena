@@ -63,7 +63,7 @@ The 150 queries of a dataset that the trial run used, marked by the `exploration
 _Avoid_: pilot
 
 **Confirmation set**:
-The other 1,250 queries of a dataset; the main question and the metric comparison are answered on them.
+The other 850 queries of a dataset; the main question and the metric comparison are answered on them.
 _Avoid_: test set, holdout
 
 ### Measurement

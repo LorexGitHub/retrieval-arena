@@ -9,8 +9,8 @@ Ground rules implemented here:
   spec amendments §4.4); `pre_registered(blocks=(0,))` gives block 0 alone as a sensitivity analysis;
 - every analysis runs per dataset, per outcome and per generator (spec amendments §0); only
   `ranking_agreement` compares one generator with another (§2.3);
-- the main question (risk difference, bridge, metric comparison) uses the 1,250 confirmation queries
-  unless all 1,400 are asked for; the model comparison uses all 1,400 (spec amendments §7.1).
+- the main question (risk difference, bridge, metric comparison) uses the 850 confirmation queries
+  unless all 1,000 are asked for; the model comparison uses all 1,000 (spec amendments §7.1).
 
 The pre-registered estimates are review board recommendation 5, worded in the analysis plan of
 review-2026-10-11/r4/methodologist.md §3; `pre_registered` computes them all. Intervals are

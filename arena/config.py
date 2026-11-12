@@ -12,7 +12,7 @@ CACHE_DIR = Path(os.getenv("ARENA_CACHE_DIR", DATA_DIR / "cache"))
 K = 5                    # chunks the generator sees (spec §5)
 CUTOFFS = (1, 3, 5, 10)  # retrieval-metric cutoffs (spec §5; Hit@1 and Hit@3 since 2026-11-06)
 TOP_N = 100              # ranks stored per retriever condition (for first-gold rank)
-N_QUERIES = 1400         # per dataset (spec amendments §7.1)
+N_QUERIES = 1000         # per dataset (spec amendments §7.1; 1,400 until 2026-11-06)
 N_EXPLORATION = 150      # queries of the trial run, flagged `exploration` (spec amendments §7.1)
 SAMPLE_SEED = 0
 SECOND_DRAW_SEED = SAMPLE_SEED + 1  # the 700 queries added to the first 700 (spec amendments §7.1)
@@ -40,7 +40,9 @@ BM25 = {"method": "lucene", "k1": 0.9, "b": 0.4, "stopwords": "en", "stemmer": "
 
 OLLAMA_URL = os.getenv("OLLAMA_URL", "http://127.0.0.1:11434")
 GENERATORS = ("nemotron-3-nano:4b", "qwen3.5:9b", "granite4.1:30b")  # equal, by size (spec amendments §2)
-JUDGES = ("gemma4:12b", "llama3.3:70b", "mistral-small3.2:24b")  # first: the tie-break judge (§1.2)
+# asked in this order; first: the tie-break judge (§1.2); last: asked on confirmation queries only where
+# the others leave the panel verdict open (§1.1, 2026-11-06)
+JUDGES = ("gemma4:12b", "mistral-small3.2:24b", "llama3.3:70b")
 LEGACY_GENERATOR = "qwen3.5:9b"  # wrote every row that predates the generator in the record key (§0)
 GEN_OPTIONS = {"temperature": 0, "seed": 42, "num_ctx": 8192, "num_predict": 96}
 JUDGE_OPTIONS = {"temperature": 0, "seed": 42, "num_ctx": 8192, "num_predict": 64}

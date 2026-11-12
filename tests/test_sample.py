@@ -74,3 +74,14 @@ def test_load_selects_the_exploration_or_the_confirmation_set(tmp_data):
     assert [q["qid"] for q in exploration] == first
     assert len(confirmation) == 10 and not {q["qid"] for q in confirmation} & set(first)
     assert len(datasets.load("repliqa").queries) == 30
+
+
+def test_1000_queries_keep_a_subset_of_the_1400_the_test_run_answered():
+    """Spec amendments §7.1 (2026-11-06): the cut keeps the generations already made. It holds because
+    both draws of 300 and 700 from more than 4,117 queries take the same branch of random.sample,
+    as both datasets' remaining pools do (RepLiQA about 13,500, MIRAGE 6,860)."""
+    qs = pool(n_docs=3500)
+    first = sorted(q["qid"] for q in qs)[::10][:700]
+    small = {q["qid"] for q in datasets.extend_sample(qs, first, n=1000, n_exploration=150)}
+    large = {q["qid"] for q in datasets.extend_sample(qs, first, n=1400, n_exploration=150)}
+    assert len(small) == 1000 and small < large

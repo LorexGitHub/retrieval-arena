@@ -23,6 +23,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from arena import config  # noqa: E402
 from arena.io import read_jsonl, trial_key, verdict_key  # noqa: E402
+from arena.judge import settled  # noqa: E402
 
 DATASETS = ("repliqa", "mirage")
 FAILED: list[str] = []
@@ -127,11 +128,15 @@ def check_judge(dataset: str, query_set: str, judges: list[str]) -> None:
     rows = list(read_jsonl(ddir(dataset) / "judgments.jsonl"))
     asked = Counter(verdict_key(r) for r in rows)
     last = {verdict_key(r): r.get("status") for r in rows}
+    latest = {verdict_key(r): r for r in rows}
     for j in judges:
-        missing = sum((*t, j) not in last for t in gens)
+        want = gens
+        if query_set == "confirmation" and len(judges) > 2 and j == config.JUDGES[-1]:  # asked only where needed
+            want = {t for t in gens if not settled({k: latest.get((*t, k)) for k in config.JUDGES})}
+        missing = sum((*t, j) not in last for t in want)
         awaiting = sum(last.get((*t, j)) not in (None, "ok") and asked[(*t, j)] < 2 for t in gens)
         unreadable = sum(last.get((*t, j)) not in (None, "ok") and asked[(*t, j)] >= 2 for t in gens)
-        report(missing == 0, f"{dataset}/{query_set}/{j}: {len(gens) - missing} of {len(gens)} generations judged")
+        report(missing == 0, f"{dataset}/{query_set}/{j}: {len(want) - missing} of {len(want)} generations judged")
         report(awaiting == 0, f"{dataset}/{query_set}/{j}: {awaiting} parse_error awaiting the retry")
         print(f"     {dataset}/{query_set}/{j}: {unreadable} verdicts unreadable after the retry (count toward "
               f"no_panel_verdict)")

@@ -139,9 +139,9 @@ waits on it with `afterok`, then confirms more than one start under one job id, 
 | retrieval | 22 embedding models + BM25 | 46 tasks | CPU array, one (dataset, model) per task |
 | generate, ticket 17 | 150 × 25 × 3 = 11,250 | 22,500 | GPU array, one dataset per task |
 | judge, ticket 18 | 11,250 × 3 = 33,750 | 67,500 | GPU array, one dataset per task |
-| generate, ticket 19 | 1,250 × 25 × 3 = 93,750 | 187,500 | GPU array, one dataset per task |
-| judge, ticket 19 | 93,750 × 3 = 281,250 | 562,500 | GPU array, one dataset per task |
-| **total** | | **210,000 generations, 630,000 verdicts** | spec amendments §7.2 |
+| generate, ticket 19 | 850 × 25 × 3 = 63,750 | 127,500 | GPU array, one dataset per task |
+| judge, ticket 19 | 63,750 × 2, plus llama3.3:70b where the two split | 255,000 plus the splits | GPU array, one dataset per task |
+| **total** | | **150,000 generations, 322,500 verdicts plus the splits** | spec amendments §7.2 (1,000 queries since 2026-11-06) |
 
 Measured on one H200 (2026-10-30). Ticket 17's 11,250 generations per dataset took 4.6 hours on
 RepLiQA and 3.5 on MIRAGE, 1.5 and 1.1 s per generation over the three generators. The judges come

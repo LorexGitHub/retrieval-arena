@@ -55,7 +55,7 @@ should be clearly above No-Context. If anything fails here, send me the output.
 ## 2. Retrieval: RepLiQA (overnight, Ollama may be closed)
 
 ```powershell
-python -m arena corpus   --dataset repliqa      # downloads repliqa_4, writes corpus + 1,400 queries
+python -m arena corpus   --dataset repliqa      # downloads repliqa_4, writes corpus + 1,000 queries
 python -m arena retrieve --dataset repliqa      # BM25, then 10 embedding models, one after another
 python -m arena status   --dataset repliqa
 ```

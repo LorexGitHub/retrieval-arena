@@ -24,15 +24,16 @@ Each line names where the choice is argued and where the code implements it. Ter
 
 ## 1. Queries
 
-- 1,400 queries per dataset. The first 700 are drawn with seed 0. The other 700 are drawn with
-  seed 1 from the answerable queries outside them. On RepLiQA they only come from documents no
+- 1,000 queries per dataset (1,400 until the decision of 2026-11-06 on queries and judge order).
+  The first 700 are drawn with seed 0. The other 300 are drawn with seed 1 from the answerable
+  queries outside them, and are the first 300 of the earlier 700-query draw. On RepLiQA they only come from documents no
   exploration query uses (spec amendments §7.1; `datasets.extend_sample`).
 - **Exploration set:** the 150 trial-run queries, marked by the `exploration` flag in
   `queries.jsonl`, not by qid order. The gold rule, the estimands and the contrast family were
   developed on them.
-- **Confirmation set:** the other 1,250 queries. The main question and the metric comparison are
-  answered on them. Estimates over all 1,400 are secondary (`*_all`).
-- The model comparison (sub-question 1) and the headroom use all 1,400 queries (board).
+- **Confirmation set:** the other 850 queries. The main question and the metric comparison are
+  answered on them. Estimates over all 1,000 are secondary (`*_all`).
+- The model comparison (sub-question 1) and the headroom use all 1,000 queries (board).
 - The 150 labelled trials come from the exploration set only (§3.2), so labelling reveals nothing
   about the confirmation set.
 
@@ -62,7 +63,9 @@ Each line names where the choice is argued and where the code implements it. Ter
 - **Panel rule** (§1.1; `judge.panel_verdict`): gemma4:12b, llama3.3:70b and mistral-small3.2:24b
   with the same prompt at temperature 0. The majority of the valid votes decides. When two valid
   votes disagree, gemma4:12b's vote decides if it is one of them. A trial with fewer valid votes
-  has no verdict and drops out.
+  has no verdict and drops out. On confirmation queries llama3.3:70b is asked only where the other
+  two disagree or one vote is invalid, which leaves every panel verdict as the full panel's (decision
+  of 2026-11-06 on queries and judge order).
 - **Agreement statistic:** Krippendorff's α for nominal data, for every agreement figure below
   (changed from Cohen's κ on 2026-10-31; see the last section).
 - **Validation path** (§1.3; `annotate.agreement`, `annotate.outcome`):
@@ -133,7 +136,7 @@ Resampling unit is the query: cluster bootstrap with 5,000 draws, percentile int
 
 ## 6. Sub-question 1: how much of the headroom does the choice of embedding model decide?
 
-Confirmatory, on all 1,400 queries, per dataset and per generator.
+Confirmatory, on all 1,000 queries, per dataset and per generator.
 
 - **Headroom first** (§2.3; `stats.headroom`): headroom = Oracle − No-Context.
   - If its 95% CI lower bound is at least 0.20, the headroom shares and their spread
@@ -516,6 +519,31 @@ too few to judge the panel on No-Context alone.
   No main-run label exists yet.
 - **The tag.** `annotate.py` is frozen. `prereg-analysis` moves together with tickets 21, 22 and 23,
   before any confirmation verdict. Listed in the appendix's deviations.
+
+## Decision taken 2026-11-06, in the code 2026-11-12: 1,000 queries and the last judge only where needed
+
+David decided on 2026-11-06 to cut HPC time in two ways. Both stayed out of the code and of this plan
+until 2026-11-12 (ticket 24).
+
+- **1,000 queries per dataset**, down from 1,400 (section 1; spec amendments §7.1, decision 19).
+  The power at the SESOI of 0.05 stays at about 0.76 (spec amendments §7.1). The first 700 stay, and
+  the further 300 are the first 300 of the 700-query second draw, so the exploration set and every
+  existing generation stay valid. The confirmation set falls from 1,250 to 850 queries. On the test
+  run the 95% CIs of β_W were 0.04 to 0.08 wide against estimates of 0.65 or more; with 850 queries
+  they widen by about √(1250/850) ≈ 1.2 (computed), far from the SESOI.
+- **llama3.3:70b only where needed** (section 3; spec amendments §1.1, decision 20). On confirmation
+  queries gemma4:12b and mistral-small3.2:24b judge first, and llama3.3:70b, the slowest judge, is
+  asked only where they disagree or one vote is invalid. Where the two agree, the panel rule gives
+  their verdict whatever the third vote is. On the test run's verdicts llama3.3:70b would have been
+  needed on 4.0% of the RepLiQA and 5.6% of the MIRAGE confirmation trials, and dropping its other
+  votes changed none of the 247,500 panel verdicts (computed). The exploration queries keep all three
+  votes, since the judge validation and the agreement among the judges are computed there.
+- **What it costs.** α among the judges over all trials would see llama3.3:70b mostly on hard
+  cases, so it is computed on the exploration set only (first-HPC-run problems, minor).
+- **Seen before the decision.** The test run's results, which neither choice depends on: the count
+  was set by HPC time and power, and the judge order leaves every verdict unchanged.
+- **The tag.** `config.py` and `judge.py` are frozen. `prereg-analysis` moves to the commit of
+  ticket 24, before any confirmation verdict. Listed in the appendix's deviations.
 
 ## 2026-11-12: the tag moves to the code of tickets 21 to 23
 
