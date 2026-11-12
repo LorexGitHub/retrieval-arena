@@ -77,3 +77,37 @@ from the labelling rule to the judge prompt (`arena/prompts.py`), and record the
 `docs/spec-amendments.md`. Done on 2026-11-11 (spec amendments decision 16). To check that the new
 prompt helps, `hpc/rejudge.py` judges these 81 rows and the 150 trial-run labels with both prompts,
 before the main run judges anything; the keep rule is in the analysis plan's last section.
+
+## The re-judge (2026-11-12)
+
+HPC job 47732516 (12 min on one H200) judged the 81 leniency rows and the 150 trial-run labels
+with the test run's prompt (`26e8b947350e`) and the revised one (`d70cc108702f`), every judge, every
+row; no verdict was unreadable. Output in `../hpc-results/rejudge/` (`summary.txt`, `rejudge.jsonl`).
+
+| | test-run prompt | revised prompt |
+|---|---|---|
+| Leniency sheet, panel agreement with the author | 0.704 (κ 0.425) | 0.790 (κ 0.583) |
+| Leniency sheet, author-incorrect answers the panel accepts | 23 of 43 | 12 of 43 |
+| Trial-run sheet, panel agreement | 0.927 (κ 0.842) | 0.947 (κ 0.887) |
+| Trial-run sheet, author-incorrect answers the panel accepts | 9 of 58 | 5 of 58 |
+| Both sheets, author-correct answers the panel rejects | 3 of 130 | 8 of 130 |
+
+**The keep rule fails on both counts, narrowly.** The revised panel rejects 11 of the 23
+author-rejected targets (rule: at least 12), and rejects 5 more author-correct answers than the old
+panel (rule: at most 3). Both thresholds were fixed before the job ran.
+
+The five new rejections, all RepLiQA:
+
+| sheet, item | reference (shortened) | answer |
+|---|---|---|
+| leniency 17 | complexity of patent law | High costs and complexity. |
+| leniency 33 | hickory, a strong, bacony flavor | Hickory wood, imparting a strong, smoky flavor. |
+| leniency 51 | the 'Green Ambassador Program' | a community beautification education program |
+| leniency 77 | enrich the soil naturally | … ripen fully on the tree without chemical sprays … |
+| trial 126 | a mixed-use hub to attract businesses and residents | To build a mixed-use hub comprising luxury apartments, office spaces, and a public park. |
+
+Some of these are close calls under the labelling rule (51 names no program; 77 gives a different
+mechanism). The author's labels stay as they are: relabelling after seeing the judges' verdicts would
+bias the check.
+
+What to do with the revision is open (`.scratch/main-run/first-hpc-run-problems.md`, problem 1).
