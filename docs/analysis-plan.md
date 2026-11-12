@@ -469,9 +469,9 @@ an inflated floor shrinks every share.
   reasons: agreement with the author rises on both sheets (leniency sheet κ 0.425 → 0.583, trial-run
   sheet κ 0.842 → 0.887); the panel accepts fewer of the author's incorrect answers on both (23 → 12
   of 43, 9 → 5 of 58); and the binding test is still §1.3, the raters' labels on the main run's
-  label sample, which neither prompt has seen. The cost is a slightly stricter panel; 5 of the 8
-  rejected correct answers are RepLiQA answers that add or change a detail
-  (`research/judge-leniency-check.md`, last section).
+  label sample, which neither prompt has seen. The cost is a slightly stricter panel; the 5 newly
+  rejected correct answers are all RepLiQA and listed in `research/judge-leniency-check.md`, last
+  section.
 - **Not the revision of §1.3.** This change comes before the main run judges anything. The one
   revision §1.3 allows after a failed validation stays available.
 - **The tag.** `prompts.py` is not frozen; listed in the appendix's deviations because the prompt
