@@ -89,6 +89,9 @@ def check_corpus(dataset: str) -> None:
 def check_retrieve(dataset: str, keys: list[str]) -> None:
     qids = {q["qid"] for q in queries(dataset)}
     specs = {s.key: s for s in config.roster() + list(config.FALLBACKS.values())}
+    # generate and judge take every run file on disk, so a leftover model would join the analysis
+    extra = sorted(set(conditions(dataset)) - set(keys) - set(config.ANCHORS))
+    report(not extra, f"{dataset}: no run outside the roster in runs/ (found: {', '.join(extra) or 'none'})")
     for key in keys:
         run = ddir(dataset) / "runs" / f"{key}.jsonl"
         ranked = {r["qid"] for r in read_jsonl(run) if r.get("ids")}
