@@ -201,8 +201,11 @@ def ticket_17() -> None:
         check_retrieve(d, expected_keys(d))
         check_generate(d, "exploration")
         want, missing = generation_gaps(d, "exploration")
-        report(want == config.N_EXPLORATION * 25 * len(config.GENERATORS),
-               f"{d}: exploration target is {want} generations, the ticket says 150 x 25 x 3 = 11,250")
+        # every block enters every analysis (ticket 22): the roster, bm25 and the anchors
+        conditions = len(config.roster()) + 1 + len(config.ANCHORS)
+        expected = config.N_EXPLORATION * conditions * len(config.GENERATORS)
+        report(want == expected, f"{d}: exploration target is {want} generations, expected "
+               f"{config.N_EXPLORATION} x {conditions} x {len(config.GENERATORS)} = {expected:,}")
         check_manifest(d)
         n = sum(1 for _ in read_jsonl(ddir(d) / "judgments.jsonl"))
         report(n == 0, f"{d}: no verdicts yet ({n} found)")
