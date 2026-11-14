@@ -32,6 +32,7 @@ case "${MODE:?}" in
     python - "$BACKUP" "$JUDGMENTS" "$STARTS" "$ARENA_DATA_DIR/run-state/requeue-test.passed" <<'PY'
 import sys
 from pathlib import Path
+from arena import practice
 from arena.io import read_jsonl, verdict_key
 
 backup, judgments, starts, marker = map(Path, sys.argv[1:])
@@ -51,8 +52,19 @@ report(len(runs) >= 2, f"the job started {len(runs)} times (needs 2 or more: it 
 report(len({r[0] for r in runs}) == 1, f"every start kept the job id {runs[0][0] if runs else '?'}")
 report([int(r[1]) for r in runs] == list(range(len(runs))),
        f"SLURM_RESTART_COUNT went {', '.join(r[1] for r in runs)}")
+# Since ticket 24 the tie-break judge is not asked where the other judges gave the same valid verdict,
+# so its verdicts of before the test on such trials stay away; any other missing verdict is a fault.
+votes = {}
+for r in rows:
+    votes.setdefault(verdict_key(r)[:-1], {})[verdict_key(r)[-1]] = r
+def settled(k):
+    others = [r for j, r in votes.get(k[:-1], {}).items() if j != k[-1]]
+    return (k[-1] == practice.JUDGES[-1] and len(others) >= 2 and all(r["status"] == "ok" for r in others)
+            and len({r["correct"] for r in others}) == 1)
 missing = before - set(after)
-report(not missing, f"{len(before) - len(missing)} of {len(before)} verdicts of before the test are back")
+skipped = {k for k in missing if settled(k)}
+report(not missing - skipped, f"{len(before) - len(missing)} of {len(before)} verdicts of before the test are back, "
+       f"{len(skipped)} more not asked because the other judges agree, {len(missing - skipped)} missing")
 extra = len(after) - len(set(after))
 print(f"     {extra} verdicts asked twice (the unit in flight at each stop, plus the retry pass)")
 print("ok   this check job ran only after the work job ended as COMPLETED (afterok held through the requeues)")
