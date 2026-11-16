@@ -556,7 +556,8 @@ def metric_comparison(df: pd.DataFrame, metrics: tuple[str, ...] = METRICS, outc
     """The metric comparison: each metric's within-query AUC, the probability that it ranks a
     correct trial above an incorrect one of the same query, over the 11 retriever conditions. Each
     other metric's AUC difference to Hit@5 has a paired query-bootstrap 95 % CI and a
-    verdict: better (CI above 0) / equivalent (CI inside ±AUC_MARGIN) / inconclusive."""
+    verdict: better (CI above 0) / worse (CI below 0) / equivalent (CI inside ±AUC_MARGIN) /
+    inconclusive."""
     _check_one_generator(df)
     if "hit@5" not in metrics:
         raise ValueError("the metric comparison contrasts every metric with hit@5; include it")
@@ -575,8 +576,8 @@ def metric_comparison(df: pd.DataFrame, metrics: tuple[str, ...] = METRICS, outc
         if j != ref:
             lo, hi = ci(boots[j] - boots[ref])
             row |= {"diff_vs_hit5": float(auc[j] - auc[ref]), "diff_ci95": [lo, hi],
-                    "verdict": "better" if lo > 0 else "equivalent" if -AUC_MARGIN < lo and hi < AUC_MARGIN
-                    else "inconclusive"}
+                    "verdict": "better" if lo > 0 else "worse" if hi < 0
+                    else "equivalent" if -AUC_MARGIN < lo and hi < AUC_MARGIN else "inconclusive"}
         rows.append(row)
     return pd.DataFrame(rows)
 

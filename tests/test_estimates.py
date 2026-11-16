@@ -99,7 +99,7 @@ def test_the_metric_contrasts_against_hit5_follow_the_decision_rule():
     recall = out.loc["recall@5"]
     assert recall.diff_vs_hit5 == 0 and recall.diff_ci95 == [0.0, 0.0] and recall.verdict == "equivalent"
     hit10 = out.loc["hit@10"]  # its extra hits carry no correctness, so it predicts worse than Hit@5
-    assert hit10.diff_ci95[1] < 0 and hit10.verdict == "inconclusive"
+    assert hit10.diff_ci95[1] < 0 and hit10.verdict == "worse"
     assert pd.isna(out.loc["hit@5", "diff_vs_hit5"]) and pd.isna(out.loc["hit@5", "verdict"])
 
 

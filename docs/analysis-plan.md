@@ -113,8 +113,8 @@ Resampling unit is the query: cluster bootstrap with 5,000 draws, percentile int
   Each other metric is contrasted with Hit@5 by name, with a paired bootstrap 95% CI of the AUC
   difference (`stats.metric_comparison`).
 - **Reading rule for (c):** a metric is *better* than Hit@5 if the 95% CI of its AUC difference
-  lies wholly above 0. It is *equivalent* if the CI lies wholly within ±0.02. Otherwise it is
-  *inconclusive*.
+  lies wholly above 0, and *worse* if it lies wholly below 0 (added 2026-11-16). It is *equivalent*
+  if the CI lies wholly within ±0.02. Otherwise it is *inconclusive*.
 - **Reading rule for (a):** Hit@5 *predicts* correctness within a query if the 95% CI of β_W lies
   wholly above 0. The effect is *practically relevant* if the lower bound is at least the SESOI of
   0.05. The reading table on r_rm in evaluation-design §5.1 is reported as a descriptive reading.
@@ -544,6 +544,26 @@ until 2026-11-12 (ticket 24).
   was set by HPC time and power, and the judge order leaves every verdict unchanged.
 - **The tag.** `config.py` and `judge.py` are frozen. `prereg-analysis` moves to the commit of
   ticket 24, before any confirmation verdict. Listed in the appendix's deviations.
+
+## Decision taken 2026-11-16: the metric comparison gains a "worse" verdict
+
+The reading rule of section 5 (c) calls a metric *worse* than Hit@5 if the 95% CI of its AUC
+difference lies wholly below 0, as the mirror of *better*. *Better* and *worse* are checked before
+*equivalent*, so a CI wholly inside (−0.02, 0) reads as worse, as one wholly inside (0, 0.02)
+already read as better.
+
+- **Why.** The rule had no verdict for a CI wholly below 0, so a metric that predicts clearly worse
+  than Hit@5 read as *inconclusive*. On both test runs this hid the result for Hit@1, Hit@3 and
+  Hit@10 (`docs/research/first-hpc-run.md`, finding 6; `.scratch/main-run/compare-runs/README.md`).
+- **What it does to the numbers.** No AUC difference or interval changes, only the label. On test
+  run 2 (2026-11-15, the author's provisional labels) Hit@1, Hit@3 and Hit@10 read *worse* for every
+  dataset and generator (Hit@1 −0.10 to −0.17, Hit@3 −0.03 to −0.05, Hit@10 −0.06 to −0.11). MRR@5,
+  nDCG@5 and Recall@5 keep their verdicts.
+- **Seen before the decision.** Both test runs' metric comparisons. No confirmation query of the
+  main run has a verdict yet.
+- **The code follows in ticket 25.** `stats.py` is frozen. The change moves the tag
+  `prereg-analysis` before any confirmation verdict (ticket 19). The notebook's claims file gains one
+  claim per metric, "predicts worse than Hit@5". Listed in the appendix's deviations.
 
 ## 2026-11-12: the tag moves to the code of tickets 21 to 23
 
