@@ -584,3 +584,10 @@ a verdict. Between the two, `config.py` (1,000 queries, the judges in the order 
 `judge.py` (`settled`, the panel without the last judge where it is not needed) changed under the
 decision of 2026-11-06 recorded above, and `stats.py` changed only in its docstring's query counts.
 `prereg.require_frozen()` passes at `e6e7b32`. The appendix lists the move with the earlier ones.
+
+## 2026-11-16: the tag moves to the code of ticket 25
+
+`prereg-analysis` moved from `e6e7b32` to `8c1b146` on 2026-11-16, before any confirmation query has
+a verdict. Between the two, only `stats.py` changed among the frozen files: `metric_comparison` gained
+the *worse* verdict under the decision of 2026-11-16 recorded above. `prereg.require_frozen()` passes
+at `8c1b146`. The appendix lists the move with the earlier ones.
