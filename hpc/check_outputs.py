@@ -126,16 +126,16 @@ def check_generate(dataset: str, query_set: str) -> None:
 
 
 def check_judge(dataset: str, query_set: str, judges: list[str]) -> None:
-    keep = {q["qid"] for q in queries(dataset, query_set)}
-    gens = {trial_key(r) for r in read_jsonl(ddir(dataset) / "generations.jsonl") if r["qid"] in keep}
+    explore = {q["qid"]: q["exploration"] for q in queries(dataset, query_set)}
+    gens = {trial_key(r) for r in read_jsonl(ddir(dataset) / "generations.jsonl") if r["qid"] in explore}
     rows = list(read_jsonl(ddir(dataset) / "judgments.jsonl"))
     asked = Counter(verdict_key(r) for r in rows)
     last = {verdict_key(r): r.get("status") for r in rows}
     latest = {verdict_key(r): r for r in rows}
     for j in judges:
         want = gens
-        if query_set == "confirmation" and len(judges) > 2 and j == config.JUDGES[-1]:  # asked only where needed
-            want = {t for t in gens if not settled({k: latest.get((*t, k)) for k in config.JUDGES})}
+        if len(judges) > 2 and j == config.JUDGES[-1]:  # as judge.run: every exploration trial, else where needed
+            want = {t for t in gens if explore[t[0]] or not settled({k: latest.get((*t, k)) for k in config.JUDGES})}
         missing = sum((*t, j) not in last for t in want)
         awaiting = sum(last.get((*t, j)) not in (None, "ok") and asked[(*t, j)] < 2 for t in gens)
         unreadable = sum(last.get((*t, j)) not in (None, "ok") and asked[(*t, j)] >= 2 for t in gens)
