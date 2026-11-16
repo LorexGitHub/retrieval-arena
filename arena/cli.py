@@ -2,7 +2,7 @@
 
 Order of a full run (one dataset):
   check → corpus → check-models (on the HPC, spec amendments §9 step 2) → retrieve → generate → judge → similarity → score
-  → stopping-rule (RepLiQA, spec amendments §4.3) → geometry
+  → stopping-rule (RepLiQA, spec amendments §4.3) → geometry → hybrid (descriptive, outside the plan)
   → annotate --make (once both datasets have generated the exploration queries) → annotate → retest → agreement
   (agreement without --dataset: the label sample of both datasets, spec amendments §3.4)
 Every command resumes where it stopped. Run `smoke` first on a new machine.
@@ -177,6 +177,15 @@ def cmd_score(a):
     cmd_manifest(a)
 
 
+def cmd_hybrid(a):
+    from . import datasets, hybrid
+    df = hybrid.table(datasets.load(a.dataset, a.query_set))
+    out = config.dataset_dir(a.dataset) / "hybrid.csv"
+    df.to_csv(out, index=False)
+    cols = ["model", "bm25_hit@5", "dense_hit@5", "hybrid_hit@5", "gain@5"]
+    log(f"\n{df[cols].sort_values('dense_hit@5').round(3).to_string(index=False)}\nwritten to {out}")
+
+
 def cmd_geometry(a):
     from . import datasets, geometry
     log("wrote", geometry.run(datasets.load(a.dataset), log=log))
@@ -343,6 +352,8 @@ def main(argv=None):
     s.add_argument("--limit", type=int)
     add_set(add("similarity", cmd_similarity, "semantic similarity answer vs reference"))
     add("score", cmd_score, "write trials.parquet + manifest.json")
+    add_set(add("hybrid", cmd_hybrid, "descriptive: Hit@k of BM25 fused with each embedding model by RRF "
+                "(stored rankings only, outside the main question)"))
     add("geometry", cmd_geometry, "linear CKA, top-5 overlap and verdict agreement of every embedding-model pair")
     s = add("annotate", cmd_annotate, "label sample of both datasets: --make, --make-rater NAME, then label")
     s.add_argument("--make", action="store_true", help="draw the label sample from the exploration generations")

@@ -20,6 +20,10 @@ _Avoid_: model, encoder
 **BM25**:
 The lexical retriever condition: a reference point for the embedding models, not a candidate among them. (Lexikalischer Vergleichswert)
 
+**Hybrid ranking** (hybrides Ranking):
+BM25 and one embedding model fused by reciprocal rank fusion from their stored rankings. Not a condition: no generator answers from it, so it reports retrieval metrics only, descriptively.
+_Avoid_: hybrid condition, hybrid retriever
+
 **Anchor condition** (Kontrollbedingung):
 A condition that fixes one end of the answer quality scale instead of competing on it: Oracle or No-Context.
 _Avoid_: baseline, control

@@ -128,6 +128,7 @@ python -m arena judge      --dataset repliqa
 python -m arena similarity --dataset repliqa
 python -m arena score      --dataset repliqa      # data/v2/repliqa/trials.parquet + manifest.json
 python -m arena geometry   --dataset repliqa      # data/v2/repliqa/geometry.json: CKA per model pair (spec amendments §6.1)
+python -m arena hybrid     --dataset repliqa      # data/v2/repliqa/hybrid.csv: Hit@k of BM25 + each model by RRF (analysis plan, 2026-11-16)
 ```
 
 Then open `notebooks/analysis_v2.ipynb` (`jupyter lab`), leave `DATASET = "repliqa"`, run all.
@@ -146,6 +147,7 @@ data/v2/<dataset>/
   generations.jsonl, judgments.jsonl, secondary.jsonl, similarity.jsonl
   trials.parquet / trials.csv                one row per trial (query, condition, generator)
   manifest.json                              versions, model digests, prompts, seeds
+  hybrid.csv                                 Hit@k of BM25, each model and their RRF fusion (descriptive)
   retest.jsonl, judge_validation.json
 data/v2/labels/                              annotation.csv, annotation_key.csv, annotation_<NAME>.csv
 data/v2/cache/<dataset>/*.npy                corpus vectors per embedding model

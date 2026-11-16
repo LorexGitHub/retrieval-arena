@@ -591,3 +591,23 @@ decision of 2026-11-06 recorded above, and `stats.py` changed only in its docstr
 a verdict. Between the two, only `stats.py` changed among the frozen files: `metric_comparison` gained
 the *worse* verdict under the decision of 2026-11-16 recorded above. `prereg.require_frozen()` passes
 at `8c1b146`. The appendix lists the move with the earlier ones.
+
+## Decision taken 2026-11-16: hybrid retrieval as a descriptive table, outside the plan
+
+`python -m arena hybrid` fuses BM25 with each embedding model by reciprocal rank fusion (RRF,
+constant 60, equal weights; Cormack et al., SIGIR 2009) and reports Hit@1, Hit@3, Hit@5 and Hit@10
+of BM25, the model alone and the fused ranking (`arena/hybrid.py`, written to `hybrid.csv`).
+
+- **Why.** Thesis 1.3 leaves hybrid retrieval out, and chapter 6 names it as a direction. The stored
+  rankings (`config.TOP_N` = 100 per condition) allow a look at it with no new embedding and no
+  generation.
+- **What it is not.** The hybrid ranking is not a condition (CONTEXT.md). No generator answers from
+  it, so it enters neither the main question nor a sub-question and says nothing about answer
+  correctness. The thesis reports it descriptively, in chapter 5 or 6, as added after the freeze.
+- **Frozen files.** None changes. `hybrid.py` reads `metrics.retrieval_metrics` and `config`, and
+  `cli.py` is not frozen, so the tag `prereg-analysis` stays where it is.
+- **Seen before the decision.** Nothing. The first table came after it, from test run 2
+  (`hpc-results/arena-data-t2`, 1,400 queries, all of them). Hit@5 of the fused ranking stayed below
+  the better of its two parts for most models: on RepLiQA it beat BM25 (0.923) only with the five
+  best models, by at most 0.017; on MIRAGE it helped the weaker models (up to +0.079) and fell 0.05
+  to 0.105 below the strong ones. The main run's table replaces these numbers.
