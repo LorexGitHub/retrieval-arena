@@ -9,7 +9,12 @@ $ErrorActionPreference = 'Stop'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 
 if (-not $Sheet) {
-    $found = @(Get-ChildItem -Path $here -Filter 'annotation_*.csv' | Where-Object { $_.Name -ne 'annotation_key.csv' })
+    $found = @(Get-ChildItem -Path $here -Filter 'annotation*.csv' | Where-Object { $_.Name -ne 'annotation_key.csv' })
+    if ($found.Count -eq 0) {
+        Write-Host "No sheet found beside label.bat. If you opened it inside the zip file, right-click the zip,"
+        Write-Host "choose 'Extract All...', and start label.bat in the extracted folder."
+        exit 1
+    }
     if ($found.Count -ne 1) {
         Write-Host "Found $($found.Count) sheets beside label.ps1. Keep exactly one annotation_<NAME>.csv in this folder."
         exit 1
