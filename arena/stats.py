@@ -30,7 +30,10 @@ from . import config
 
 PRIMARY = "judge_correct"
 SESOI = 0.05
-AUC_MARGIN = 0.02      # a metric is "equivalent" to Hit@5 if its AUC difference lies within ±0.02
+AUC_MARGIN = 0.02      # a metric is "equivalent" to Hit@5 if its AUC difference lies within ±0.02.
+                       # A judgement, not a standard: at most 2 of 100 correct/incorrect pairs ordered
+                       # differently. Thesis 3.6 justifies it; the appendix repeats the verdicts at 0.01
+                       # and 0.03 (metric_comparison(margin=...)).
 FREEDMAN_SE = 4        # the share explained is reported only for total effects of at least 4 SE
 METRICS = ("hit@1", "hit@3", "hit@5", "mrr@5", "ndcg@5", "recall@5", "hit@10")
 MIN_HEADROOM = 0.20  # a headroom CI below it answers TF1 in correctness points (spec amendments §2.3)
@@ -552,7 +555,8 @@ def _auc_parts(X: np.ndarray, Y: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
 
 
 def metric_comparison(df: pd.DataFrame, metrics: tuple[str, ...] = METRICS, outcome: str = PRIMARY,
-                      query_set: str = "confirmation", n_boot: int = 5000, seed: int = 0) -> pd.DataFrame:
+                      query_set: str = "confirmation", n_boot: int = 5000, seed: int = 0,
+                      margin: float = AUC_MARGIN) -> pd.DataFrame:
     """The metric comparison: each metric's within-query AUC, the probability that it ranks a
     correct trial above an incorrect one of the same query, over the 11 retriever conditions. Each
     other metric's AUC difference to Hit@5 has a paired query-bootstrap 95 % CI and a
@@ -577,7 +581,7 @@ def metric_comparison(df: pd.DataFrame, metrics: tuple[str, ...] = METRICS, outc
             lo, hi = ci(boots[j] - boots[ref])
             row |= {"diff_vs_hit5": float(auc[j] - auc[ref]), "diff_ci95": [lo, hi],
                     "verdict": "better" if lo > 0 else "worse" if hi < 0
-                    else "equivalent" if -AUC_MARGIN < lo and hi < AUC_MARGIN else "inconclusive"}
+                    else "equivalent" if -margin < lo and hi < margin else "inconclusive"}
         rows.append(row)
     return pd.DataFrame(rows)
 

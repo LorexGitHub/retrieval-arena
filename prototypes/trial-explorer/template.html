@@ -1,0 +1,95 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Trial Explorer (PROTOTYPE)</title>
+<style>
+:root{--bg:#fafaf9;--card:#fff;--fg:#1c1917;--mut:#78716c;--bd:#e7e5e4;--sec:#f1f0ee;--ok:#15803d;--okbg:#dcfce7;--no:#b91c1c;--nobg:#fee2e2;--hl:#fef08a;
+--c1:#2563eb;--c2:#0d9488;--c3:#d97706;--c4:#9333ea;--c5:#e11d48}
+@media(prefers-color-scheme:dark){:root{--bg:#121212;--card:#1c1c1c;--fg:#eee;--mut:#9a9a9a;--bd:#2e2e2e;--sec:#262626;--ok:#4ade80;--okbg:#14532d55;--no:#f87171;--nobg:#7f1d1d55;--hl:#854d0e;
+--c1:#60a5fa;--c2:#2dd4bf;--c3:#fbbf24;--c4:#c084fc;--c5:#fb7185}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 system-ui,sans-serif}
+header{padding:14px 20px;border-bottom:1px solid var(--bd);display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+header b{font-size:16px}.warn{font-size:12px;color:var(--mut)}
+.tabs button,.f button{border:1px solid var(--bd);background:var(--card);color:var(--fg);padding:6px 12px;border-radius:6px;cursor:pointer;font:inherit;font-size:13px}
+.tabs button.on,.f button.on{background:var(--fg);color:var(--bg)}
+main{padding:16px 20px;max-width:1300px;margin:auto}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:14px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:14px 16px}
+.card h3{margin:0 0 2px;font-size:14px}.card .why{color:var(--mut);font-size:12.5px;margin:0 0 10px}
+table{border-collapse:collapse;width:100%;font-size:12.5px}td,th{padding:4px 6px;text-align:left;border-bottom:1px solid var(--bd)}th{color:var(--mut);font-weight:500}
+td.n{text-align:right;font-variant-numeric:tabular-nums}
+.bars{display:grid;grid-template-columns:110px 1fr;gap:3px 8px;font-size:12px;align-items:center}
+.bar{height:9px;border-radius:2px}.lg{display:flex;gap:10px;font-size:11.5px;color:var(--mut);margin-bottom:6px;flex-wrap:wrap}.lg i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px}
+.link{color:var(--c1);cursor:pointer;text-decoration:underline dotted}
+.browse{display:grid;grid-template-columns:340px 1fr;gap:14px}@media(max-width:800px){.browse{grid-template-columns:1fr}}
+.list{max-height:720px;overflow:auto;border:1px solid var(--bd);border-radius:8px;background:var(--card)}
+.item{padding:8px 10px;border-bottom:1px solid var(--bd);cursor:pointer;font-size:12.5px}.item:hover,.item.on{background:var(--sec)}
+.dots{display:flex;gap:2px;margin-top:3px}.dots span{width:12px;height:6px;border-radius:2px}
+.f{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}input{padding:6px 10px;border:1px solid var(--bd);border-radius:6px;background:var(--card);color:var(--fg);font:inherit;width:240px}
+.cond{display:grid;grid-template-columns:100px 70px 1fr 90px;gap:8px;padding:8px 0;border-bottom:1px solid var(--bd);font-size:13px;align-items:start}
+.v1{color:var(--ok);font-weight:600}.v0{color:var(--no);font-weight:600}
+.chunk{font-size:12.5px;background:var(--sec);border-radius:6px;padding:8px 10px;margin:6px 0;max-height:220px;overflow:auto}
+mark{background:var(--hl);color:inherit;padding:0 1px;border-radius:2px}
+details summary{cursor:pointer;color:var(--mut);font-size:12px}.mut{color:var(--mut)}
+</style></head><body>
+<header><b>Trial Explorer</b><span class="warn">PROTOTYPE · trial run, RepLiQA, 700 queries (150 generated + judged) · qwen3.5:9b, judge gemma4:12b, top-k 5 · MiniLM-L12 ran at 512 tokens here (main run: native length)</span>
+<span class="tabs"><button data-t="ins" class="on">Insights</button> <button data-t="br">Browse queries</button></span></header>
+<main id="m"></main>
+<script>
+/*DATA*/
+const M=["bm25","bge-base","bge-small","minilm-l6","minilm-l12"],NAME={bm25:"BM25","bge-base":"bge-base","bge-small":"bge-small","minilm-l6":"MiniLM-L6","minilm-l12":"MiniLM-L12",oracle:"Oracle",no_context:"No-Context"};
+const COL={bm25:"var(--c1)","bge-base":"var(--c2)","bge-small":"var(--c3)","minilm-l6":"var(--c4)","minilm-l12":"var(--c5)"};
+const J=ROWS.filter(r=>r.judged),hit=(r,m)=>r.rank[m]!==null&&r.rank[m]<=5,pct=x=>(100*x).toFixed(0)+"%",mean=(a,f)=>a.length?a.reduce((s,x)=>s+f(x),0)/a.length:0;
+const REF=/not mention|does not (provide|specify|state|contain|include|say)|no information|not provided|not specified/i;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[c]);
+let tab="ins",filter="split",sel=null,q="";
+document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{tab=b.dataset.t;render()});
+function legend(){return '<div class="lg">'+M.map(m=>`<span><i style="background:${COL[m]}"></i>${NAME[m]}</span>`).join("")+"</div>"}
+function groupBars(groups){ // [{label, rows}]
+  return legend()+'<div class="bars">'+groups.map(g=>`<div>${g.label}<div class="mut" style="font-size:11px">n=${g.rows.length}</div></div><div>`+M.map(m=>{const v=mean(g.rows,r=>hit(r,m));return `<div title="${NAME[m]}: Hit@5 ${pct(v)}" style="display:flex;align-items:center;gap:4px"><div class="bar" style="width:${v*85}%;background:${COL[m]}"></div><span style="font-size:10.5px" class="mut">${pct(v)}</span></div>`}).join("")+"</div>").join("")+"</div>"}
+function qlink(r,t){return `<span class="link" onclick="openQ('${r.qid}')">${esc(t||r.query)}</span>`}
+window.openQ=id=>{tab="br";filter="all";sel=id;q="";render();document.getElementById(id)?.scrollIntoView({block:"center"})};
+function insights(){
+  const byQ=[...ROWS].sort((a,b)=>a.overlap-b.overlap),n=byQ.length/4,quart=[0,1,2,3].map(i=>byQ.slice(Math.round(i*n),Math.round((i+1)*n)));
+  const topics=[...new Set(ROWS.map(r=>r.topic))].map(t=>({t,rs:ROWS.filter(r=>r.topic===t)})).sort((a,b)=>mean(a.rs,r=>hit(r,"bm25")-hit(r,"bge-base"))-mean(b.rs,r=>hit(r,"bm25")-hit(r,"bge-base")));
+  const heat=v=>`background:color-mix(in srgb,var(--c1) ${Math.round(v*70)}%,transparent)`;
+  const pos=r=>Math.min(...r.gold.map(g=>+g.split("#")[1]));
+  const oracleWrong=J.filter(r=>!r.ok.oracle),ncRight=J.filter(r=>r.ok.no_context);
+  const miss=M.map(m=>{const rs=J.filter(r=>!hit(r,m));return {m,n:rs.length,ref:rs.filter(r=>!r.ok[m]&&REF.test(r.ans[m])).length,wrong:rs.filter(r=>!r.ok[m]&&!REF.test(r.ans[m])).length,ok:rs.filter(r=>r.ok[m]).length}});
+  const hitWrong=M.map(m=>({m,rs:J.filter(r=>hit(r,m)&&!r.ok[m])}));
+  const onlyOne=M.map(m=>({m,rs:J.filter(r=>M.filter(x=>r.ok[x]).length===1&&r.ok[m])}));
+  return `<div class="grid">
+  <div class="card"><h3>1 · Word overlap: BM25 drops most on low-overlap queries</h3><p class="why">Hit@5 by quartile of how many query words appear in the gold chunk (all 700 queries). BM25 falls 20 points from Q4 to Q1; the dense models fall less, but are lower throughout.</p>
+  ${groupBars(quart.map((rs,i)=>({label:`Q${i+1} · overlap ${pct(mean(rs,r=>r.overlap))}`,rows:rs})))}</div>
+  <div class="card"><h3>2 · Queries naming a person or place are easier</h3><p class="why">Hit@5 for queries with a capitalised two-word name (e.g. "Juan Garcia") vs without. Names are rare words, which BM25 matches exactly.</p>
+  ${groupBars([{label:"with name",rows:ROWS.filter(r=>r.name)},{label:"no name",rows:ROWS.filter(r=>!r.name)}])}</div>
+  <div class="card"><h3>3 · Where the gold chunk sits in its document</h3><p class="why">Hit@5 by position of the first gold chunk (#0 = document start). Dense models find opening chunks (#0) more often than later ones; BM25 barely changes. Why is not checked.</p>
+  ${groupBars([0,1,2,3].map(p=>({label:"chunk #"+p,rows:ROWS.filter(r=>pos(r)===p)})))}</div>
+  <div class="card"><h3>4 · Hit@5 per topic</h3><p class="why">All 700 queries; sorted by BM25's lead over bge-base, smallest first. "Company Policies" is easy for all.</p>
+  <table><tr><th>topic</th><th>n</th>${M.map(m=>`<th>${NAME[m]}</th>`).join("")}</tr>${topics.map(({t,rs})=>`<tr><td>${t}</td><td class="n">${rs.length}</td>${M.map(m=>{const v=mean(rs,r=>hit(r,m));return `<td class="n" style="${heat(v)}">${pct(v)}</td>`}).join("")}</tr>`).join("")}</table></div>
+  <div class="card"><h3>5 · What happens when retrieval misses (150 judged)</h3><p class="why">Gold not in top 5: does the generator say "not in text", give a wrong answer, or still get it right?</p>
+  <table><tr><th></th><th>misses</th><th>says not in text</th><th>wrong answer</th><th>correct anyway</th></tr>${miss.map(x=>`<tr><td>${NAME[x.m]}</td><td class="n">${x.n}</td><td class="n">${x.ref}</td><td class="n">${x.wrong}</td><td class="n">${x.ok}</td></tr>`).join("")}</table>
+  <p class="why" style="margin-top:8px">No-Context: ${J.filter(r=>!r.ok.no_context&&REF.test(r.ans.no_context)).length} of ${J.filter(r=>!r.ok.no_context).length} wrong answers say "not in text" — without context it invents.</p></div>
+  <div class="card"><h3>6 · Gold retrieved, answer still wrong</h3><p class="why">Generator or judge failures that retrieval cannot explain. Click to inspect.</p>
+  ${hitWrong.map(x=>`<div><b>${NAME[x.m]}</b> (${x.rs.length}): ${x.rs.slice(0,4).map(r=>qlink(r,r.qid)).join(", ")}${x.rs.length>4?" …":""}</div>`).join("")}</div>
+  <div class="card"><h3>7 · Oracle wrong: ${oracleWrong.length} of ${J.length}</h3><p class="why">With the gold chunk handed over, the answer is still judged wrong — upper bound is below 100%. Includes a reference that says the document does not give the answer (an unanswerable query).</p>
+  ${oracleWrong.map(r=>`<div style="margin-bottom:6px">${qlink(r)}<div class="mut" style="font-size:12px">ref: ${esc(r.ref)}<br>answer: ${esc(r.ans.oracle)}</div></div>`).join("")}</div>
+  <div class="card"><h3>8 · No-Context judged correct: ${ncRight.length} of ${J.length}</h3><p class="why">RepLiQA documents are invented, so these are guesses. Some are common sense ("Email"), others are generic answers the judge accepted — worth checking for leniency.</p>
+  ${ncRight.slice(0,10).map(r=>`<div style="margin-bottom:6px">${qlink(r)}<div class="mut" style="font-size:12px">ref: ${esc(r.ref)}<br>guess: ${esc(r.ans.no_context)}</div></div>`).join("")}</div>
+  <div class="card"><h3>9 · Only one retriever right</h3><p class="why">Queries where exactly one retriever's answer is judged correct.</p>
+  ${onlyOne.map(x=>`<div><b>${NAME[x.m]}</b> (${x.rs.length}): ${x.rs.map(r=>qlink(r,r.qid)).join(", ")||"—"}</div>`).join("")}</div>
+  </div>`}
+const FILTERS={split:["retrievers disagree",r=>{const k=M.filter(m=>r.ok[m]).length;return k>0&&k<5}],all:["all judged",r=>true],allwrong:["all retrievers wrong",r=>M.every(m=>!r.ok[m])],
+  bm25only:["BM25 right, all dense wrong",r=>r.ok.bm25&&M.slice(1).every(m=>!r.ok[m])],densebeat:["BM25 wrong, a dense model right",r=>!r.ok.bm25&&M.slice(1).some(m=>r.ok[m])],
+  oracle:["Oracle wrong",r=>!r.ok.oracle],nc:["No-Context right",r=>r.ok.no_context]};
+function hl(text,query){const w=[...new Set(query.toLowerCase().match(/[a-z0-9]+/g)||[])].filter(x=>x.length>3);if(!w.length)return esc(text);return esc(text).replace(new RegExp("\\b("+w.join("|")+")\\b","gi"),"<mark>$1</mark>")}
+function detail(r){const C=["oracle","no_context",...M];
+  return `<div class="card"><div class="mut" style="font-size:12px">${r.qid} · ${r.topic} · word overlap ${pct(r.overlap)}</div><h3 style="font-size:16px;margin:4px 0">${esc(r.query)}</h3><div><span class="mut">Reference:</span> ${esc(r.ref)}</div>
+  ${r.gold.map(g=>`<div class="chunk"><b>gold ${g}</b> — ${hl(CHUNKS[g],r.query)}</div>`).join("")}
+  ${C.map(c=>{const isM=M.includes(c);return `<div class="cond"><b>${NAME[c]}</b><span class="mut">${isM?(r.rank[c]?"rank "+r.rank[c]:"not in 100"):c==="oracle"?"gold given":"no context"}</span><div>${esc(r.ans[c])}${isM?`<details><summary>top 5 chunks</summary>${r.top5[c].map(d=>`<div class="chunk"><b>${d}${r.gold.includes(d)?" (gold)":""}</b> — ${hl(CHUNKS[d],r.query)}</div>`).join("")}</details>`:""}</div><span class="v${r.ok[c]}">${r.ok[c]?"✓ correct":"✗ incorrect"}</span></div>`}).join("")}</div>`}
+function browse(){const [,fn]=FILTERS[filter];let rs=J.filter(fn);if(q)rs=rs.filter(r=>(r.query+r.ref+r.qid).toLowerCase().includes(q.toLowerCase()));
+  if(!rs.find(r=>r.qid===sel))sel=rs[0]?.qid;const r=J.find(x=>x.qid===sel);
+  return `<div class="f">${Object.entries(FILTERS).map(([k,[l,f]])=>`<button class="${k===filter?"on":""}" onclick="filter='${k}';render()">${l} (${J.filter(f).length})</button>`).join("")}<input placeholder="search query / answer / id" value="${esc(q)}" oninput="q=this.value;render();this.focus()"></div>
+  <div class="browse"><div class="list">${rs.map(x=>`<div class="item ${x.qid===sel?"on":""}" id="${x.qid}" onclick="sel='${x.qid}';render()">${esc(x.query)}<div class="dots" title="Oracle, No-Context, ${M.map(m=>NAME[m]).join(", ")}">${["oracle","no_context",...M].map(c=>`<span style="background:${x.ok[c]?"var(--ok)":"var(--bd)"}"></span>`).join("")}</div></div>`).join("")||'<div class="item mut">none</div>'}</div><div>${r?detail(r):""}</div></div>`}
+function render(){document.querySelectorAll(".tabs button").forEach(b=>b.classList.toggle("on",b.dataset.t===tab));const inp=document.activeElement?.tagName==="INPUT";
+  document.getElementById("m").innerHTML=tab==="ins"?insights():browse();if(inp){const i=document.querySelector("input");i.focus();i.setSelectionRange(i.value.length,i.value.length)}}
+render();
+</script></body></html>

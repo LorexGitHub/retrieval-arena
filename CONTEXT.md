@@ -41,7 +41,7 @@ One of three LLMs that write answers. Each generator answers every trial on its 
 _Avoid_: model, LLM
 
 **Judge** (Judge-LLM):
-One of the three LLMs of the panel; each votes correct or incorrect on every generated answer, with the same prompt.
+One of the three LLMs of the panel; each votes correct or incorrect on a generated answer, with the same prompt. The first two judges vote on every generated answer, the last only where its vote is needed (see Panel).
 _Avoid_: model, grader, evaluator
 
 ### Data
@@ -94,7 +94,7 @@ The fraction of the headroom a condition closes, measured from No-Context toward
 ### Judge validation
 
 **Panel** (Judge-Panel):
-The three judges, from three families apart from every generator's, whose votes decide each verdict by majority; the first judge breaks a tie between two valid votes. Trusted through judge validation.
+The three judges, from three families apart from every generator's, whose valid votes decide each verdict by majority. On confirmation queries the last judge is asked only where the first two disagree or one of their votes is invalid, since otherwise it cannot change the verdict; on exploration queries all three vote. The first judge breaks a tie between two valid votes. Trusted through judge validation.
 _Avoid_: jury, ensemble
 
 **Verdict**:
