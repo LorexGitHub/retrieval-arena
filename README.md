@@ -21,7 +21,6 @@ predicts it.
   `rater-kit/` holds the scripts they run.
 - [CONTEXT.md](CONTEXT.md) defines the domain terms.
 - `docs/research/` holds the research notes behind each decision and the reports of the test runs.
-- `openwiki/` is a generated index of the code, see [openwiki/quickstart.md](openwiki/quickstart.md).
 
 ## Layout
 
@@ -33,7 +32,6 @@ predicts it.
 | `hpc/` | Slurm jobs and scripts for the cluster run |
 | `rater-kit/` | The labelling tool for the human raters |
 | `.scratch/main-run/issues/` | The tickets of the main run |
-| `prototypes/` | Throwaway viewers over test-run data |
 | `data/` | Run data, not in git: `main/`, `trial-run/`, `smoke/`, `practice/` |
 
 ## Quick start

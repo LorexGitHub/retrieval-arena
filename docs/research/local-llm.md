@@ -93,7 +93,7 @@ Cost = 49.75 × input price + 4.65 × output price, with prices per 1M tokens. T
 | OpenAI gpt-6-luna (short context) | 0.10 / 0.50 | 4.98 + 2.33 = **$7.30** | $3.65 | not checked |
 | Gemini 2.5 Flash-Lite ([pricing](https://ai.google.dev/gemini-api/docs/pricing)) | 0.10 / 0.40 | **$6.84** | ~$3.42 (batch input $0.05 verified) | yes |
 | Gemini 3.5 Flash-Lite | 0.30 / 2.50 | 14.93 + 11.63 = **$26.55** | $13.28 | yes |
-| Claude Haiku 4.5 (claude-api skill reference, cached 2026-06-24) | 1.00 / 5.00 | 49.75 + 23.25 = **$73.00** | ~$36.50 (50% Batch) | none |
+| Claude Haiku 4.5 (Anthropic price list, 2026-06-24) | 1.00 / 5.00 | 49.75 + 23.25 = **$73.00** | ~$36.50 (50% Batch) | none |
 
 Two caveats apply to the Gemini free tier and to cached input. First, Gemini's free tier marks content as "used to improve our products", so don't use it for the thesis data. Second, cached-input discounts (for example gpt-6-luna's cached input at $0.01) could cut the judge's repeated rubric prefix, but I did not model them.
 
