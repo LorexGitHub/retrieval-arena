@@ -611,3 +611,18 @@ of BM25, the model alone and the fused ranking (`arena/hybrid.py`, written to `h
   the better of its two parts for most models: on RepLiQA it beat BM25 (0.923) only with the five
   best models, by at most 0.017; on MIRAGE it helped the weaker models (up to +0.079) and fell 0.05
   to 0.105 below the strong ones. The main run's table replaces these numbers.
+
+## 2026-11-28: the tag moves to the margin parameter and the renamed paths
+
+`prereg-analysis` moves from `5714b66` on 2026-11-28, before any confirmation query has a verdict.
+Between the two, six frozen files changed, and none of the changes alters an estimate.
+
+- **`stats.py`** (`36da4c3`, 2026-11-25). `metric_comparison` takes the equivalence margin as a
+  parameter. Its default stays `AUC_MARGIN` = 0.02, so every pre-registered verdict is unchanged.
+  The parameter only lets the appendix repeat the verdicts at 0.01 and 0.03, as thesis 3.6 says.
+- **`config.py`, `datasets.py`, `geometry.py`, `judge.py` and `annotate.py`** (`4a860f6`,
+  2026-11-28). Docstrings name `docs/spec.md` and `data/main/` instead of the old file and folder
+  names, and the default of `config.DATA_DIR` is `data/main`. The HPC run sets `ARENA_DATA_DIR`, so
+  the default does not reach it.
+
+`prereg.require_frozen()` passes at the new tag. The appendix lists the move with the earlier ones.
