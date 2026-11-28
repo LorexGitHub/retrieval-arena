@@ -1,6 +1,6 @@
 # Pilot: do shortlisted datasets give retrieval spread and headroom?
 
-Ticket: [Pilot: do shortlisted datasets give retrieval spread and headroom?](https://github.com/LorexGitHub/retrieval-arena/issues/10), on the map [Map: retrieval-arena v2 thesis harness](https://github.com/LorexGitHub/retrieval-arena/issues/1). Run 2026-09-27 on this machine (Ryzen 5 5600X, 32 GB RAM, Radeon RX 6700 XT). Throwaway probe: [`pilot/`](pilot/) holds the scripts, the full numbers ([`pilot/summary.md`](pilot/summary.md)), the embedding timings and the server-crash log.
+Ticket: [Pilot: do shortlisted datasets give retrieval spread and headroom?](https://github.com/LorexGitHub/retrieval-arena/issues/10), on the map [Map: retrieval-arena thesis harness](https://github.com/LorexGitHub/retrieval-arena/issues/1). Run 2026-09-27 on this machine (Ryzen 5 5600X, 32 GB RAM, Radeon RX 6700 XT). Throwaway probe: [`pilot/`](pilot/) holds the scripts, the full numbers ([`pilot/summary.md`](pilot/summary.md)), the embedding timings and the server-crash log.
 
 ## Answer
 

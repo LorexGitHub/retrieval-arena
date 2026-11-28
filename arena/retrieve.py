@@ -4,8 +4,8 @@ Embedding models: embed the corpus once per model (cached by model spec + corpus
 exact search by dot product over L2-normalised vectors. Ties: higher score first, then chunk id.
 BM25: bm25s in Lucene mode.
 
-Writes data/v2/<dataset>/runs/<condition>.jsonl  {"qid", "ids": [top N], "scores": [top N]}
-       data/v2/<dataset>/runs/<condition>.meta.json
+Writes data/main/<dataset>/runs/<condition>.jsonl  {"qid", "ids": [top N], "scores": [top N]}
+       data/main/<dataset>/runs/<condition>.meta.json
 """
 from __future__ import annotations
 

@@ -40,7 +40,7 @@ Each line names where the choice is argued and where the code implements it. Ter
 ## 2. Conditions
 
 - **Block 0, the pre-registered roster:** minilm-l6, minilm-l12, mpnet, e5-small, gte-small,
-  bge-small, bge-base, nomic, bge-large and qwen3-0.6b (gte-base if qwen3-0.6b fails, spec-v2.md §2).
+  bge-small, bge-base, nomic, bge-large and qwen3-0.6b (gte-base if qwen3-0.6b fails, spec.md §2).
   Then BM25, Oracle and No-Context.
 - **Native lengths.** Each embedding model runs at its own maximum input length, capped at 512
   tokens (`config.MAX_SEQ_LENGTH`, board step 2). Each run records its real `max_seq_length`.

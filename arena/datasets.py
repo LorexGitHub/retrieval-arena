@@ -1,7 +1,7 @@
 """Stage `corpus`: build the corpus and the query sample for a dataset (spec §1).
 
-Writes  data/v2/<dataset>/corpus.jsonl   {"id", "text"}
-        data/v2/<dataset>/queries.jsonl  {"qid", "query", "answers", "gold", "gold_annotated", "gold_t06",
+Writes  data/main/<dataset>/corpus.jsonl   {"id", "text"}
+        data/main/<dataset>/queries.jsonl  {"qid", "query", "answers", "gold", "gold_annotated", "gold_t06",
                                           "exploration", ...}
 
 `gold` holds the annotated chunks that contain the reference answer (review board pre-run step 8);

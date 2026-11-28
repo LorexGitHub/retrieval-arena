@@ -4,7 +4,7 @@ the choice of ticket 19's judges run unchanged. The final run replaces labels/ w
 every rater's sheet.
 
     python hpc/use_trial_labels.py TRIAL_DIR      (TRIAL_DIR holds the trial run's annotation.csv and
-                                                   annotation_key.csv, data/v2-trial/repliqa on the PC)
+                                                   annotation_key.csv, data/trial-run/repliqa on the PC)
 
 The trial run used another qwen3.5:9b digest (6488c96fa5fa; now 56671c2ab938), so an answer of this run
 can differ from the one labelled. The script counts how many differ; the judges then judge text the

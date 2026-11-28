@@ -1,6 +1,6 @@
 """Stage `generate`: one answer per trial (query × condition × generator), spec §4, §5 and amendments §0.
 
-Writes data/v2/<dataset>/generations.jsonl, appended per trial, resumable.
+Writes data/main/<dataset>/generations.jsonl, appended per trial, resumable.
 """
 from __future__ import annotations
 

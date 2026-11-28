@@ -138,7 +138,7 @@ chain 17 17
 
 [[ -f "$LABELS/annotation_key.csv" ]] || gate "ticket 18 needs the label sample, drawn before any judge runs" \
   "python -m arena annotate --make" \
-  "python -m arena annotate --make-rater NAME      (once per further rater; docs/RUNNING-v2.md §3)" \
+  "python -m arena annotate --make-rater NAME      (once per further rater; docs/RUNNING.md §3)" \
   "Raters label while ticket 18 judges; the sheets are in $LABELS."
 
 chain 18-judge --until retest 18

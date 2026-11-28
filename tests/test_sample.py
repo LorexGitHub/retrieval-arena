@@ -56,7 +56,7 @@ def test_the_stored_first_sample_is_the_sample_of_the_trial_run():
 
     first = sorted(datasets.first_sample("repliqa"))
     assert len(first) == 700
-    assert sha16(first) == "490b28641bfdbecf"        # qids of data/v2-trial/repliqa/queries.jsonl
+    assert sha16(first) == "490b28641bfdbecf"        # qids of data/trial-run/repliqa/queries.jsonl
     assert sha16(first[:150]) == "90a58881a83fc126"  # the 150 queries the trial run analysed
     assert len(set(datasets.first_sample("mirage"))) == 700
 

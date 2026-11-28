@@ -1,5 +1,5 @@
 #!/bin/bash
-# Login node, once, after env.sh is filled in: the Python venv from requirements-v2.txt and Ollama as a
+# Login node, once, after env.sh is filled in: the Python venv from requirements.txt and Ollama as a
 # user binary. Needs internet on the login node. Safe to rerun: an existing venv is updated in place
 # and an installed Ollama of the pinned version is kept.
 set -euo pipefail
@@ -19,7 +19,7 @@ export PIP_CACHE_DIR="$SCRATCH_DIR/pip-cache"   # not the 25 GB home
 source "$VENV_DIR/bin/activate"
 python --version
 python -m pip install --upgrade pip
-python -m pip install -r "$REPO_DIR/requirements-v2.txt" huggingface_hub nbconvert
+python -m pip install -r "$REPO_DIR/requirements.txt" huggingface_hub nbconvert
 (cd "$REPO_DIR" && python -m pytest -q) || die "the test suite fails on the cluster's Python"
 
 if [[ -x "$OLLAMA_DIR/bin/ollama" ]] && "$OLLAMA_DIR/bin/ollama" --version 2>&1 | grep -q "$OLLAMA_VERSION"; then

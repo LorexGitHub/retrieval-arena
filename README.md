@@ -1,112 +1,55 @@
 # retrieval-arena
 
-> **v2 thesis harness:** `arena/` is the harness for the thesis run. Spec:
-> [docs/spec-v2.md](docs/spec-v2.md), how to run: [docs/RUNNING-v2.md](docs/RUNNING-v2.md),
-> analysis: `notebooks/analysis_v2.ipynb`. The Python app described below (`backend/`, `frontend/`)
-> is the old arena and is not used for thesis results.
+The experiment harness for the bachelor thesis "Prädiktive Validität von Retrieval-Metriken in
+RAG-Pipelines". It tests how well retrieval metrics such as Hit@k predict the quality of the
+answers a RAG pipeline generates.
 
+For each query of RepLiQA and MIRAGE, BM25 and a roster of open embedding models retrieve chunks
+from the dataset's corpus. Three generators answer from each retriever's chunks and from the anchor
+conditions (Oracle, No-Context). A panel of three LLM judges grades each answer. The trial table
+then links retrieval hits to answer correctness, and `arena/stats.py` estimates how well each metric
+predicts it.
 
-Evaluate and compare embedding models for retrieval-augmented generation across 10 metrics (4 retrieval + 6 generation). Results are accessible via a React dashboard, REST API, or an MCP server for LLM tool integration.
+## Documents
 
-## Quick Start
+- [docs/spec.md](docs/spec.md) is the specification and
+  [docs/spec-amendments.md](docs/spec-amendments.md) records every change to it.
+- [docs/analysis-plan.md](docs/analysis-plan.md) is the frozen analysis plan.
+- [docs/RUNNING.md](docs/RUNNING.md) runs the harness on a PC, and [hpc/README.md](hpc/README.md)
+  runs it on an HPC cluster.
+- [docs/labelling-rule.md](docs/labelling-rule.md) is the rule the human raters label with.
+  `rater-kit/` holds the scripts they run.
+- [CONTEXT.md](CONTEXT.md) defines the domain terms.
+- `docs/research/` holds the research notes behind each decision and the reports of the test runs.
+- `openwiki/` is a generated index of the code, see [openwiki/quickstart.md](openwiki/quickstart.md).
 
-```bash
-docker compose up --build -d
+## Layout
+
+| Path | Contents |
+|---|---|
+| `arena/` | The harness, run as `python -m arena <command>` |
+| `tests/` | The test suite (`python -m pytest`) |
+| `notebooks/analysis.ipynb` | The analysis of one run |
+| `hpc/` | Slurm jobs and scripts for the cluster run |
+| `rater-kit/` | The labelling tool for the human raters |
+| `.scratch/main-run/issues/` | The tickets of the main run |
+| `prototypes/` | Throwaway viewers over test-run data |
+| `data/` | Run data, not in git: `main/`, `trial-run/`, `smoke/`, `practice/` |
+
+## Quick start
+
+Python 3.12 and [Ollama](https://ollama.com) are required.
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+python -m pytest
+python -m arena check
+python -m arena smoke
 ```
 
-| Service | URL |
-|---------|-----|
-| Dashboard | http://localhost:8000 |
-| API | http://localhost:8765 |
-
-## Tech Stack
-
-- **Frontend**: React 19, JavaScript, Tailwind CSS v4, shadcn/ui, Vite
-- **Backend**: Python 3.12, FastAPI, Sentence-Transformers, Celery + Redis
-- **Database**: PostgreSQL 16, local file-based vector cache
-- **Infrastructure**: Docker Compose
-
-## Project Structure
-
-```
-├── backend/
-│   ├── rag/              # RAG pipeline (retrieval, generation, evaluation)
-│   ├── api/              # FastAPI server with SSE streaming
-│   ├── mcp/              # MCP server for LLM tool integration
-│   └── combined_app.py   # Routes all traffic in single container
-├── frontend/             # React SPA
-│   ├── src/components/   # 18 components (layout, benchmark, UI primitives)
-│   ├── src/hooks/        # Custom React hooks
-│   └── src/lib/          # API client and utilities
-├── data/                 # Datasets, queries, vector cache
-├── Dockerfile            # Multi-stage build
-└── docker-compose.yaml   # Full stack orchestration
-```
-
-## Features
-
-- **10 evaluation metrics**: Hit Rate, MRR, Precision, NDCG, Exact Match, ROUGE-L, Semantic Similarity, Faithfulness, Answer Relevancy, LLM Quality Score
-- **10 embedding models**: From 33M-param MiniLM to 600M-param Qwen3, all running locally via Sentence-Transformers
-- **Optional LLM integration**: Uses HuggingFace models for answer generation (threaded subprocess, freed after each call)
-- **Real-time progress**: SSE streaming from backend to frontend during evaluations
-- **Dataset management**: Create, edit, and delete datasets through the sidebar
-- **Multi-query evaluation**: Run multiple queries across multiple models in a single stream
-- **MCP protocol**: Exposes all RAG tools for Claude Desktop integration
-
-## Frontend
-
-```bash
-cd frontend
-npm install
-npm run dev
-```
-
-Opens at `http://localhost:5173` — proxies `/api/*` to `http://localhost:8765`.
-
-## API Endpoints
-
-| Method | Path | Description |
-|--------|------|-------------|
-| GET | `/api/models` | List embedding models |
-| GET | `/api/datasets` | List datasets |
-| GET | `/api/datasets/{name}/documents` | Get dataset documents |
-| PUT | `/api/datasets/{name}` | Create or overwrite a dataset |
-| DELETE | `/api/datasets/{name}` | Delete a dataset |
-| GET | `/api/queries` | List evaluation queries |
-| POST | `/api/run` | Single-model RAG with SSE |
-| POST | `/api/compare` | Multi-model comparison with SSE |
-| POST | `/api/compare-multi` | Multi-query × multi-model with SSE |
-| POST | `/api/ingest-url` | Fetch URL, chunk, create dataset |
-
-## Batch Experiment CLI
-
-```bash
-# Full sweep: all 10 models × 7 datasets × top-k=3,5,10
-python -m backend.cli.experiment --all --top-k 3,5,10 --name thesis --yes
-
-# Dry-run to preview plan
-python -m backend.cli.experiment --all --top-k 5 --dry-run
-
-# Custom subset
-python -m backend.cli.experiment --models minilm-l12,bge-small --top-k 5 --datasets cars,cuisines --name quick_test
-```
-
-Outputs per `top_k` saved to `data/runs/`:
-- `{name}_k{top_k}.csv` — flattened results (query × model)
-- `{name}_k{top_k}_aggregate.csv` — mean/std/min/max per model per metric
-- Meta JSON with run configuration
-
-## MCP Tools
-
-```json
-{
-  "mcpServers": {
-    "rag": {
-      "command": "docker",
-      "args": ["exec", "-i", "retrieval-arena-mcp-sse-1", "python", "/app/src/mcp/stdio_server.py"]
-    }
-  }
-}
-```
-
-9 tools available: dataset CRUD, query listing, async RAG jobs with polling, and result caching.
+`python -m arena --help` lists every stage. The stages run in this order:
+`corpus → retrieve → generate → judge → similarity → score`, plus `annotate`, `retest` and
+`agreement` for the judge validation. Every stage resumes where it stopped. `ARENA_DATA_DIR`
+moves the run data away from `data/main/`.

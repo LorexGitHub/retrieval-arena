@@ -51,8 +51,8 @@ def make_dataset(n=40) -> Dataset:
 
 @pytest.fixture
 def tmp_data(tmp_path, monkeypatch):
-    monkeypatch.setattr(config, "DATA_DIR", tmp_path / "v2")
-    monkeypatch.setattr(config, "CACHE_DIR", tmp_path / "v2" / "cache")
+    monkeypatch.setattr(config, "DATA_DIR", tmp_path / "data")
+    monkeypatch.setattr(config, "CACHE_DIR", tmp_path / "data" / "cache")
     monkeypatch.setattr(config, "GENERATORS", ("fake-gen",))  # the fakes of test_pipeline
     monkeypatch.setattr(config, "JUDGES", ("fake-judge",))
     monkeypatch.setattr(prereg, "require_frozen", lambda root=None: None)  # tests/test_prereg.py tests the guard

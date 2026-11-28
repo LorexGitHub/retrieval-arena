@@ -1,7 +1,7 @@
-# retrieval-arena v2: specification
+# retrieval-arena: specification
 
 Status: **approved 2026-10-03** (fast-track: all ten open design tickets on the map
-[Map: retrieval-arena v2 thesis harness](https://github.com/LorexGitHub/retrieval-arena/issues/1)
+[Map: retrieval-arena thesis harness](https://github.com/LorexGitHub/retrieval-arena/issues/1)
 answered in one pass). Terms follow [CONTEXT.md](../CONTEXT.md). Methods and their source papers
 are in [evaluation-design.md](evaluation-design.md) and [`research/`](research/).
 
@@ -127,17 +127,16 @@ containment labels likewise beat provenance labels (Salemi & Zamani, SIGIR 2024)
 main run. Fixed values: **SESOI 0.05**; **Holm** over the 45 embedding-model pairs per outcome
 and dataset; correlations over the **11 retriever conditions** (BM25 included); Oracle and
 No-Context enter **only** the headroom analysis; the query is the resampling unit. Implemented
-in `arena/stats.py` and `notebooks/analysis_v2.ipynb`.
+in `arena/stats.py` and `notebooks/analysis.ipynb`.
 
 ## 10. What is the harness architecture? (#19)
 
-- **Python end-to-end**, new package `arena/` beside the old app (old app untouched until v2 runs;
-  removing it is a later effort).
+- **Python end-to-end**, in the package `arena/`.
 - **Stages**, each resumable (re-running skips finished work):
   `corpus → retrieve → generate → judge → similarity → score`, plus `annotate` and `agreement`.
 - **BM25:** `bm25s` in Lucene mode, `k1 = 0.9`, `b = 0.4`, English stopwords + Snowball stemmer.
   **Deviation from #6** (Anserini): same scoring function and parameters, no Java dependency.
-- **Output:** `data/v2/<dataset>/trials.parquet`, one row per trial (query × condition), with
+- **Output:** `data/main/<dataset>/trials.parquet`, one row per trial (query × condition), with
   every metric, the rank of the first gold chunk, the gold count, the full top-10 ids and scores.
 - **Manifest** per dataset: package versions, embedding model ids, Ollama model digests,
   prompts, seeds, k, BM25 parameters.

@@ -9,7 +9,7 @@ line supersedes the old one, since readers keep the last line per key.
 `panels` turns the votes of config.JUDGES into one panel verdict per trial (spec amendments §1.1). On
 confirmation queries the last judge is asked only where the others disagree or a vote is invalid.
 
-Writes data/v2/<dataset>/judgments.jsonl and secondary.jsonl, resumable.
+Writes data/main/<dataset>/judgments.jsonl and secondary.jsonl, resumable.
 """
 from __future__ import annotations
 

@@ -129,14 +129,14 @@ def label() -> list[Path]:
 
 
 def notebook(dataset: str = "repliqa", generator: str = GENERATORS[0], timeout_s: int = 3600) -> Path:
-    """Runs notebooks/analysis_v2.ipynb end to end on the practice data, unchanged but for one first
+    """Runs notebooks/analysis.ipynb end to end on the practice data, unchanged but for one first
     cell that activates practice mode and the values of DATASET and GENERATOR; writes the executed
     copy into data/practice/."""
     import re
 
     import nbformat
     from nbclient import NotebookClient
-    src = config.ROOT / "notebooks" / "analysis_v2.ipynb"
+    src = config.ROOT / "notebooks" / "analysis.ipynb"
     nb = nbformat.read(src, as_version=4)
     for cell in nb.cells:
         cell.source = re.sub(r"^DATASET = .*$", f"DATASET = {dataset!r}", cell.source, flags=re.M)
@@ -145,7 +145,7 @@ def notebook(dataset: str = "repliqa", generator: str = GENERATORS[0], timeout_s
         f"import sys; sys.path.insert(0, {str(config.ROOT)!r})\nfrom arena import practice; practice.activate()"))
     NotebookClient(nb, timeout=timeout_s, kernel_name="python3",
                    resources={"metadata": {"path": str(src.parent)}}).execute()
-    out = PRACTICE_DIR / f"analysis_v2.{dataset}.{generator.replace(':', '_')}.ipynb"
+    out = PRACTICE_DIR / f"analysis.{dataset}.{generator.replace(':', '_')}.ipynb"
     nbformat.write(nb, out)
     return out
 
@@ -162,7 +162,7 @@ def main(argv=None) -> int:
     s.add_argument("--judges", type=int, default=1, choices=[1, 2])
     sub.add_parser("label", help="scripted labels of three raters on the label sample")
     sub.add_parser("draw-block-2", help="stand-in for the block-2 draw")
-    s = sub.add_parser("notebook", help="run notebooks/analysis_v2.ipynb on the practice data")
+    s = sub.add_parser("notebook", help="run notebooks/analysis.ipynb on the practice data")
     s.add_argument("--dataset", default="repliqa", choices=list(config.DATASETS))
     s.add_argument("--generator", default=GENERATORS[0], choices=GENERATORS)
     a = p.parse_args(argv)

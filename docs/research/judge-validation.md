@@ -15,7 +15,7 @@ How do we validate the evaluation system as a whole? How well do the human corre
   - The Oracle and No-Context anchors check that the pipeline responds to retrieval at all.
   - The judge is checked against human labels.
   - Only then are its verdicts used to grade embedding models and to test whether retrieval metrics predict answer quality.
-- **The judge passes the spec's check.** On the 120 validation trials, Cohen's κ between the human labels and the judge is **0.873** [0.772, 0.949], with 94.2% agreement. That is above the spec's floor of 0.667 and its target of 0.80 (`spec-v2.md` §7). The lower end of the interval clears the floor but not the target. Over all 150 labelled trials κ is 0.842, and the correlation of the two 0/1 labels (phi) is 0.846.
+- **The judge passes the spec's check.** On the 120 validation trials, Cohen's κ between the human labels and the judge is **0.873** [0.772, 0.949], with 94.2% agreement. That is above the spec's floor of 0.667 and its target of 0.80 (`spec.md` §7). The lower end of the interval clears the floor but not the target. Over all 150 labelled trials κ is 0.842, and the correlation of the two 0/1 labels (phi) is 0.846.
 - **The judge leans lenient.** Of 11 disagreements, 9 are answers the judge accepted and the human rejected. The judge finds 97.8% of the answers the human calls correct, but rejects only 84.5% of those the human calls incorrect.
 - **At the level of conditions the two agree completely.** Ranked by share of correct answers, the human and the judge order all 7 conditions the same way (Spearman 1.0).
 - **Why a judge.** No cheap metric reaches human-level agreement as a correct/incorrect verdict. Exact match reaches κ 0.18 and containment κ 0.23. Token recall, ROUGE-L and semantic similarity sort answers almost as well as the judge (AUC 0.86 to 0.91), but they need a cut-off. A cut-off tuned on the 30 dev trials gives only κ 0.44 to 0.53 on the 120 val trials. The judge needs no cut-off and reaches 0.873.
@@ -43,8 +43,8 @@ Layers 5 and 6 are the thesis results. They are only as good as layer 3, because
 
 - **Sample.** `python -m arena annotate --make` drew 30 dev and 120 val trials. It takes at most one trial per question in each set and goes round-robin across the 7 conditions, so each condition has 21 to 23 trials. The order is shuffled (`arena/annotate.py:21-48`).
 - **Blinding.** The sheet shows the question, the reference answer and the generated answer. It does not show the condition or the judge's verdict, which sit in `annotation_key.csv`.
-- **Rule.** "Correct = states its essential information" of the reference answer (`docs/RUNNING-v2.md:74`). The judge prompt says the same and adds "even if it is worded differently, shorter, or longer" (`arena/prompts.py:23-30`).
-- **Roles of the two sets.** Dev may be used to revise the judge prompt once. Val decides whether the judge passes and must not be used for tuning (`spec-v2.md` §7).
+- **Rule.** "Correct = states its essential information" of the reference answer (`docs/RUNNING.md:74`). The judge prompt says the same and adds "even if it is worded differently, shorter, or longer" (`arena/prompts.py:23-30`).
+- **Roles of the two sets.** Dev may be used to revise the judge prompt once. Val decides whether the judge passes and must not be used for tuning (`spec.md` §7).
 
 ## How the human labels agree with the judge
 
@@ -113,7 +113,7 @@ Exact match and containment fail for a different reason. They never accept a wro
 
 ## The 11 disagreements
 
-The "my reading" column is my own judgment against the labelling rule in `RUNNING-v2.md:74`. It is not a second annotation.
+The "my reading" column is my own judgment against the labelling rule in `RUNNING.md:74`. It is not a second annotation.
 
 | item | set | condition | in short | human | judge | my reading |
 |---|---|---|---|---|---|---|

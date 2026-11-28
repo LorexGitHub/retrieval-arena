@@ -13,7 +13,7 @@ def restore(tmp_path, monkeypatch):
     for name in practice.PATCHED:
         monkeypatch.setattr(config, name, getattr(config, name))
     monkeypatch.setattr(practice, "PRACTICE_DIR", tmp_path / "practice")
-    monkeypatch.setattr(config, "DATA_DIR", tmp_path / "v2")
+    monkeypatch.setattr(config, "DATA_DIR", tmp_path / "data")
     return tmp_path
 
 
@@ -21,12 +21,12 @@ def test_without_the_flag_the_real_models_and_directory_stay(restore):
     assert cli.main(["status", "--dataset", "repliqa"]) == 0
     assert config.GENERATORS == REAL["GENERATORS"] and config.JUDGES == REAL["JUDGES"]
     assert [s.key for s in config.roster()] == REAL["roster"]
-    assert config.DATA_DIR == restore / "v2"
+    assert config.DATA_DIR == restore / "data"
     assert not (restore / "practice").exists()
 
 
 def test_the_flag_swaps_in_the_stand_ins_under_their_own_directory(restore, monkeypatch):
-    monkeypatch.setenv("ARENA_DATA_DIR", str(restore / "v2"))
+    monkeypatch.setenv("ARENA_DATA_DIR", str(restore / "data"))
     assert cli.main(["--practice", "status", "--dataset", "repliqa"]) == 0
     assert config.DATA_DIR == restore / "practice" and config.CACHE_DIR == restore / "practice" / "cache"
     assert config.GENERATORS == practice.GENERATORS and config.JUDGES == practice.JUDGES

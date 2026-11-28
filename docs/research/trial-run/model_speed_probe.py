@@ -2,7 +2,7 @@
 sentence-transformers at max length 512, embeds the same RepLiQA chunks, and projects the time for the
 full corpora (RepLiQA 15,660 chunks, MIRAGE 36,864).
 
-    $env:ARENA_DATA_DIR="data/v2-trial"; python docs/research/trial-run/model_speed_probe.py > docs/research/trial-run/model-speed.md
+    $env:ARENA_DATA_DIR="data/trial-run"; python docs/research/trial-run/model_speed_probe.py > docs/research/trial-run/model-speed.md
 """
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ CANDIDATES = [
 ]
 
 root = Path(__file__).resolve().parents[3]
-corpus = root / "data" / "v2-trial" / "repliqa" / "corpus.jsonl"
+corpus = root / "data" / "trial-run" / "repliqa" / "corpus.jsonl"
 texts = [json.loads(line)["text"] for line in corpus.read_text(encoding="utf-8").splitlines()[:N_CHUNKS]]
 
 from sentence_transformers import SentenceTransformer  # noqa: E402

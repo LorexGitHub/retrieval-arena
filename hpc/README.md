@@ -9,7 +9,7 @@ tested on the HPC cluster from 2026-10-23 to 2026-10-29. The last section record
 - `env.sh` holds every cluster-specific value. Each `__FILL__` is a placeholder for access day.
 - `probe.sbatch` is the first job. It reports modules, Python, CUDA, GPUs, quotas, internet and whether
   a user-space `ollama serve` starts on a GPU node.
-- `install.sh` (login node) builds the venv from `requirements-v2.txt` and installs Ollama as a user binary.
+- `install.sh` (login node) builds the venv from `requirements.txt` and installs Ollama as a user binary.
 - `prefetch.sh` (login node) pulls the six Ollama models and runs `prefetch_hf.py`, which fetches every
   Hugging Face model and dataset at its pinned revision and proves each loads offline.
 - `stage.sbatch` runs one stage. `submit.sh` chains the stages of a ticket with `afterok` dependencies.
@@ -38,7 +38,7 @@ tested on the HPC cluster from 2026-10-23 to 2026-10-29. The last section record
    |---|---|
    | Slurm | `SLURM_ACCOUNT`, `CPU_PARTITION`, `GPU_PARTITION`, `SLURM_QOS`, the `TIME_*` limits (set each to the partition maximum) |
    | GPUs | `GPU_GRES_GEN`, `GPU_GRES_JUDGE`. llama3.3:70b needs about 48 GB, so a 40 GB card needs `gpu:2` |
-   | modules | `HPC_MODULES`, with a Python 3.12 module, the version `requirements-v2.txt` names |
+   | modules | `HPC_MODULES`, with a Python 3.12 module, the version `requirements.txt` names |
    | disk | `SCRATCH_DIR`, `ARENA_DATA_DIR` (storage that is not purged), and check about 140 GB free |
    | internet | `COMPUTE_HAS_INTERNET=1` only if huggingface.co answered from the compute node |
 
@@ -64,7 +64,7 @@ tested on the HPC cluster from 2026-10-23 to 2026-10-29. The last section record
     retrieve log names the fallback: run `python -m arena retrieve --dataset <d> --models gte-base
     --skip-bm25` as a job, then `bash hpc/submit.sh --from generate 17`.
 11. **Ticket 18.** On the login node, after ticket 17 passes: `python -m arena annotate --make`, then
-    one `annotate --make-rater NAME` per rater (docs/RUNNING-v2.md §3). Then
+    one `annotate --make-rater NAME` per rater (docs/RUNNING.md §3). Then
     `bash hpc/submit.sh 18`. It refuses to start until the label sample exists, because the sample is
     drawn before any judge runs. Raters label in the meantime. When every rater has finished, copy
     their sheets into `$ARENA_DATA_DIR/labels/` and run `python -m arena agreement` on the login node.

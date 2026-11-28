@@ -1,4 +1,4 @@
-"""Fixed experiment configuration (docs/spec-v2.md). Change only by amending the spec."""
+"""Fixed experiment configuration (docs/spec.md). Change only by amending the spec."""
 from __future__ import annotations
 
 import os
@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-DATA_DIR = Path(os.getenv("ARENA_DATA_DIR", ROOT / "data" / "v2"))
+DATA_DIR = Path(os.getenv("ARENA_DATA_DIR", ROOT / "data" / "main"))
 CACHE_DIR = Path(os.getenv("ARENA_CACHE_DIR", DATA_DIR / "cache"))
 
 K = 5                    # chunks the generator sees (spec §5)

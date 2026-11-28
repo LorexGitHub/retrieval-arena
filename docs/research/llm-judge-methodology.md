@@ -50,7 +50,7 @@ The thesis grades thousands of answers with an LLM judge. A human labels a sampl
 
 - **Scale.** The main run has about 9,100 trials. The judge grades them in about 2 hours; a human could not.
 - **Consistency and reproducibility.** It applies the same rule to every answer, at temperature 0 with a fixed seed. It is an open-weights model whose digest is recorded in `manifest.json`. Human graders drift over thousands of items ([Shankar et al.][shankar]).
-- **Measured, not assumed.** κ = 0.873 [0.772, 0.949] on 120 untouched trials, above the threshold fixed in advance (`spec-v2.md` §7).
+- **Measured, not assumed.** κ = 0.873 [0.772, 0.949] on 120 untouched trials, above the threshold fixed in advance (`spec.md` §7).
 - **Better than the alternatives.** On the same labels, exact match reaches κ 0.18, containment 0.23, and the best tuned token metric 0.53 ([judge-validation.md](judge-validation.md)).
 - **Human effort goes where it counts.** 150 labels, not thousands.
 

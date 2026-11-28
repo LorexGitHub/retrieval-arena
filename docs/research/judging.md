@@ -1,6 +1,6 @@
 # How are faithfulness, answer correctness and LLM judges defined and validated?
 
-Ticket: [How are faithfulness, answer correctness and LLM judges defined and validated?](https://github.com/LorexGitHub/retrieval-arena/issues/8), part of the map [Map: retrieval-arena v2 thesis harness](https://github.com/LorexGitHub/retrieval-arena/issues/1). Researched 2026-09-26 against library source at RAGAS v0.4.3, openevals-js 0.2.2, autoevals js-0.3.0 and @langchain/classic 1.0.49.
+Ticket: [How are faithfulness, answer correctness and LLM judges defined and validated?](https://github.com/LorexGitHub/retrieval-arena/issues/8), part of the map [Map: retrieval-arena thesis harness](https://github.com/LorexGitHub/retrieval-arena/issues/1). Researched 2026-09-26 against library source at RAGAS v0.4.3, openevals-js 0.2.2, autoevals js-0.3.0 and @langchain/classic 1.0.49.
 
 ## Question
 

@@ -1,25 +1,15 @@
 __pycache__/
-**/__pycache__/
 *.pyc
-*.pyo
 .env
 .venv/
-*.egg-info/
-dist/
-build/
-.ruff_cache/
-.opencode/
-data/results.jsonl
-data/postgres/
-data/vector_cache/
-
-# v2 harness
-.venv-v2/
-data/v2-smoke/
-data/v2/cache/
-data/v2/*/*.jsonl
-data/v2/*/runs/
-data/v2/*/trials.csv
-data/v2/*/annotation_key.csv
 .pytest_cache/
+.ruff_cache/
+
+# Run data
+data/main/cache/
+data/main/*/*.jsonl
+data/main/*/runs/
+data/main/*/trials.csv
+data/main/*/annotation_key.csv
+data/smoke/
 data/practice/

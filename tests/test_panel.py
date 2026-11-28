@@ -166,7 +166,7 @@ def test_agreement_reports_alpha_per_judge_and_retests_the_tie_break_judge(ds, m
     assert res["test_retest_identical"] == 1.0
 
 
-TRIAL_RUN = config.ROOT / "data" / "v2-trial"
+TRIAL_RUN = config.ROOT / "data" / "trial-run"
 
 
 @pytest.mark.skipif(not (TRIAL_RUN / "repliqa" / "annotation.csv").exists(), reason="trial-run data not on this machine")

@@ -2,7 +2,7 @@
 150 judged) to find insights and examples for the supervisor. Run: python prototypes/trial-explorer/build.py"""
 import json, re, pathlib
 HERE = pathlib.Path(__file__).parent
-TR = HERE.parent.parent / "data/v2-trial/repliqa"
+TR = HERE.parent.parent / "data/trial-run/repliqa"
 L = lambda f: [json.loads(l) for l in open(f, encoding="utf-8")]
 M = ["bm25", "bge-base", "bge-small", "minilm-l6", "minilm-l12"]
 Q = {q["qid"]: q for q in L(TR / "queries.jsonl")}

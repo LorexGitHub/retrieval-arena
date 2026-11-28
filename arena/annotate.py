@@ -1,7 +1,7 @@
 """Stages `annotate` and `agreement`: blind manual labels for judge validation (spec §7).
 
 `annotate --make`        draws the label sample of spec amendments §3.2 from the exploration queries of
-                         both datasets into data/v2/labels/annotation.csv; condition, generator and
+                         both datasets into data/main/labels/annotation.csv; condition, generator and
                          dataset go only into annotation_key.csv. Needs no verdict.
 `annotate --make-rater`  writes annotation_<NAME>.csv: the same items in an order of the rater's own (§3.3).
 `annotate`               interactive labelling in the terminal (resumable), or fill the `human_correct`

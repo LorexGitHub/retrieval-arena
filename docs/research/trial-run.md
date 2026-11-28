@@ -1,8 +1,8 @@
 # What does a small trial run show about how the harness validates embedding models?
 
-Ran 2026-10-08 on branch `develop` (commit 8ccc037) on the thesis PC: an RX 6700 XT for Ollama, CPU for embeddings, and 32 GB of RAM. [trial-run/run.ps1](trial-run/run.ps1) has the exact commands. It is RUNNING-v2 step 3 on a smaller roster, writing to `data/v2-trial/` and sharing `data/v2/cache/`, so the main run reuses the corpus vectors. Outputs:
+Ran 2026-10-08 on branch `develop` (commit 8ccc037) on the thesis PC: an RX 6700 XT for Ollama, CPU for embeddings, and 32 GB of RAM. [trial-run/run.ps1](trial-run/run.ps1) has the exact commands. It is RUNNING step 3 on a smaller roster, writing to `data/trial-run/` and sharing `data/main/cache/`, so the main run reuses the corpus vectors. Outputs:
 
-- [trial-run/analysis_v2_trial.md](trial-run/analysis_v2_trial.md) is `notebooks/analysis_v2.ipynb`, executed unchanged on the trial data.
+- [trial-run/analysis_trial.md](trial-run/analysis_trial.md) is `notebooks/analysis.ipynb`, executed unchanged on the trial data.
 - [trial-run/walkthrough.md](trial-run/walkthrough.md) traces single questions through every condition.
 - [trial-run/truncation.md](trial-run/truncation.md) is the max-length probe.
 
@@ -31,7 +31,7 @@ On this trial, Hit@5 predicts answer correctness best (r = 0.825). BM25 scores h
 
 ## How a model is graded, step by step
 
-Every number below comes from `data/v2-trial/repliqa/trials.parquet` through the notebook or `walkthrough.py`. Brackets are 95% intervals from resampling queries.
+Every number below comes from `data/trial-run/repliqa/trials.parquet` through the notebook or `walkthrough.py`. Brackets are 95% intervals from resampling queries.
 
 ### 1. Retrieval is scored against gold chunks
 
@@ -84,7 +84,7 @@ The four measures in this table order the conditions almost the same way, and th
 
 Headroom is Oracle minus No-Context: 0.960 − 0.227 = **0.733** [0.660, 0.807]. A model's share is how much of that gap it closes. The notebook plots this as a forest plot.
 
-![Headroom share per condition](trial-run/analysis_v2_trial_files/analysis_v2_trial_6_0.png)
+![Headroom share per condition](trial-run/analysis_trial_files/analysis_trial_6_0.png)
 
 | condition | headroom share |
 |---|---|
@@ -138,14 +138,14 @@ Whether the gold chunk lands at rank 1 or rank 5 makes no visible difference. Wh
 
 ### 8. The judge itself is validated
 
-- **Agreement with a human.** `annotate --make` drew 30 dev and 120 val trials, stratified across conditions and blind to condition and verdict. They are in `data/v2-trial/repliqa/annotation.csv`. `agreement` computes Cohen's κ on val against the 0.667 floor. Only you can label it, so κ is not computed here.
+- **Agreement with a human.** `annotate --make` drew 30 dev and 120 val trials, stratified across conditions and blind to condition and verdict. They are in `data/trial-run/repliqa/annotation.csv`. `agreement` computes Cohen's κ on val against the 0.667 floor. Only you can label it, so κ is not computed here.
 - **Test-retest.** The judge re-scored the 150 items and agreed with itself on 150 of 150 (`test_retest_identical 1.0`).
 
 **Why.** Everything above rests on the judge's verdicts. If the judge disagrees with a human, every headroom share and correlation inherits that error.
 
 ## Findings
 
-1. **Each model's own max length decides MiniLM-L12's rank, and the docs disagree on what is intended.** `spec-v2.md:34` says "max length 512". `comparing-embedding-models.md:100` and `embedding-runtime.md:40` say each model's own truncation from its sentence-transformers config. The code, like the pilot before it, applies 512 as a cap only (`retrieve.py:38-39`). So MiniLM-L12 keeps 128 tokens and MiniLM-L6 keeps 256, while the median chunk is 318 tokens. 91% of chunks are longer than 128 and 82% longer than 256. MiniLM-L12 embedded the corpus as fast as MiniLM-L6 (58.5 vs 57.9 chunks/s) despite twice the layers. [truncation.md](trial-run/truncation.md) re-embedded the corpus at 512 and scored all 700 sampled questions:
+1. **Each model's own max length decides MiniLM-L12's rank, and the docs disagree on what is intended.** `spec.md:34` says "max length 512". `comparing-embedding-models.md:100` and `embedding-runtime.md:40` say each model's own truncation from its sentence-transformers config. The code, like the pilot before it, applies 512 as a cap only (`retrieve.py:38-39`). So MiniLM-L12 keeps 128 tokens and MiniLM-L6 keeps 256, while the median chunk is 318 tokens. 91% of chunks are longer than 128 and 82% longer than 256. MiniLM-L12 embedded the corpus as fast as MiniLM-L6 (58.5 vs 57.9 chunks/s) despite twice the layers. [truncation.md](trial-run/truncation.md) re-embedded the corpus at 512 and scored all 700 sampled questions:
 
    | model | Hit@5 as run | Hit@5 at 512 | MRR@5 as run | MRR@5 at 512 |
    |---|---|---|---|---|
@@ -153,7 +153,7 @@ Whether the gold chunk lands at rank 1 or rank 5 makes no visible difference. Wh
    | minilm-l6 | 0.713 | **0.746** | 0.555 | 0.589 |
 
    So the trial ranks partly measure chunk length against max length, not only embedding quality. This is retrieval only; I did not rerun generation at 512. mpnet ships with 384 tokens and would be cut too; I did not measure it. This is a methodology call for you. I kept the documented behaviour, each model at its own length, so `develop` is unchanged and the trial numbers above use it. In that case the thesis should report the truncation as part of what choosing a model means with 250-word chunks. The alternative is on branch `option/max-length-512` (commit c341064, test first): every model at 512 and a new cache key. To switch, merge that branch.
-2. **The vector cache key does not record the real max length.** `EmbeddingSpec.fingerprint()` always writes `len=512` (`config.py:46`), even for MiniLM-L12 at 128. That is harmless while the truncation rule stays as it is. Any change to it would silently reuse the old vectors in `data/v2/cache/`. The option branch changes the key to `max_len=512`. I checked that its MiniLM-L12 key differs from the cached file in `data/v2/cache/repliqa/`. The cost is recomputing every cached model once, including bge-base (37 min). The key still comes from the constant rather than the loaded model, and no test covers it.
+2. **The vector cache key does not record the real max length.** `EmbeddingSpec.fingerprint()` always writes `len=512` (`config.py:46`), even for MiniLM-L12 at 128. That is harmless while the truncation rule stays as it is. Any change to it would silently reuse the old vectors in `data/main/cache/`. The option branch changes the key to `max_len=512`. I checked that its MiniLM-L12 key differs from the cached file in `data/main/cache/repliqa/`. The cost is recomputing every cached model once, including bge-base (37 min). The key still comes from the constant rather than the loaded model, and no test covers it.
 3. **The abstention flag missed almost every refusal.** When retrieval misses, qwen3.5 answers "The provided text does not mention ...". `ABSTAIN_RE` does not match that, so `abstained` read 0.000 to 0.020 per condition. With the fix on branch `fix/abstention-regex` (commit 0ed8889, test first), the rates are 4% (BM25), 11 to 14% (bge), 18% (MiniLM-L6) and 39% (MiniLM-L12). 73% of retrieval misses end in a refusal rather than a guess. The fixed rule flags 132 answers, 124 of them new. 4 of the new ones were judged correct. 3 are hedged answers that still contain the answer ("does not mention X; it only states ..."). The fourth is a correct refusal of the unanswerable question in finding 11. The test cases are modelled on the outputs I saw, so other refusal wordings may still slip through. The judge verdicts never depended on this flag.
 4. **No-Context gets 22.7% right on a "fictional" dataset.** I read all 34 of those answers. Most are guessable generic answers ("Email", "Millennials and Gen Z", "IRS standard mileage rates", "Hickory"). About 8 look too generous to me:
    - `dyumxvdh-q3` "68 cents" vs reference 67 cents
@@ -163,10 +163,10 @@ Whether the gold chunk lands at rank 1 or rank 5 makes no visible difference. Wh
    That is my reading, not a human annotation. It matters because No-Context sets the floor of every headroom share. The κ validation should look at this anchor in particular.
 5. **Test-retest cannot measure judge reliability as configured.** It repeats the identical call (temperature 0, seed 42) and agreed on 150 of 150. The notebook's disattenuation step would then divide by √1.0 and change nothing. A meaningful reliability needs either a second judge or a human second rating.
 6. **Faithfulness and relevancy do not discriminate.** On the 162 secondary-sample trials, relevancy is 1.0 in every condition, and faithfulness is 0.93 to 1.0. That includes refusals, which the judge counts as faithful and relevant. As run, these columns cannot tell models apart.
-7. **Most questions have one gold chunk, not the documented 1.7.** The sample has 1.21 gold chunks per question (`corpus_info.json`); `spec-v2.md:20` says 1.7. 22% of questions have more than one. So MRR and nDCG differ from Hit mainly through rank, and step 7 suggests rank inside the top 5 does not matter to the generator. That is a plausible reason Hit@5 predicts best, but this trial does not test it.
+7. **Most questions have one gold chunk, not the documented 1.7.** The sample has 1.21 gold chunks per question (`corpus_info.json`); `spec.md:20` says 1.7. 22% of questions have more than one. So MRR and nDCG differ from Hit mainly through rank, and step 7 suggests rank inside the top 5 does not matter to the generator. That is a plausible reason Hit@5 predicts best, but this trial does not test it.
 8. **"Saturation rank r* = 1" here means "not enough data", not "rank 2 is worse".** Rank 2 scores 0.909 against 0.867 for rank 1. But the 90% interval of the difference [−0.008, 0.093] crosses the 0.05 margin, so the code cannot call it equivalent. It then stops and reports 1 (`stats.py:323-328`).
-9. **The harness keeps the judge in RAM for 30 minutes after a stage.** `arena/llm.py:65` sends `keep_alive: "30m"`. After judging, Ollama's `llama-server` held 16.9 GB of RAM, which left 2.8 GB free. In that state I also started the truncation probe and the notebook at the same time, against my own one-job-at-a-time rule, and the notebook's kernel died. Running `ollama stop gemma4:12b` between stages avoids it. This may be the "memory pressure" behind the pilot's crashes that `RUNNING-v2.md` mentions (guess).
-10. **The main run takes less time than planned.** Generation took 3.5 s per trial, the correctness judge 0.74 s, and the faithfulness/relevancy judge 7.2 s per item (120 items in 14.4 min). For 700 questions × 13 conditions that is about 9 h of generation and about 5 h of judging: 2 h for correctness and about 3 h for the secondary metrics on roughly 1,500 items. `RUNNING-v2.md` estimates 14 h of judging. Given finding 6, `--no-secondary` would save those 3 h. bge-base took 37 min to embed on the CPU.
+9. **The harness keeps the judge in RAM for 30 minutes after a stage.** `arena/llm.py:65` sends `keep_alive: "30m"`. After judging, Ollama's `llama-server` held 16.9 GB of RAM, which left 2.8 GB free. In that state I also started the truncation probe and the notebook at the same time, against my own one-job-at-a-time rule, and the notebook's kernel died. Running `ollama stop gemma4:12b` between stages avoids it. This may be the "memory pressure" behind the pilot's crashes that `RUNNING.md` mentions (guess).
+10. **The main run takes less time than planned.** Generation took 3.5 s per trial, the correctness judge 0.74 s, and the faithfulness/relevancy judge 7.2 s per item (120 items in 14.4 min). For 700 questions × 13 conditions that is about 9 h of generation and about 5 h of judging: 2 h for correctness and about 3 h for the secondary metrics on roughly 1,500 items. `RUNNING.md` estimates 14 h of judging. Given finding 6, `--no-secondary` would save those 3 h. bge-base took 37 min to embed on the CPU.
 11. **One sampled question is unanswerable.** `dytzouok-q1` has the reference "The document does not provide the specific name ...". The loader only drops the exact string "The answer is not found in the document." (`datasets.py:15,68`). It is 1 of 700 and falls inside the analysed 150. MiniLM-L12's refusal on it was judged correct, which is right.
 
 ## What this trial cannot tell you
@@ -180,7 +180,7 @@ Whether the gold chunk lands at rank 1 or rank 5 makes no visible difference. Wh
 ```powershell
 powershell -File docs\research\trial-run\run.ps1               # resumes if interrupted
 $env:ARENA_DATA_DIR="data\v2-trial"
-jupyter nbconvert --to markdown --execute notebooks\analysis_v2.ipynb --output-dir docs\research\trial-run --output analysis_v2_trial
+jupyter nbconvert --to markdown --execute notebooks\analysis.ipynb --output-dir docs\research\trial-run --output analysis_trial
 python docs\research\trial-run\walkthrough.py data\v2-trial repliqa 4 > docs\research\trial-run\walkthrough.md
 python docs\research\trial-run\truncation_probe.py repliqa minilm-l12,minilm-l6 > docs\research\trial-run\truncation.md
 ```

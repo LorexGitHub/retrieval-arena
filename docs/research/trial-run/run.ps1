@@ -1,13 +1,13 @@
-# Trial run: RUNNING-v2 step 3 on a reduced roster, in data/v2-trial, sharing data/v2/cache.
+# Trial run: RUNNING step 3 on a reduced roster, in data/trial-run, sharing data/main/cache.
 # Every arena stage resumes, so rerunning this continues where it stopped.
 $ErrorActionPreference = "Stop"
 Set-Location (Resolve-Path "$PSScriptRoot\..\..\..")
 $env:ARENA_DATA_DIR = (Join-Path (Get-Location) "data\v2-trial")
-$env:ARENA_CACHE_DIR = (Join-Path (Get-Location) "data\v2\cache")
+$env:ARENA_CACHE_DIR = (Join-Path (Get-Location) "data\main\cache")
 $env:PYTHONUTF8 = "1"
 $env:PYTHONIOENCODING = "utf-8"
 $env:HF_HUB_DISABLE_SYMLINKS_WARNING = "1"
-$py = ".\.venv-v2\Scripts\python.exe"
+$py = ".\.venv\Scripts\python.exe"
 
 $steps = @(
     @("corpus", "--dataset", "repliqa"),

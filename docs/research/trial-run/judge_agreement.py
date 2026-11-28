@@ -1,6 +1,6 @@
 """How well do the judge and the cheap answer metrics agree with the human labels in annotation.csv?
 
-    python docs/research/trial-run/judge_agreement.py data/v2-trial repliqa > docs/research/trial-run/judge-agreement.md
+    python docs/research/trial-run/judge_agreement.py data/trial-run repliqa > docs/research/trial-run/judge-agreement.md
 """
 from __future__ import annotations
 

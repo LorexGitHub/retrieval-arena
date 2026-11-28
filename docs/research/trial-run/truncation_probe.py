@@ -1,10 +1,10 @@
 """Does the native max_seq_length of the small sentence-transformers models cost retrieval quality?
 
 arena/retrieve.py only lowers max_seq_length to 512, so all-MiniLM-L6/L12 and mpnet keep their
-shorter native limits although spec-v2.md:34 says 512. This re-embeds the corpus at 512 for the
+shorter native limits although spec.md:34 says 512. This re-embeds the corpus at 512 for the
 given models and compares Hit@5 / MRR@5 with the harness's own run on the same queries.
 
-    $env:ARENA_DATA_DIR="data/v2-trial"; python docs/research/trial-run/truncation_probe.py repliqa minilm-l12,minilm-l6
+    $env:ARENA_DATA_DIR="data/trial-run"; python docs/research/trial-run/truncation_probe.py repliqa minilm-l12,minilm-l6
 """
 from __future__ import annotations
 

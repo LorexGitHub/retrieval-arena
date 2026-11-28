@@ -1,6 +1,6 @@
-# Analysis v2: predictive validity of retrieval metrics
+# Analysis: predictive validity of retrieval metrics
 
-Runs the pre-registered plan (docs/spec-v2.md §9 → docs/evaluation-design.md §5) on `data/v2/<dataset>/trials.parquet`.
+Runs the pre-registered plan (docs/spec.md §9 → docs/evaluation-design.md §5) on `data/main/<dataset>/trials.parquet`.
 Run once per dataset: set `DATASET` below. Primary outcome: `judge_correct`. Everything resamples queries.
 
 
@@ -191,7 +191,7 @@ plt.tight_layout(); fig.savefig(config.DATA_DIR / DATASET / "fig_headroom.pdf")
 
 
     
-![png](analysis_v2_trial_files/analysis_v2_trial_6_0.png)
+![png](analysis_trial_files/analysis_trial_6_0.png)
     
 
 
@@ -704,7 +704,7 @@ plt.tight_layout(); fig.savefig(config.DATA_DIR / DATASET / "fig_saturation.pdf"
 
 
     
-![png](analysis_v2_trial_files/analysis_v2_trial_16_0.png)
+![png](analysis_trial_files/analysis_trial_16_0.png)
     
 
 

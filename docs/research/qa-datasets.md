@@ -1,6 +1,6 @@
 # Which ready-made English QA datasets fit the experiment?
 
-Ticket: [Which ready-made English QA datasets fit the experiment?](https://github.com/LorexGitHub/retrieval-arena/issues/3), part of the map [Map: retrieval-arena v2 thesis harness](https://github.com/LorexGitHub/retrieval-arena/issues/1). Researched 2026-09-26.
+Ticket: [Which ready-made English QA datasets fit the experiment?](https://github.com/LorexGitHub/retrieval-arena/issues/3), part of the map [Map: retrieval-arena thesis harness](https://github.com/LorexGitHub/retrieval-arena/issues/1). Researched 2026-09-26.
 
 ## Question
 

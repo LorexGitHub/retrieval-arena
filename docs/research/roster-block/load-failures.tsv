@@ -2,6 +2,6 @@ hf_id	reason
 aari1995/German_Semantic_STS_V2	no sentence-transformers config (modules.json) at 22912542b0ec7a7ef369837e28ffe6352a27afc9
 Haon-Chen/speed-embedding-7b-instruct	no sentence-transformers config (modules.json) at c167e9a8144b397622ce47b85d9edcdeecef3d3f
 DeepPavlov/rubert-base-cased	no sentence-transformers config (modules.json) at 4036cab694767a299f2b9e6492909664d9414229
-GeoGPT-Research-Project/GeoEmbedding	remote code fails to load: MistralDualModel has no attribute _update_causal_mask (transformers >=4.56,<5 of requirements-v2.txt; HPC load check 2026-10-31)
+GeoGPT-Research-Project/GeoEmbedding	remote code fails to load: MistralDualModel has no attribute _update_causal_mask (transformers >=4.56,<5 of requirements.txt; HPC load check 2026-10-31)
 GritLM/GritLM-7B	no sentence-transformers config (modules.json) at cb7f7ffb99c0c24ca2c325d798d7ef5c455d5339
 brahmairesearch/slx-v0.1	a copy of roster model all-MiniLM-L6-v2: same top-10 lists and scores on every query, linear CKA 1.000 (first HPC run, 2026-11-09)

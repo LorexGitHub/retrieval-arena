@@ -1,4 +1,4 @@
-# retrieval-arena v2 (Python 3.12). Install into a fresh venv, see docs/RUNNING-v2.md.
+# Python 3.12. Install into a fresh venv, see docs/RUNNING.md.
 --extra-index-url https://download.pytorch.org/whl/cpu
 torch>=2.6,<2.9
 transformers>=4.56,<5

@@ -5,7 +5,7 @@ of the rankings, and per generator the share of queries with the same panel verd
 between CKA and verdict agreement per generator is descriptive only. Pairs are listed in one model
 order from average-linkage clustering on 1 - CKA, which the notebook's heatmaps share.
 
-Writes data/v2/<dataset>/geometry.json
+Writes data/main/<dataset>/geometry.json
 """
 from __future__ import annotations
 

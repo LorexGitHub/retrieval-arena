@@ -1,6 +1,6 @@
 # Can Pinecone search exactly, and does the free tier fit?
 
-Ticket: [Can Pinecone search exactly, and does the free tier fit?](https://github.com/LorexGitHub/retrieval-arena/issues/5) on the map [Map: retrieval-arena v2 thesis harness](https://github.com/LorexGitHub/retrieval-arena/issues/1). Researched 2026-09-26 against Pinecone's docs, Pinecone's own publications, the langchainjs source, and the npm registry. No account was created and nothing was installed or run against Pinecone.
+Ticket: [Can Pinecone search exactly, and does the free tier fit?](https://github.com/LorexGitHub/retrieval-arena/issues/5) on the map [Map: retrieval-arena thesis harness](https://github.com/LorexGitHub/retrieval-arena/issues/1). Researched 2026-09-26 against Pinecone's docs, Pinecone's own publications, the langchainjs source, and the npm registry. No account was created and nothing was installed or run against Pinecone.
 
 ## Question
 

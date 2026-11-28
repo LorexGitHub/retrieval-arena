@@ -1,20 +1,20 @@
-# Running retrieval-arena v2
+# Running retrieval-arena
 
 Everything runs on your PC (Windows, PowerShell, inside the `retrieval-arena` folder). Every
 command **resumes** where it stopped, so you can interrupt with Ctrl+C or reboot at any time.
-The spec is [spec-v2.md](spec-v2.md).
+The spec is [spec.md](spec.md).
 
 ## 0. One-time setup (≈ 20 min)
 
 ```powershell
 cd C:\Users\David\Desktop\Development\UNI\Thesis\retrieval-arena
-py -3.12 -m venv .venv-v2
-.\.venv-v2\Scripts\Activate.ps1
-pip install -r requirements-v2.txt
-python -m pytest            # 51 tests, ~10 s, no downloads
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+python -m pytest            # ~300 tests, ~1 min, no downloads
 ```
 
-Ollama (already installed for the pilot): pull the generators and judges of `arena/config.py` once.
+Ollama: pull the generators and judges of `arena/config.py` once.
 
 ```powershell
 ollama pull nemotron-3-nano:4b; ollama pull qwen3.5:9b; ollama pull granite4.1:30b   # generators
@@ -32,7 +32,7 @@ own request (spec amendments §9 step 2; needs `corpus` first):
 
 ```powershell
 $env:OLLAMA_URL="http://<hpc-host>:11434"
-python -m arena check-models --dataset repliqa   # -> data/v2/repliqa/model_check.json
+python -m arena check-models --dataset repliqa   # -> data/main/repliqa/model_check.json
 ```
 
 Each generator answers 20 trials (10 queries under Oracle and No-Context) and each judge grades
@@ -48,7 +48,7 @@ python -m arena smoke
 ```
 
 20 RepLiQA queries, BM25 + MiniLM-L6 + bge-small, all 4+ conditions, through generation, judge
-and scoring, into `data/v2-smoke/`. The corpus vectors it computes are reused by the main run.
+and scoring, into `data/smoke/`. The corpus vectors it computes are reused by the main run.
 At the end it prints Hit@5, judge correctness and token recall per generator and condition: Oracle
 should be clearly above No-Context. If anything fails here, send me the output.
 
@@ -87,7 +87,7 @@ python -m arena score    --dataset repliqa
 
 The sample is drawn before any judge runs and needs no verdict. Raters label by
 [labelling-rule.md](labelling-rule.md), the `dev` rows first. Each fills `human_correct` in their own
-`data/v2/labels/annotation_<NAME>.csv` (the author in `annotation.csv`, with `annotate`). Nobody opens
+`data/main/labels/annotation_<NAME>.csv` (the author in `annotation.csv`, with `annotate`). Nobody opens
 `annotation_key.csv`: it holds the condition, generator and dataset of every item. `annotate --make`
 refuses to overwrite an existing sample.
 
@@ -96,16 +96,16 @@ refuses to overwrite an existing sample.
 rater unzips it and double-clicks `label.bat`, which runs the PowerShell labeller built into Windows 10
 and 11 without changing any Windows setting. It shows one item at a time (1 / 0, b = back, s = skip,
 q = quit), saves every answer at once and resumes where the rater stopped. The finished sheet is UTF-8
-with the same columns; put the returned file back into `data/v2/labels/` and `agreement` reads it. The
+with the same columns; put the returned file back into `data/main/labels/` and `agreement` reads it. The
 kit is Windows only.
 
 ```powershell
 python -m arena retest    --dataset repliqa      # judge re-scores the 150 items (test-retest)
 python -m arena agreement                        # every rater sheet against the panel, written to
-                                                 # data/v2/labels/judge_validation.json
+                                                 # data/main/labels/judge_validation.json
 ```
 
-`agreement` reads every sheet in `data/v2/labels/` and compares the panel with the human majority on the
+`agreement` reads every sheet in `data/main/labels/` and compares the panel with the human majority on the
 120 `val` items (spec amendments §3.4): Krippendorff's α of the panel and of each judge with CIs, α over
 all raters and the mean pairwise α among raters, the panel against each rater and against the author alone,
 α per generator and per dataset with a `caveat` flag, and one 2 × 2 table per generator. Its `outcome` line
@@ -126,12 +126,12 @@ follows §1.3. It also gives α for No-Context, Oracle and retriever trials apar
 python -m arena generate   --dataset repliqa
 python -m arena judge      --dataset repliqa
 python -m arena similarity --dataset repliqa
-python -m arena score      --dataset repliqa      # data/v2/repliqa/trials.parquet + manifest.json
-python -m arena geometry   --dataset repliqa      # data/v2/repliqa/geometry.json: CKA per model pair (spec amendments §6.1)
-python -m arena hybrid     --dataset repliqa      # data/v2/repliqa/hybrid.csv: Hit@k of BM25 + each model by RRF (analysis plan, 2026-11-16)
+python -m arena score      --dataset repliqa      # data/main/repliqa/trials.parquet + manifest.json
+python -m arena geometry   --dataset repliqa      # data/main/repliqa/geometry.json: CKA per model pair (spec amendments §6.1)
+python -m arena hybrid     --dataset repliqa      # data/main/repliqa/hybrid.csv: Hit@k of BM25 + each model by RRF (analysis plan, 2026-11-16)
 ```
 
-Then open `notebooks/analysis_v2.ipynb` (`jupyter lab`), leave `DATASET = "repliqa"`, run all.
+Then open `notebooks/analysis.ipynb` (`jupyter lab`), leave `DATASET = "repliqa"`, run all.
 
 ## 5. Replication: MIRAGE
 
@@ -141,7 +141,7 @@ The judge validated on RepLiQA is used as is; if time allows, annotate a smaller
 ## Where things land
 
 ```
-data/v2/<dataset>/
+data/main/<dataset>/
   corpus.jsonl, queries.jsonl, corpus_info.json
   runs/<condition>.jsonl (+ .meta.json)      top-100 ids and scores per query
   generations.jsonl, judgments.jsonl, secondary.jsonl, similarity.jsonl
@@ -149,9 +149,9 @@ data/v2/<dataset>/
   manifest.json                              versions, model digests, prompts, seeds
   hybrid.csv                                 Hit@k of BM25, each model and their RRF fusion (descriptive)
   retest.jsonl, judge_validation.json
-data/v2/labels/                              annotation.csv, annotation_key.csv, annotation_<NAME>.csv
-data/v2/cache/<dataset>/*.npy                corpus vectors per embedding model
+data/main/labels/                              annotation.csv, annotation_key.csv, annotation_<NAME>.csv
+data/main/cache/<dataset>/*.npy                corpus vectors per embedding model
 ```
 
-Keep `data/v2/` out of git except `manifest.json`, `judge_validation.json` and the final
+Keep `data/main/` out of git except `manifest.json`, `judge_validation.json` and the final
 `trials.parquet` (freeze it after the main run).

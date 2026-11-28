@@ -2,7 +2,7 @@
 condition (retrieval rank, answer, token metrics, judge verdict), and the trials where the judge and
 the token metrics disagree.
 
-    python docs/research/trial-run/walkthrough.py data/v2-trial repliqa 4 > docs/research/trial-run/walkthrough.md
+    python docs/research/trial-run/walkthrough.py data/trial-run repliqa 4 > docs/research/trial-run/walkthrough.md
 """
 from __future__ import annotations
 

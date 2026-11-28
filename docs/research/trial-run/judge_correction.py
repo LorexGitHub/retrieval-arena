@@ -2,7 +2,7 @@
 human labels (prediction-powered inference, Angelopoulos et al. 2023), plus the Rogan-Gladen correction
 from the judge's pooled sensitivity and specificity.
 
-    python docs/research/trial-run/judge_correction.py data/v2-trial repliqa > docs/research/trial-run/judge-correction.md
+    python docs/research/trial-run/judge_correction.py data/trial-run repliqa > docs/research/trial-run/judge-correction.md
 """
 from __future__ import annotations
 

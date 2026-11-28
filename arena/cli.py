@@ -285,9 +285,9 @@ def cmd_manifest(a):
 
 
 def cmd_smoke(a):
-    """End-to-end with two small embedding models, generating and judging 20 exploration queries, in data/v2-smoke."""
+    """End-to-end with two small embedding models, generating and judging 20 exploration queries, in data/smoke."""
     main_cache = config.CACHE_DIR  # share corpus vectors with the main run (same corpus hash)
-    config.DATA_DIR = config.ROOT / "data" / "v2-smoke"
+    config.DATA_DIR = config.ROOT / "data" / "smoke"
     config.CACHE_DIR = main_cache
     a.models, a.skip_bm25, a.bm25_only = "minilm-l6,bge-small", False, False
     a.query_set, a.conditions, a.limit, a.no_secondary, a.make = "exploration", None, 20, False, False
@@ -369,7 +369,7 @@ def main(argv=None):
     s.add_argument("--n-boot", type=int, default=2000, help="bootstrap draws (default: the notebook's 2,000)")
     add("status", cmd_status, "progress of a dataset")
     add("manifest", cmd_manifest, "write manifest.json")
-    s = add("smoke", cmd_smoke, "20-query end-to-end test in data/v2-smoke")
+    s = add("smoke", cmd_smoke, "20-query end-to-end test in data/smoke")
     a = p.parse_args(argv)
     try:
         practice.refuse_unless_active(is_practice)

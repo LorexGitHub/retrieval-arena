@@ -1,6 +1,6 @@
-"""Ticket 20 step 4: run notebooks/analysis_v2.ipynb end to end once per dataset and generator, on the
+"""Ticket 20 step 4: run notebooks/analysis.ipynb end to end once per dataset and generator, on the
 frozen code. The notebook is unchanged but for the values of DATASET and GENERATOR, set the way
-arena/practice.py sets them. Writes $ARENA_DATA_DIR/notebooks/analysis_v2.<dataset>.<generator>.ipynb."""
+arena/practice.py sets them. Writes $ARENA_DATA_DIR/notebooks/analysis.<dataset>.<generator>.ipynb."""
 from __future__ import annotations
 
 import re
@@ -13,11 +13,11 @@ from nbclient import NotebookClient  # noqa: E402
 
 from arena import config  # noqa: E402
 
-SRC = config.ROOT / "notebooks" / "analysis_v2.ipynb"
+SRC = config.ROOT / "notebooks" / "analysis.ipynb"
 
 
 def out_path(dataset: str, generator: str) -> Path:
-    return config.DATA_DIR / "notebooks" / f"analysis_v2.{dataset}.{generator.replace(':', '_')}.ipynb"
+    return config.DATA_DIR / "notebooks" / f"analysis.{dataset}.{generator.replace(':', '_')}.ipynb"
 
 
 def run(dataset: str, generator: str) -> Path:

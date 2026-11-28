@@ -1,6 +1,6 @@
 # Which statistics fit trials nested in queries?
 
-Research ticket: [LorexGitHub/retrieval-arena#9](https://github.com/LorexGitHub/retrieval-arena/issues/9) · map: "Map: retrieval-arena v2 thesis harness"
+Research ticket: [LorexGitHub/retrieval-arena#9](https://github.com/LorexGitHub/retrieval-arena/issues/9) · map: "Map: retrieval-arena thesis harness"
 
 ## Question
 

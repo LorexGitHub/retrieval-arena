@@ -1,4 +1,4 @@
-"""Output checks of the HPC stages and tickets 17-20. Reads data/v2 through arena.config (ARENA_DATA_DIR)
+"""Output checks of the HPC stages and tickets 17-20. Reads data/main through arena.config (ARENA_DATA_DIR)
 and never writes. Exit 0 if every check passes, 1 otherwise; one line per check.
 
     python hpc/check_outputs.py corpus     --dataset repliqa
@@ -250,7 +250,7 @@ def ticket_20() -> None:
         check_geometry(d)
     for d in DATASETS:
         for g in config.GENERATORS:
-            nb = config.DATA_DIR / "notebooks" / f"analysis_v2.{d}.{g.replace(':', '_')}.ipynb"
+            nb = config.DATA_DIR / "notebooks" / f"analysis.{d}.{g.replace(':', '_')}.ipynb"
             report(nb.exists(), f"the notebook ran end to end for {d} and {g}")
 
 

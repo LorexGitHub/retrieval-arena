@@ -1,6 +1,6 @@
 # Amendments to the specification, October 2026
 
-Status: **draft 2026-10-16**, for review. Amends [spec-v2.md](spec-v2.md). Terms follow
+Status: **draft 2026-10-16**, for review. Amends [spec.md](spec.md). Terms follow
 [CONTEXT.md](../CONTEXT.md). The reasons behind each amendment are in
 [research/professor-feedback.md](research/professor-feedback.md), one section per suggestion of
 the professor, numbered as here. "Board step N" means a row of the pre-run checklist in
@@ -136,7 +136,7 @@ This replaces board step 13 (one second-family judge on 210 items).
 **Checks.**
 - A table test of `panel_verdict` over every combination of 0, 1 and invalid for three judges.
 - A pipeline test with three fake judges, one of which returns text that cannot be parsed.
-- With `JUDGES = ("gemma4:12b",)`, `agreement` on `data/v2-trial` still reports val κ 0.873
+- With `JUDGES = ("gemma4:12b",)`, `agreement` on `data/trial-run` still reports val κ 0.873
   [0.772, 0.949].
 
 ## 2. How do the three generators run?
@@ -296,7 +296,7 @@ Every CI is a query bootstrap, as in `agreement` today.
 | `arena/cli.py` | `annotate --sheet NAME` (default `annotation.csv`), `annotate --make-rater NAME` |
 | `docs/labelling-rule.md` | new: the one-page sheet for raters (§3.3) |
 | `rater-kit/label.bat`, `rater-kit/label.ps1` | new: the terminal labeller raters run on Windows without Python (§3.3) |
-| `docs/RUNNING-v2.md` | the labelling line points to `labelling-rule.md` |
+| `docs/RUNNING.md` | the labelling line points to `labelling-rule.md` |
 | `CONTEXT.md` | new term **Human majority**: the label most human raters gave on a trial; the reference for judge validation |
 
 **Checks.**
