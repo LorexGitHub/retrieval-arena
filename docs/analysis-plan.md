@@ -250,7 +250,7 @@ David decided these before the tag, on points the earlier plans left open or con
 Block 2 had no place the guard allowed: its models must be in the frozen `config.py`, and adding them
 after the stopping rule would move the tag after confirmation verdicts exist (practice report Q1).
 David decided to draw block 2 now, before ticket 19 gives any confirmation verdict, and to move the
-tag `prereg-analysis` from `89067a1` to the commit that adds it. This is a deviation from the frozen code and is
+tag `prereg-analysis` from `c303506` to the commit that adds it. This is a deviation from the frozen code and is
 listed as one in the appendix. It changes no analysis: `stats.py` is untouched, block 2 still runs
 only if the stopping rule says so, and it enters `trials.parquet` (block 2) and the embedding-space
 figures, as before.
@@ -567,30 +567,30 @@ already read as better.
 
 ## 2026-11-12: the tag moves to the code of tickets 21 to 23
 
-`prereg-analysis` moved from `312b462` to `6bbc408` on 2026-11-12, before any confirmation query has
+`prereg-analysis` moved from `948ac1b` to `d2dbf4c` on 2026-11-12, before any confirmation query has
 a verdict. Between the two, four frozen files changed, each under a decision recorded above:
 `stats.py` (sub-question 2 by fixed effects, ticket 23, 2026-11-10; every block in every analysis,
 Hit@1 and Hit@3, the stability check, ticket 22, 2026-11-06), `annotate.py` (Krippendorff's α,
 ticket 21, 2026-10-31; No-Context weighted four times and agreement per kind of trial, 2026-11-12),
 `config.py` (`slx-v0.1` replaced, the cutoffs, block 2 in the roster) and `geometry.py` (the
-duplicate guard, 2026-11-10). `prereg.require_frozen()` passes at `6bbc408`. The appendix lists the
+duplicate guard, 2026-11-10). `prereg.require_frozen()` passes at `d2dbf4c`. The appendix lists the
 move with the earlier ones.
 
 
 ## 2026-11-12: the tag moves to the code of ticket 24
 
-`prereg-analysis` moved from `6bbc408` to `e6e7b32` on 2026-11-12, before any confirmation query has
+`prereg-analysis` moved from `d2dbf4c` to `2d39834` on 2026-11-12, before any confirmation query has
 a verdict. Between the two, `config.py` (1,000 queries, the judges in the order they are asked) and
 `judge.py` (`settled`, the panel without the last judge where it is not needed) changed under the
 decision of 2026-11-06 recorded above, and `stats.py` changed only in its docstring's query counts.
-`prereg.require_frozen()` passes at `e6e7b32`. The appendix lists the move with the earlier ones.
+`prereg.require_frozen()` passes at `2d39834`. The appendix lists the move with the earlier ones.
 
 ## 2026-11-16: the tag moves to the code of ticket 25
 
-`prereg-analysis` moved from `e6e7b32` to `8c1b146` on 2026-11-16, before any confirmation query has
+`prereg-analysis` moved from `2d39834` to `5714b66` on 2026-11-16, before any confirmation query has
 a verdict. Between the two, only `stats.py` changed among the frozen files: `metric_comparison` gained
 the *worse* verdict under the decision of 2026-11-16 recorded above. `prereg.require_frozen()` passes
-at `8c1b146`. The appendix lists the move with the earlier ones.
+at `5714b66`. The appendix lists the move with the earlier ones.
 
 ## Decision taken 2026-11-16: hybrid retrieval as a descriptive table, outside the plan
 
