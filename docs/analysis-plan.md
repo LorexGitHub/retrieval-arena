@@ -614,7 +614,8 @@ of BM25, the model alone and the fused ranking (`arena/hybrid.py`, written to `h
 
 ## 2026-11-28: the tag moves to the margin parameter and the renamed paths
 
-`prereg-analysis` moves from `5714b66` on 2026-11-28, before any confirmation query has a verdict.
+`prereg-analysis` moved from `5714b66` to `fff3630` on 2026-11-28, before any confirmation query
+has a verdict.
 Between the two, six frozen files changed, and none of the changes alters an estimate.
 
 - **`stats.py`** (`36da4c3`, 2026-11-25). `metric_comparison` takes the equivalence margin as a
@@ -625,4 +626,4 @@ Between the two, six frozen files changed, and none of the changes alters an est
   names, and the default of `config.DATA_DIR` is `data/main`. The HPC run sets `ARENA_DATA_DIR`, so
   the default does not reach it.
 
-`prereg.require_frozen()` passes at the new tag. The appendix lists the move with the earlier ones.
+`prereg.require_frozen()` passes at `fff3630`. The appendix lists the move with the earlier ones.
