@@ -117,7 +117,7 @@ Two caveats apply to the Gemini free tier and to cached input. First, Gemini's f
 
 - **University GPU access does not look like a must.** Roughly 2–3 days of local compute fits a 2–3-month plan comfortably, and hosted spot-runs cost under $30. It becomes useful only for a judge larger than ~14B dense or for many full reruns.
 - Surprise: AMD's Windows HIP SDK 7.2 page marks *all* listed RDNA2 cards (including RX 6800/6900) ❌. The page itself says it is "legacy documentation", and I did not check the newer ROCm-on-Windows docs.
-- Surprise: the model landscape moved past my training data. Current options include Gemma 4, Qwen3.5/3.6/3.8, Granite 4.2 and others ([Ollama library](https://ollama.com/library?sort=newest)). Only Gemma 4 and Qwen3.5 were checked here.
+- Surprise: the available models changed since I last looked. Current options include Gemma 4, Qwen3.5/3.6/3.8, Granite 4.2 and others ([Ollama library](https://ollama.com/library?sort=newest)). Only Gemma 4 and Qwen3.5 were checked here.
 - Unverified:
   - Whether Ollama can disable prompt-cache reuse.
   - Whether the win-rocm llama.cpp build actually runs on gfx1031.

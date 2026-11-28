@@ -240,7 +240,7 @@ Queries for δ = 0.05 (computed): 505 / 696 unadjusted, 856 / 1,181 for 10 plann
 
 ## Open questions and surprises
 
-- **Surprise: a stronger retriever's own hard negatives can hurt answers** [jin-iclr25], [ragchecker]. For this thesis that is the predictive-validity question itself, not a design flaw.
+- **Surprise: a stronger retriever's own hard negatives can hurt answers** [jin-iclr25], [ragchecker]. For this thesis that is the predictive-validity question itself.
 - **Surprise: MTEB Arena cannot be cited as a validated method.** It has no paper; only an unavailable Space and a vote dump remain.
 - **Surprise: ~500 queries resolve 0.05 only without correction** (computed). This qualifies the ~500-query floor in [pilot.md](pilot.md).
 - **Open:** σ_d comes from token recall, a stand-in generator and 50 queries. The judge's scale will change it.

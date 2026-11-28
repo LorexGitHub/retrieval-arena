@@ -147,7 +147,7 @@ Tian et al.'s "utility" is the nearest prior normalisation. It measures gain rel
   - No reviewed study correlated retrieval metrics with Faithfulness, so that part is new.
 - **How is the judge validated?**
   - None of the reviewed judges was validated against humans. BERGEN compared its judge with GPT-4. UDCG compared Claude's relevance labels with Llama-3.3-70B (kappa 0.85). BES4RAG validated only its question generation (r = 0.78 to 0.90).
-  - The 50 to 100 human-annotated answers are a genuine contribution. Stratify them by condition so agreement is known separately for No-Context, Oracle and the retriever conditions, since No-Context answers are where string metrics fail.
+  - The 50 to 100 human-annotated answers are a contribution of their own. Stratify them by condition so agreement is known separately for No-Context, Oracle and the retriever conditions, since No-Context answers are where string metrics fail.
 - **What is the analysis plan?**
   - *Expected effect size:* expect small pooled effects. A Kendall tau of about 0.2 means about 5% explained variance, which is consistent with prior work and not a failure.
   - *Two levels:* report pooled trial-level correlations and within-query ones. UDCG's within-query design gives about 0.5 to 0.74, eRAG's across-query design about 0.2; query difficulty and generator prior knowledge dilute the pooled figure. Query fixed or random effects achieve the within-query view.

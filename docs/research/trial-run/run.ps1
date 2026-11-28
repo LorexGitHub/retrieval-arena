@@ -2,7 +2,7 @@
 # Every arena stage resumes, so rerunning this continues where it stopped.
 $ErrorActionPreference = "Stop"
 Set-Location (Resolve-Path "$PSScriptRoot\..\..\..")
-$env:ARENA_DATA_DIR = (Join-Path (Get-Location) "data\v2-trial")
+$env:ARENA_DATA_DIR = (Join-Path (Get-Location) "data\trial-run")
 $env:ARENA_CACHE_DIR = (Join-Path (Get-Location) "data\main\cache")
 $env:PYTHONUTF8 = "1"
 $env:PYTHONIOENCODING = "utf-8"

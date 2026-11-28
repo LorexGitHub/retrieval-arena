@@ -1,4 +1,4 @@
-# Judge and answer metrics against human labels: v2-trial/repliqa
+# Judge and answer metrics against human labels: trial-run/repliqa
 
 150 labelled trials (30 dev, 120 val), one trial per query per set, stratified across 7 conditions. Humans marked 61.3% correct; the judge 66.0%.
 

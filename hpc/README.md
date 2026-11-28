@@ -43,7 +43,7 @@ tested on the HPC cluster from 2026-10-23 to 2026-10-29. The last section record
    | internet | `COMPUTE_HAS_INTERNET=1` only if huggingface.co answered from the compute node |
 
 4. **Install** on the login node: `bash hpc/install.sh`. It ends with the test suite on the cluster's
-   Python. If the login node has no internet either, stop here: the models must then come in by
+   Python. If the login node has no internet either, stop here. The models must then come in by
    `rsync` from the PC, and `prefetch.sh` needs a rewrite.
 5. **Probe again** if the first probe could not fetch Ollama. The section "Ollama as a user process"
    must show `ollama serve` answering and the GPU found in the serve log.

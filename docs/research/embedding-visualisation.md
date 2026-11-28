@@ -12,7 +12,7 @@ Is that feasible, is it honest, and what should the 0.5–1 page for this item h
 
 ## Answer
 
-- **The 3D scene is feasible but it lies about the one thing David wants to read from it.** On the cached RepLiQA vectors, the first three principal components keep 13–15 % of the variance. Only 8–10 % of each chunk's ten nearest cosine neighbours are still among its ten nearest in the 3D picture (measured, see Finding 3). Non-linear methods do better locally, but no method keeps all distances.
+- **The 3D scene is feasible but it distorts the one thing David wants to read from it.** On the cached RepLiQA vectors, the first three principal components keep 13–15 % of the variance. Only 8–10 % of each chunk's ten nearest cosine neighbours are still among its ten nearest in the 3D picture (measured, see Finding 3). Non-linear methods do better locally, but no method keeps all distances.
 - **3D adds little over 2D for reading projections.** A coding study of 816 scatterplots found interactive 3D "rarely helps but often hurts" ([Sedlmair et al. 2013][sedlmair]). A later study with metrics and users found 3D projections "bring only limited added-value" over 2D ([Tian et al. 2021][tian]).
 - **David's real question has an exact answer without any projection.** For each query and embedding model, take the cosine score of the best gold chunk minus the score of the best non-gold chunk. Plot that margin against the verdict. Recent work finds that score-distribution signals such as the gap between scores predict downstream answer success, while raw score magnitude often does not ([Holdcroft et al., EMNLP 2026][mirage]).
 - **Raw cosine values cannot be compared across embedding models.** On the cache, two random RepLiQA chunks have a mean cosine of 0.54 under bge-base and 0.17 under minilm-l6 (measured). Margins must be standardised per model or replaced by ranks.
@@ -131,7 +131,7 @@ Is that feasible, is it honest, and what should the 0.5–1 page for this item h
 - It keeps his picture. The pie shows query, gold and other chunks with the distance to the query exact, which no 2D or 3D projection can promise (Finding 3: under a tenth of true neighbourhoods survive a 3D PCA). The 3D version goes into the supplement, where interaction is possible; the printed page stays 2D, as the VIS evidence advises ([Sedlmair et al.][sedlmair], [Tian et al.][tian]).
 - It ties the item to the thesis's main question. Score gaps, not raw scores, are what recent work finds predictive of answer success ([Holdcroft et al.][mirage]), and the nearest distractor matters to the generator ([Cuconasu et al.][cuconasu]).
 - It fits the budget. Most inputs are on disk; only queries with gold chunks below rank 100 need re-encoding. One figure, 0.75–1 page.
-- Path D is already built, so keep `geometry.json` and give CKA one sentence or an appendix table rather than a figure. Path A should be dropped: its cost buys a picture whose central reading, closeness to the query, is the thing it distorts.
+- Path D is already built, so keep `geometry.json` and give CKA one sentence or an appendix table rather than a figure. Drop path A. Its cost buys a picture whose central reading, closeness to the query, is what the projection distorts.
 
 ## Not verified from a primary source
 

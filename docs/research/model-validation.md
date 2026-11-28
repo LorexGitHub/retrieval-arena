@@ -1,6 +1,6 @@
 # How do papers validate embedding models and RAG pipelines, on which datasets, and can synthetic data stand in?
 
-No ticket; requested in chat. Researched 2026-10-03 against the papers themselves (arXiv abs/HTML/PDF, ACL Anthology PDFs, NeurIPS proceedings PDFs), Hugging Face model and dataset cards, the official MTEB repository and the MTEB maintainers' RTEB post. Labels in square brackets point to the Sources list at the end.
+No ticket. Researched 2026-10-03 against the papers themselves (arXiv abs/HTML/PDF, ACL Anthology PDFs, NeurIPS proceedings PDFs), Hugging Face model and dataset cards, the official MTEB repository and the MTEB maintainers' RTEB post. Labels in square brackets point to the Sources list at the end.
 
 ## Question
 

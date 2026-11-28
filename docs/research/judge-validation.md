@@ -147,7 +147,7 @@ So the judge is clearly too lenient on 2 items: it accepts a partial or differen
 ## Reproduce
 
 ```powershell
-$env:ARENA_DATA_DIR = "data\v2-trial"
+$env:ARENA_DATA_DIR = "data\trial-run"
 python -m arena agreement --dataset repliqa             # kappa, CI, confusion, test-retest (spec §7)
-python docs\research\trial-run\judge_agreement.py data\v2-trial repliqa > docs\research\trial-run\judge-agreement.md
+python docs\research\trial-run\judge_agreement.py data\trial-run repliqa > docs\research\trial-run\judge-agreement.md
 ```

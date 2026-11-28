@@ -1,7 +1,7 @@
 # Running retrieval-arena
 
 Everything runs on your PC (Windows, PowerShell, inside the `retrieval-arena` folder). Every
-command **resumes** where it stopped, so you can interrupt with Ctrl+C or reboot at any time.
+command resumes where it stopped, so you can interrupt with Ctrl+C or reboot at any time.
 The spec is [spec.md](spec.md).
 
 ## 0. One-time setup (≈ 20 min)
@@ -61,8 +61,8 @@ python -m arena status   --dataset repliqa
 ```
 
 Embedding runs on the CPU: minutes for the small models, ~1 h for bge-base, a few hours each for
-bge-large, nomic and Qwen3. Progress and ETA are printed. **Don't run generation at the same
-time** (the pilot's server crashes came from memory pressure).
+bge-large, nomic and Qwen3. Progress and ETA are printed. Don't run generation at the same
+time (the pilot's server crashes came from memory pressure).
 
 If Qwen3-Embedding is unusably slow (ETA of many hours per thousand chunks) or fails, stop it and
 run the spec's fallback instead:
@@ -73,7 +73,7 @@ python -m arena retrieve --dataset repliqa --models gte-base --skip-bm25
 
 ## 3. Exploration set (150 queries) + judge validation (≈ 4 h compute + your annotation time)
 
-This validates the judge **before** spending ~14 h on judging.
+This validates the judge before spending ~14 h on judging.
 
 ```powershell
 python -m arena generate --dataset repliqa --set exploration   # every generator
@@ -88,7 +88,7 @@ python -m arena score    --dataset repliqa
 The sample is drawn before any judge runs and needs no verdict. Raters label by
 [labelling-rule.md](labelling-rule.md), the `dev` rows first. Each fills `human_correct` in their own
 `data/main/labels/annotation_<NAME>.csv` (the author in `annotation.csv`, with `annotate`). Nobody opens
-`annotation_key.csv`: it holds the condition, generator and dataset of every item. `annotate --make`
+`annotation_key.csv`. It holds the condition, generator and dataset of every item. `annotate --make`
 refuses to overwrite an existing sample.
 
 **Handing out a sheet.** Raters need no Python. Zip one folder per rater with `rater-kit/label.bat`,

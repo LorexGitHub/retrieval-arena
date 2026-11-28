@@ -27,7 +27,7 @@ Each model is then validated in three ways:
 
 All of this only means something if the judge agrees with a human. That check, Cohen's κ ≥ 0.667 on 120 hand-labelled trials, is prepared but needs your labels.
 
-On this trial, Hit@5 predicts answer correctness best (r = 0.825). BM25 scores highest of the retrievers: 0.913 correct against 0.800 for the best embedding model. That is a point estimate only, because the pairwise test covers embedding models, not BM25. A BM25 lead on RepLiQA is expected: its question writers were told to use proper nouns and specific details ([model-validation.md](model-validation.md)). bge-small and bge-base cannot be told apart. MiniLM-L12 comes last. That follows from the documented choice to run each model at its own max length, which is 128 tokens for MiniLM-L12, against 250-word chunks. Re-embedded at 512 tokens, its Hit@5 over all 700 sampled questions rises from 0.494 to 0.730 (finding 1).
+On this trial, Hit@5 predicts answer correctness best (r = 0.825). BM25 scores highest of the retrievers, with 0.913 correct against 0.800 for the best embedding model. That is a point estimate only, because the pairwise test covers embedding models, not BM25. A BM25 lead on RepLiQA is expected: its question writers were told to use proper nouns and specific details ([model-validation.md](model-validation.md)). bge-small and bge-base cannot be told apart. MiniLM-L12 comes last. That follows from the documented choice to run each model at its own max length, which is 128 tokens for MiniLM-L12, against 250-word chunks. Re-embedded at 512 tokens, its Hit@5 over all 700 sampled questions rises from 0.494 to 0.730 (finding 1).
 
 ## How a model is graded, step by step
 
@@ -134,11 +134,11 @@ Hit@5 explains more variance than MRR@5 (ΔR² 0.210 [0.151, 0.268]) and nDCG@5 
 | trials | 430 | 74 | 32 | 26 | 22 | 166 |
 | correct (question-adjusted) | 0.867 | 0.909 | 0.887 | 0.888 | 0.858 | 0.312 |
 
-Whether the gold chunk lands at rank 1 or rank 5 makes no visible difference. What matters is whether it is in the top 5 at all. That is why Hit beats MRR and nDCG: the generator reads all 5 chunks, so a metric that rewards rank 1 over rank 4 measures something the answer does not depend on.
+Whether the gold chunk lands at rank 1 or rank 5 makes no visible difference. What matters is whether it is in the top 5 at all. That is why Hit beats MRR and nDCG. The generator reads all 5 chunks, so a metric that rewards rank 1 over rank 4 measures something the answer does not depend on.
 
 ### 8. The judge itself is validated
 
-- **Agreement with a human.** `annotate --make` drew 30 dev and 120 val trials, stratified across conditions and blind to condition and verdict. They are in `data/trial-run/repliqa/annotation.csv`. `agreement` computes Cohen's κ on val against the 0.667 floor. Only you can label it, so κ is not computed here.
+- **Agreement with a human.** `annotate --make` drew 30 dev and 120 val trials, stratified across conditions and blind to condition and verdict. They are in `data/trial-run/repliqa/annotation.csv`. `agreement` computes Cohen's κ on val against the 0.667 floor. Only I can label it, so κ is not computed here.
 - **Test-retest.** The judge re-scored the 150 items and agreed with itself on 150 of 150 (`test_retest_identical 1.0`).
 
 **Why.** Everything above rests on the judge's verdicts. If the judge disagrees with a human, every headroom share and correlation inherits that error.
@@ -152,7 +152,7 @@ Whether the gold chunk lands at rank 1 or rank 5 makes no visible difference. Wh
    | minilm-l12 | 0.494 | **0.730** | 0.387 | 0.578 |
    | minilm-l6 | 0.713 | **0.746** | 0.555 | 0.589 |
 
-   So the trial ranks partly measure chunk length against max length, not only embedding quality. This is retrieval only; I did not rerun generation at 512. mpnet ships with 384 tokens and would be cut too; I did not measure it. This is a methodology call for you. I kept the documented behaviour, each model at its own length, so `develop` is unchanged and the trial numbers above use it. In that case the thesis should report the truncation as part of what choosing a model means with 250-word chunks. The alternative is on branch `option/max-length-512` (commit c341064, test first): every model at 512 and a new cache key. To switch, merge that branch.
+   So the trial ranks partly measure chunk length against max length, not only embedding quality. This is retrieval only; I did not rerun generation at 512. mpnet ships with 384 tokens and would be cut too; I did not measure it. This is a methodology call. I kept the documented behaviour, each model at its own length, so `develop` is unchanged and the trial numbers above use it. In that case the thesis should report the truncation as part of what choosing a model means with 250-word chunks. The alternative is on branch `option/max-length-512` (commit c341064, test first): every model at 512 and a new cache key. To switch, merge that branch.
 2. **The vector cache key does not record the real max length.** `EmbeddingSpec.fingerprint()` always writes `len=512` (`config.py:46`), even for MiniLM-L12 at 128. That is harmless while the truncation rule stays as it is. Any change to it would silently reuse the old vectors in `data/main/cache/`. The option branch changes the key to `max_len=512`. I checked that its MiniLM-L12 key differs from the cached file in `data/main/cache/repliqa/`. The cost is recomputing every cached model once, including bge-base (37 min). The key still comes from the constant rather than the loaded model, and no test covers it.
 3. **The abstention flag missed almost every refusal.** When retrieval misses, qwen3.5 answers "The provided text does not mention ...". `ABSTAIN_RE` does not match that, so `abstained` read 0.000 to 0.020 per condition. With the fix on branch `fix/abstention-regex` (commit 0ed8889, test first), the rates are 4% (BM25), 11 to 14% (bge), 18% (MiniLM-L6) and 39% (MiniLM-L12). 73% of retrieval misses end in a refusal rather than a guess. The fixed rule flags 132 answers, 124 of them new. 4 of the new ones were judged correct. 3 are hedged answers that still contain the answer ("does not mention X; it only states ..."). The fourth is a correct refusal of the unanswerable question in finding 11. The test cases are modelled on the outputs I saw, so other refusal wordings may still slip through. The judge verdicts never depended on this flag.
 4. **No-Context gets 22.7% right on a "fictional" dataset.** I read all 34 of those answers. Most are guessable generic answers ("Email", "Millennials and Gen Z", "IRS standard mileage rates", "Hickory"). About 8 look too generous to me:
@@ -169,7 +169,7 @@ Whether the gold chunk lands at rank 1 or rank 5 makes no visible difference. Wh
 10. **The main run takes less time than planned.** Generation took 3.5 s per trial, the correctness judge 0.74 s, and the faithfulness/relevancy judge 7.2 s per item (120 items in 14.4 min). For 700 questions × 13 conditions that is about 9 h of generation and about 5 h of judging: 2 h for correctness and about 3 h for the secondary metrics on roughly 1,500 items. `RUNNING.md` estimates 14 h of judging. Given finding 6, `--no-secondary` would save those 3 h. bge-base took 37 min to embed on the CPU.
 11. **One sampled question is unanswerable.** `dytzouok-q1` has the reference "The document does not provide the specific name ...". The loader only drops the exact string "The answer is not found in the document." (`datasets.py:15,68`). It is 1 of 700 and falls inside the analysed 150. MiniLM-L12's refusal on it was judged correct, which is right.
 
-## What this trial cannot tell you
+## What this trial cannot show
 
 - Whether the judge agrees with a human. Label `annotation.csv`, then run `arena agreement`.
 - Anything about the other 5 roster models or about MIRAGE.
@@ -179,8 +179,8 @@ Whether the gold chunk lands at rank 1 or rank 5 makes no visible difference. Wh
 
 ```powershell
 powershell -File docs\research\trial-run\run.ps1               # resumes if interrupted
-$env:ARENA_DATA_DIR="data\v2-trial"
+$env:ARENA_DATA_DIR="data\trial-run"
 jupyter nbconvert --to markdown --execute notebooks\analysis.ipynb --output-dir docs\research\trial-run --output analysis_trial
-python docs\research\trial-run\walkthrough.py data\v2-trial repliqa 4 > docs\research\trial-run\walkthrough.md
+python docs\research\trial-run\walkthrough.py data\trial-run repliqa 4 > docs\research\trial-run\walkthrough.md
 python docs\research\trial-run\truncation_probe.py repliqa minilm-l12,minilm-l6 > docs\research\trial-run\truncation.md
 ```

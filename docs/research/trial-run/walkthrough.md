@@ -1,4 +1,4 @@
-# Walkthrough: v2-trial/repliqa
+# Walkthrough: trial-run/repliqa
 
 1050 trials, 150 queries, 7 conditions. Judge status: {'ok': 1050}.
 

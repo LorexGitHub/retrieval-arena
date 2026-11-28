@@ -1,4 +1,4 @@
-# Judge-only vs corrected correctness: v2-trial/repliqa
+# Judge-only vs corrected correctness: trial-run/repliqa
 
 Pooled over 150 labelled trials: judge sensitivity 0.978, specificity 0.845. Intervals are normal-approximation 95% CIs.
 
