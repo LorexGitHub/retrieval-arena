@@ -307,6 +307,8 @@ def cmd_smoke(a):
 
 
 def main(argv=None):
+    for stream in (sys.stdout, sys.stderr):  # a Windows console's code page cannot print the help's arrows
+        stream.reconfigure(errors="replace")
     pre = argparse.ArgumentParser(add_help=False)
     pre.add_argument("--practice", action="store_true")
     is_practice = pre.parse_known_args(argv)[0].practice
