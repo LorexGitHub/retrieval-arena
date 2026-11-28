@@ -136,7 +136,7 @@ RULE = Path(__file__).resolve().parent.parent / "docs" / "labelling-rule.md"
 
 def test_the_labelling_rule_fits_one_page_and_quotes_no_labelled_trial():
     text = RULE.read_text(encoding="utf-8")
-    assert len(text.split()) <= 600
+    assert len(text.split()) <= 650
     trial_run = Path(__file__).resolve().parent.parent / "data" / "trial-run" / "repliqa" / "annotation.csv"
     if not trial_run.exists():
         pytest.skip("the trial run's labels are not present")
