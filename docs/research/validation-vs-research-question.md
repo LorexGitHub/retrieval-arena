@@ -1,6 +1,6 @@
 # How does the harness validate embedding models, and how does that answer the thesis question?
 
-Researched 2026-10-07 on branch `develop` (commit ef03b05). Sources are the exposé PDF in the thesis folder, the `arena/` package, `notebooks/analysis.ipynb`, and the docs under `docs/`. The central claims were spot-checked against the source. Nothing was run except an in-memory rebuild of the RepLiQA gold labels.
+Researched 2026-10-07 on branch `develop` (commit 32dfaf8). Sources are the exposé PDF in the thesis folder, the `arena/` package, `notebooks/analysis.ipynb`, and the docs under `docs/`. The central claims were spot-checked against the source. Nothing was run except an in-memory rebuild of the RepLiQA gold labels.
 
 ## Question
 

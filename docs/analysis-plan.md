@@ -250,7 +250,7 @@ David decided these before the tag, on points the earlier plans left open or con
 Block 2 had no place the guard allowed: its models must be in the frozen `config.py`, and adding them
 after the stopping rule would move the tag after confirmation verdicts exist (practice report Q1).
 David decided to draw block 2 now, before ticket 19 gives any confirmation verdict, and to move the
-tag `prereg-analysis` from `c303506` to the commit that adds it. This is a deviation from the frozen code and is
+tag `prereg-analysis` from `d7819b8` to the commit that adds it. This is a deviation from the frozen code and is
 listed as one in the appendix. It changes no analysis: `stats.py` is untouched, block 2 still runs
 only if the stopping rule says so, and it enters `trials.parquet` (block 2) and the embedding-space
 figures, as before.
@@ -567,30 +567,30 @@ already read as better.
 
 ## 2026-11-12: the tag moves to the code of tickets 21 to 23
 
-`prereg-analysis` moved from `948ac1b` to `d2dbf4c` on 2026-11-12, before any confirmation query has
+`prereg-analysis` moved from `5f48465` to `6e97674` on 2026-11-12, before any confirmation query has
 a verdict. Between the two, four frozen files changed, each under a decision recorded above:
 `stats.py` (sub-question 2 by fixed effects, ticket 23, 2026-11-10; every block in every analysis,
 Hit@1 and Hit@3, the stability check, ticket 22, 2026-11-06), `annotate.py` (Krippendorff's α,
 ticket 21, 2026-10-31; No-Context weighted four times and agreement per kind of trial, 2026-11-12),
 `config.py` (`slx-v0.1` replaced, the cutoffs, block 2 in the roster) and `geometry.py` (the
-duplicate guard, 2026-11-10). `prereg.require_frozen()` passes at `d2dbf4c`. The appendix lists the
+duplicate guard, 2026-11-10). `prereg.require_frozen()` passes at `6e97674`. The appendix lists the
 move with the earlier ones.
 
 
 ## 2026-11-12: the tag moves to the code of ticket 24
 
-`prereg-analysis` moved from `d2dbf4c` to `2d39834` on 2026-11-12, before any confirmation query has
+`prereg-analysis` moved from `6e97674` to `33a7be9` on 2026-11-12, before any confirmation query has
 a verdict. Between the two, `config.py` (1,000 queries, the judges in the order they are asked) and
 `judge.py` (`settled`, the panel without the last judge where it is not needed) changed under the
 decision of 2026-11-06 recorded above, and `stats.py` changed only in its docstring's query counts.
-`prereg.require_frozen()` passes at `2d39834`. The appendix lists the move with the earlier ones.
+`prereg.require_frozen()` passes at `33a7be9`. The appendix lists the move with the earlier ones.
 
 ## 2026-11-16: the tag moves to the code of ticket 25
 
-`prereg-analysis` moved from `2d39834` to `5714b66` on 2026-11-16, before any confirmation query has
+`prereg-analysis` moved from `33a7be9` to `f229c48` on 2026-11-16, before any confirmation query has
 a verdict. Between the two, only `stats.py` changed among the frozen files: `metric_comparison` gained
 the *worse* verdict under the decision of 2026-11-16 recorded above. `prereg.require_frozen()` passes
-at `5714b66`. The appendix lists the move with the earlier ones.
+at `f229c48`. The appendix lists the move with the earlier ones.
 
 ## Decision taken 2026-11-16: hybrid retrieval as a descriptive table, outside the plan
 
@@ -614,19 +614,19 @@ of BM25, the model alone and the fused ranking (`arena/hybrid.py`, written to `h
 
 ## 2026-11-28: the tag moves to the margin parameter and the renamed paths
 
-`prereg-analysis` moved from `5714b66` to `fff3630` on 2026-11-28, before any confirmation query
+`prereg-analysis` moved from `f229c48` to `d799c20` on 2026-11-28, before any confirmation query
 has a verdict.
 Between the two, six frozen files changed, and none of the changes alters an estimate.
 
-- **`stats.py`** (`36da4c3`, 2026-11-25). `metric_comparison` takes the equivalence margin as a
+- **`stats.py`** (`e98d4ca`, 2026-11-25). `metric_comparison` takes the equivalence margin as a
   parameter. Its default stays `AUC_MARGIN` = 0.02, so every pre-registered verdict is unchanged.
   The parameter only lets the appendix repeat the verdicts at 0.01 and 0.03, as thesis 3.6 says.
-- **`config.py`, `datasets.py`, `geometry.py`, `judge.py` and `annotate.py`** (`4a860f6`,
+- **`config.py`, `datasets.py`, `geometry.py`, `judge.py` and `annotate.py`** (`c5ae6af`,
   2026-11-28). Docstrings name `docs/spec.md` and `data/main/` instead of the old file and folder
   names, and the default of `config.DATA_DIR` is `data/main`. The HPC run sets `ARENA_DATA_DIR`, so
   the default does not reach it.
 
-`prereg.require_frozen()` passes at `fff3630`. The appendix lists the move with the earlier ones.
+`prereg.require_frozen()` passes at `d799c20`. The appendix lists the move with the earlier ones.
 
 ## Decision taken 2026-11-29: the raters labelled without the calibration step
 

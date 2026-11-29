@@ -1,7 +1,7 @@
 # What does the first full HPC run show?
 
 Ran on the HPC cluster from 2026-10-31 to 2026-11-09 (`hpc/run.sh`, tickets 17–20), on branch
-`research/trial-run` at commit `a8a474b`. It is the **test run**: the full pipeline with the author's
+`research/trial-run` at commit `bcd9075`. It is the **test run**: the full pipeline with the author's
 150 trial-run labels as a provisional label sample (`hpc/use_trial_labels.py`). The main run follows
 with the design of 2026-11-06 and the raters' labels, so no number here goes into the thesis text.
 Its purpose is to show that the pipeline runs end to end, that every section of chapter 4 can be fed
