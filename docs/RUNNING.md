@@ -7,7 +7,7 @@ The spec is [spec.md](spec.md).
 ## 0. One-time setup (≈ 20 min)
 
 ```powershell
-cd C:\Users\David\Desktop\Development\UNI\Thesis\retrieval-arena
+cd retrieval-arena
 py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
