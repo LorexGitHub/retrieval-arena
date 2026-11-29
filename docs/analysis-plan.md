@@ -627,3 +627,22 @@ Between the two, six frozen files changed, and none of the changes alters an est
   the default does not reach it.
 
 `prereg.require_frozen()` passes at `fff3630`. The appendix lists the move with the earlier ones.
+
+## Decision taken 2026-11-29: the raters labelled without the calibration step
+
+Spec §3.3 has each rater label the 30 dev items, compare them with the author's labels and reread
+the rule where they differ, and only then label the 120 val items blind. In the main run Joshua and
+Bruno received the rater kit and labelled all 150 items in one pass, without the comparison. Their
+labels stay as they are: the val items cannot be labelled blind a second time.
+
+- **Why it happened.** The handover named the dev-first order of the sheet but not the comparison,
+  and the rater kit does not stop after the dev items.
+- **What it does.** The rule's text was the raters' only instruction, so the agreement among raters
+  measures how far the rule alone carries. A rater who reads it more strictly than the others stays
+  strict. On the val items one rater marked 44% of the answers correct, against 61% and 67% for the
+  other two. The human majority, the reference of the validation path (section 3), is formed as
+  planned.
+- **Seen before the decision.** The three sheets and the raters' agreement among themselves, counted
+  on the PC. No judge verdict was compared with any label before this entry.
+- **Reporting.** The thesis names the skipped calibration in 3.5 and next to the agreement among
+  raters in 4.1. The appendix lists it with the deviations. No frozen file changes and the tag stays.
