@@ -189,7 +189,11 @@ All decided 2026-10-16.
   answered in correctness points instead: best minus worst embedding model, against SESOI 0.05.
   It is read as evaluation-design.md §4.2 reads a difference: below the SESOI if its 90% CI is
   (TOST; the spread is never negative), above it if its 95% CI is, otherwise inconclusive. The
-  0.20 is a judgement fixed now. evaluation-design.md §5.2 asks for the headroom CI first,
+  0.20 is a judgement fixed now; no published standard fixes it. Reason: if two embedding models
+  get different verdicts on 15–25% of the queries, their difference over 1,000 queries has a 95%
+  CI of about ±0.03, so a share of a headroom of 0.20 is known to within about ±0.15. Its CI then
+  covers at most a third of the 0–1 scale and still tells a small share from a large one; with a
+  smaller headroom it covers more. evaluation-design.md §5.2 asks for the headroom CI first,
   because the ratio is unstable near 0 (Fieller 1954).
 - **Across generators, one check:** Kendall's τ between each pair of generators' rankings of the
   embedding models of blocks 0–2 (decision 13; block 0 only before 2026-11-06) by judge-correct share, with a query-bootstrap CI. New function:
