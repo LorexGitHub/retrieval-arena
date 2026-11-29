@@ -17,7 +17,7 @@ try() { printf '$ %s\n' "$*"; timeout 120 "$@" 2>&1 | head -n "${LINES_MAX:-80}"
 
 # beside this file when run as `bash hpc/probe.sbatch`; sbatch runs a spooled copy, so then the submit dir
 HPC_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-[[ -f "$HPC_DIR/env.sh" ]] || HPC_DIR="${SLURM_SUBMIT_DIR:-$PWD}/hpc"
+[[ -f "$HPC_DIR/env.example.sh" ]] || HPC_DIR="${SLURM_SUBMIT_DIR:-$PWD}/hpc"
 OLLAMA_VERSION=0.34.4
 OLLAMA_DIR=""
 SCRATCH_DIR=""

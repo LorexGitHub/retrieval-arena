@@ -1,5 +1,5 @@
 #!/bin/bash
-# After install.sh, on the login node or as a CPU job (the compute nodes reach the internet):
+# After install.sh, on the login node or as a CPU job (where the compute nodes reach the internet):
 # everything the jobs read from the network, fetched ahead so jobs can run offline. Safe to rerun;
 # finished downloads are skipped.
 #   1. the six Ollama models into OLLAMA_MODELS, each digest compared with any manifest.json of the run

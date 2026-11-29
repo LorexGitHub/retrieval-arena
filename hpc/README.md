@@ -1,12 +1,12 @@
 # Running tickets 17 to 20 on the Slurm cluster
 
-This folder runs the main run (tickets 17 to 20 in `.scratch/main-run/issues/`) on the HPC with
-`python -m arena <command>`, one Slurm job per stage. It was written without access on 2026-10-22 and
-tested on the HPC cluster from 2026-10-23 to 2026-10-29. The last section records what the cluster confirmed.
+This folder runs the full pipeline on a Slurm cluster with `python -m arena <command>`, one Slurm job
+per stage. `submit.sh` groups the stages into chains named after the run's tickets 17 to 20.
 
 ## Files
 
-- `env.sh` holds every cluster-specific value. Each `__FILL__` is a placeholder for access day.
+- `env.example.sh` lists every cluster-specific value. Copy it to `env.sh` (git ignores that file) and
+  fill in each `__FILL__`.
 - `probe.sbatch` is the first job. It reports modules, Python, CUDA, GPUs, quotas, internet and whether
   a user-space `ollama serve` starts on a GPU node.
 - `install.sh` (login node) builds the venv from `requirements.txt` and installs Ollama as a user binary.
@@ -32,7 +32,7 @@ tested on the HPC cluster from 2026-10-23 to 2026-10-29. The last section record
 2. **Probe.** `sbatch -p <gpu-partition> [-A <account>] hpc/probe.sbatch`, then read
    `arena-probe-<jobid>.out`. Partition and account come from `sinfo -s` and
    `sacctmgr show assoc user=$USER`, or the welcome mail.
-3. **Fill in `env.sh`** from the probe output:
+3. **Fill in `env.sh`** (a copy of `env.example.sh`) from the probe output:
 
    | probe section | env.sh values |
    |---|---|
@@ -155,8 +155,7 @@ generation for the three judges together, a small sample.
 | generate, ticket 19 | about 38 h | about 29 h | one job each, RepLiQA close to the limit |
 | judge, ticket 19 | about 65 to 80 h | about 65 to 80 h | one or two requeues each |
 
-Ticket 19 is the first stage that relies on a requeue at the time limit. The requeue test passed
-on the cluster (section "What the cluster confirmed").
+Ticket 19 is the first stage that relies on a requeue at the time limit, so run the requeue test first.
 
 **Where arrays help.** Retrieval is one task per (dataset, model), because each model writes its own
 `runs/<model>.jsonl` and cache file. Generation and judging are one task per dataset. Within a dataset,
@@ -168,7 +167,7 @@ largest speed-up: judging would take about as long as llama3.3:70b alone, roughl
 
 ## Decisions before the run
 
-The practice run (`.scratch/practice-run/report.md`, 2026-10-22) ran every stage at toy scale and
+The practice run (2026-10-22) ran every stage at toy scale and
 left four decisions that change what the HPC run can do. Each needs a change in `arena/`, which this
 folder does not touch.
 
@@ -181,8 +180,8 @@ folder does not touch.
    `roster()` includes them, so they run in tickets 17 and 19 with every other model.
    `submit.sh block2-check` loads each offline first; `prefetch.sh` fetches them.
 3. **Retrieval on the GPU (report Q3): not needed.** `retrieve.py` hard-codes `device="cpu"`. On
-   16 <cpu-partition> cores ticket 17 measured 1.6 s per chunk for Qwen3-Embedding-8B and 0.9 s for the 4B, so
-   the slowest task (8B on MIRAGE's 36,864 chunks) takes about 16 hours, inside <cpu-partition>'s 2-day limit.
+   16 CPU cores ticket 17 measured 1.6 s per chunk for Qwen3-Embedding-8B and 0.9 s for the 4B, so
+   the slowest task (8B on MIRAGE's 36,864 chunks) takes about 16 hours, inside a 2-day limit.
    A kill still restarts a model from chunk 0.
 4. **The notebook (report Q5): filled 2026-10-30.** Sections 9 to 12 add judge validation (panel,
    per-judge, per-generator and human Krippendorff's α, α among the judges),
@@ -199,61 +198,3 @@ Fixed by the practice run and relied on here: `retrieve` exits 1 when a model fa
 keeps the recorded digests without Ollama (B2), `agreement` writes real JSON booleans (B3),
 `stopping-rule` is a command (B4), and `status` counts each verdict once (B6).
 
-## What the cluster confirmed
-
-the HPC cluster, tested 2026-10-23 to 2026-10-29: probe, install, prefetch, the setup chain,
-ticket 17, and the practice test (job 47569527: every step passed in 22 minutes, except the expected
-`retest` failure).
-
-**Cluster facts.** The values are in `env.sh`.
-
-- Account `<account>`. GPU jobs go to `<gpu-partition>`: one whole H200 (141 GB) per job, 7-day limit. `<mig-partition>`
-  has only 33 GB MIG slices, too small for llama3.3:70b. CPU jobs go to `<cpu-partition>` (192 cores, 2-day limit).
-- `JobRequeue=1`, so a job may requeue itself at its time limit.
-- AlmaLinux 9. At first `python3.12` was on the path, but a system update around 2026-11-02 removed it
-  (left: 3.9, too old for arena, and 3.14), which broke the venv built on it. The venv now comes from the
-  module `Python/3.12.3` (`HPC_MODULES` in `env.sh`); every job loads it before activating the venv.
-  `install.sh` builds the venv in 2.5 minutes, and the test suite passes (278 passed, 1 skipped).
-- Home has a 25 GB quota. Scratch (`/scratch/$USER`) has 5 TB and 1M files, with no purge policy
-  in the motd. The data of ticket 17 is 213 MB.
-- Login and compute nodes both reach Hugging Face, GitHub, PyPI and the Ollama registry. Jobs still run
-  offline on purpose, so every model and dataset comes from the prefetched cache.
-- Ollama 0.34.4 runs as a user process on a GPU node, finds the H200 with its bundled CUDA runtime, and
-  needs no CUDA module.
-
-**Fixed in `hpc/` on the cluster.**
-
-- Ollama's Linux asset is `.tar.zst` only, and the nodes have no `unzstd`. `install.sh` and the probe
-  unpack it with Python's `zstandard` package.
-- nomic's remote code loads its weights from the branch `main`, which a cache fetched by commit does not
-  have. `prefetch_hf.py` points `refs/main` at the pinned revision; `offline-check` then loads all 22
-  models.
-- `prefetch.sh` turns offline mode off, since `load_env` turns it on inside any job.
-- `submit.sh --dry-run` uses the venv's Python, not the system's 3.9.
-- `MEM_RETRIEVE` is 128G: the offline check peaked at 41 GB.
-- The probe finds `env.sh` and the installed Ollama when it runs as a spooled sbatch copy.
-
-**Results.**
-
-- `check-models` accepted all six models on both datasets, which closes ticket 08's HPC item.
-- Ticket 17 passed `verify`: 23 retrieval runs and 11,250 exploration generations per dataset. A copy of
-  its data is in `~/arena-data-ticket17.tar.gz` (74 MB).
-- Retrieval speed on 16 <cpu-partition> cores: 1.6 s per chunk for Qwen3-Embedding-8B and 0.9 s for the 4B; all
-  other models are much faster (decision 3 above).
-- The practice test ran every stage of tickets 18 to 20 on the cluster: labels, judging with retry,
-  agreement, the confirmation set behind the prereg guard, similarity, score, the stopping rule, a block
-  2, geometry, and the notebook for every dataset and generator.
-
-**Still open.**
-
-- **B5** is fixed in `cli.py` (decision 1) and passed on the cluster: practice job 47595792 retested
-  both datasets.
-- **qwen3.5:9b's digest changed.** The registry now gives 56671c2ab938; the trial run used
-  6488c96fa5fa. The run uses the new one and records it in the manifest. gemma4:12b is unchanged.
-- **Requeue at the time limit: passed 2026-10-30** (`requeue_test.sh`, jobs 47597708 and 47597709).
-  The work job started three times under one id, with restart counts 0, 1 and 2, and every
-  verdict came back. The dependent job waited through both requeues. A requeued job goes back
-  into the queue: the first restart waited almost two hours for an H200, so each requeue of
-  ticket 19 can add hours.
-- **Judge speed** comes from 60 `check-models` requests per judge. Ticket 18's `judgments.jsonl` will
-  give the real figure before ticket 19.

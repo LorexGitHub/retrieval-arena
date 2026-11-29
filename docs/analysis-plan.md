@@ -554,7 +554,7 @@ already read as better.
 
 - **Why.** The rule had no verdict for a CI wholly below 0, so a metric that predicts clearly worse
   than Hit@5 read as *inconclusive*. On both test runs this hid the result for Hit@1, Hit@3 and
-  Hit@10 (`docs/research/first-hpc-run.md`, finding 6; `.scratch/main-run/compare-runs/README.md`).
+  Hit@10 (`docs/research/first-hpc-run.md`, finding 6).
 - **What it does to the numbers.** No AUC difference or interval changes, only the label. On test
   run 2 (2026-11-15, the author's provisional labels) Hit@1, Hit@3 and Hit@10 read *worse* for every
   dataset and generator (Hit@1 −0.10 to −0.17, Hit@3 −0.03 to −0.05, Hit@10 −0.06 to −0.11). MRR@5,

@@ -1,7 +1,7 @@
 # Are the judges lenient on No-Context answers?
 
-Checked 2026-11-10/11 on the test run's data (`first-hpc-run.md` §4.2), as step 1 of problem 1 in
-`.scratch/main-run/first-hpc-run-problems.md`. The question: of the No-Context answers the judge panel
+Checked 2026-11-10/11 on the test run's data (`first-hpc-run.md` §4.2), as the first step on the test run's
+problem 1. The question: of the No-Context answers the judge panel
 called correct, how many does the author mark incorrect under `docs/labelling-rule.md`? The panel is
 called lenient if more than 20% are, a threshold fixed in the script before labelling.
 
@@ -11,7 +11,7 @@ the main run judges anything (step 2).
 
 ## The sample
 
-Drawn by `.scratch/main-run/leniency/leniency.py make`, seed 20261110, from the No-Context trials of
+Drawn by a sampling script, seed 20261110, from the No-Context trials of
 the test run. 60 *targets*, answers the panel called correct: 14 per generator on RepLiQA and 6 per
 generator on MIRAGE, RepLiQA weighted twice because its documents are invented. 21 *decoys*, answers
 the panel called incorrect (5 and 2 per generator), so the rater could not assume every row was

@@ -126,3 +126,7 @@ Each dataset gets a folder under `data/main/`, which git ignores.
 - [docs/RUNNING.md](docs/RUNNING.md) walks through a full run with timings.
 - [CONTEXT.md](CONTEXT.md) defines the terms, such as condition, trial and verdict.
 - `docs/research/` holds the notes behind each design decision and the reports of the test runs.
+
+## Licence
+
+MIT, see [LICENSE](LICENSE). The datasets and models keep their own licences.

@@ -18,6 +18,7 @@ require_filled() {
 }
 
 load_env() {
+  [[ -f "$HPC_DIR/env.sh" ]] || die "copy hpc/env.example.sh to hpc/env.sh and fill it in first"
   # shellcheck source=hpc/env.sh
   source "$HPC_DIR/env.sh"
   export ARENA_DATA_DIR ARENA_CACHE_DIR HF_HOME OLLAMA_MODELS

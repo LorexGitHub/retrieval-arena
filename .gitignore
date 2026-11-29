@@ -13,3 +13,4 @@ data/main/*/trials.csv
 data/main/*/annotation_key.csv
 data/smoke/
 data/practice/
+hpc/env.sh

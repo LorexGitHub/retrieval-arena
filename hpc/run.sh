@@ -169,4 +169,4 @@ chain 20-final 20-final
 gate "the run is complete; copy the results to the PC" \
   "tar czf $SCRATCH_DIR/arena-results.tar.gz --exclude=cache -C $(dirname "$ARENA_DATA_DIR") $(basename "$ARENA_DATA_DIR")" \
   "On the PC: scp CLUSTER-ADDRESS:$SCRATCH_DIR/arena-results.tar.gz .   (replace CLUSTER-ADDRESS with your login)" \
-  "(on scratch, not home: home has a 25 GB quota)"
+  "(on scratch, not home: home quotas are usually small)"
