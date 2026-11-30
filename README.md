@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/logo.svg" width="96" alt="retrieval-arena logo"></p>
+
 # retrieval-arena
 
 retrieval-arena measures how well retrieval metrics such as Hit@k, MRR and nDCG predict whether a
